@@ -41,9 +41,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    static var deviceRegion: String { Locale.current.region?.identifier ?? "US" }
+    nonisolated static var deviceRegion: String { Locale.current.region?.identifier ?? "US" }
 
-    static var devicePlace: RadioPlace {
+    nonisolated static var devicePlace: RadioPlace {
         RadioPlace(city: nil, state: nil, countryCode: deviceRegion,
                    countryName: Locale.current.localizedString(forRegionCode: deviceRegion))
     }

@@ -3,7 +3,7 @@ import UIKit
 
 /// Escena de CarPlay. Con el entitlement de navegación recibe una CPWindow donde se dibuja el WebView.
 @MainActor
-final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
+final class CarPlaySceneDelegate: UIResponder, @preconcurrency CPTemplateApplicationSceneDelegate {
     // Apps de navegación (carplay-maps): ventana propia para el video.
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                   didConnect interfaceController: CPInterfaceController,
