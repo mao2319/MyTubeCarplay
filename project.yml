@@ -29,7 +29,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, location]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -41,7 +41,7 @@ targets:
               - UISceneClassName: CPTemplateApplicationScene
                 UISceneConfigurationName: CarPlay
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
-        NSLocationWhenInUseUsageDescription: Lets Go MyCar usa tu ubicación para mostrar las estaciones de radio de tu ciudad.
+        NSLocationWhenInUseUsageDescription: Lets Go MyCar usa tu ubicación para guiarte en Lets Go Map, avisarte de lugares y reportes cercanos y mostrar la radio de tu ciudad.
         NSMotionUsageDescription: Lets Go MyCar detecta si el vehículo está en movimiento para pausar el video por seguridad.
         NSFaceIDUsageDescription: Face ID protege el módulo de administración de Lets Go MyCar.
         NSMicrophoneUsageDescription: Lets Go MyCar usa el micrófono para que juegues con la voz en el auto.
@@ -49,6 +49,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSApplicationQueriesSchemes: [music]
         KnowledgeBaseURL: https://capitalgames.vercel.app/api/letsgo/knowledge
+        LetsGoSupabaseURL: https://meaqxggfisnpylqdesql.supabase.co
+        LetsGoSupabaseAnonKey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1lYXF4Z2dmaXNucHlscWRlc3FsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMxNTc0MDEsImV4cCI6MjEwODczMzQwMX0.tBnzXUqJLs-I136nf_4b43BO3TG4EHu44pZObgtKlMY
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsForMedia: true
     settings:

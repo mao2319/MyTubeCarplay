@@ -6,6 +6,10 @@ enum LaunchTarget: Equatable, Hashable {
     case radio
     case karaoke
     case game(GameKind)
+    /// Lets Go Map (navegación).
+    case map
+    /// Buscar un servicio cerca en el mapa ("busca un montallantas").
+    case service(ServiceKind)
 
     @MainActor
     var title: String {
@@ -14,6 +18,8 @@ enum LaunchTarget: Equatable, Hashable {
         case .radio: String(localized: "Radio en vivo")
         case .karaoke: GameKind.karaoke.title
         case .game(let kind): kind.title
+        case .map: String(localized: "Lets Go Map")
+        case .service(let service): service.title
         }
     }
 
@@ -24,12 +30,16 @@ enum LaunchTarget: Equatable, Hashable {
         case .radio: "radio"
         case .karaoke: "karaoke"
         case .game(let kind): "game:\(kind.rawValue)"
+        case .map: "map"
+        case .service(let service): "service:\(service.rawValue)"
         }
     }
 
     init?(identifier: String) {
         if identifier == "radio" { self = .radio; return }
         if identifier == "karaoke" { self = .karaoke; return }
+        if identifier == "map" { self = .map; return }
+        if identifier.hasPrefix("service:"), let service = ServiceKind(rawValue: String(identifier.dropFirst(8))) { self = .service(service); return }
         if identifier.hasPrefix("app:"), let id = UUID(uuidString: String(identifier.dropFirst(4))) { self = .app(id); return }
         if identifier.hasPrefix("game:"), let kind = GameKind(rawValue: String(identifier.dropFirst(5))) { self = .game(kind); return }
         return nil
@@ -38,7 +48,7 @@ enum LaunchTarget: Equatable, Hashable {
     /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
     @MainActor
     static var all: [LaunchTarget] {
-        AppCatalogStore.shared.enabledApps.map { .app($0.id) } + [.radio, .karaoke] + GameKind.games.map { .game($0) }
+        AppCatalogStore.shared.enabledApps.map { .app($0.id) } + [.map, .radio, .karaoke] + GameKind.games.map { .game($0) }
     }
 }
 
@@ -84,6 +94,12 @@ enum LaunchCommand {
     static func parse(_ raw: String, apps: [LinkedApp]) -> LaunchTarget? {
         let query = strip(raw)
         guard !query.isEmpty else { return nil }
+        // "busca un montallantas", "hotel cerca", "find a mechanic"
+        let normalized = GameText.normalize(raw)
+        if ["busca", "buscar", "buscame", "cerca", "find", "search", "nearest", "donde hay"].contains(where: { normalized.contains($0) }),
+           let service = ServiceKind.match(normalized) {
+            return .service(service)
+        }
 
         var candidates: [(LaunchTarget, [String])] = []
         for app in apps {
@@ -93,6 +109,7 @@ enum LaunchCommand {
         }
         candidates.append((.radio, ["radio", "radio en vivo", "emisoras", "estaciones", "live radio", "stations"]))
         candidates.append((.karaoke, GameKind.karaoke.aliases + [GameKind.karaoke.title]))
+        candidates.append((.map, ["mapa", "lets go map", "navegacion", "navegar", "gps", "map", "navigation"]))
         for kind in GameKind.games {
             candidates.append((.game(kind), kind.aliases + [kind.title]))
         }

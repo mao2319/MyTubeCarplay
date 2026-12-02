@@ -1,0 +1,485 @@
+import CoreLocation
+import Foundation
+
+/// Parte social de Lets Go Map sobre Supabase (proyecto de Capital Games), con el mismo patrón que
+/// el chat de domicilios de ventas365:
+/// - Sesión anónima (sin cuentas): el conductor solo tiene apodo, avatar y vehículo.
+/// - Lecturas y escrituras por REST, protegidas con RLS (cada quien escribe solo lo suyo).
+/// - Avisos en vivo por Realtime (broadcast): la base solo avisa "recarga" en el canal de la zona
+///   (`letsgo:cell:<lat>:<lng>`) o del conductor (`letsgo:user:<id>`); los datos se leen después.
+///   Si el socket falla, la app igual recarga cada 8 s.
+/// - Notas de voz en un bucket privado; los mensajes y reportes duran 1 hora en el mapa.
+@MainActor
+final class LetsGoCloud: ObservableObject {
+    static let shared = LetsGoCloud()
+
+    @Published private(set) var userId: UUID?
+    @Published private(set) var nearbyDrivers: [NearbyDriver] = []
+    @Published private(set) var pins: [MapPin] = []
+    @Published private(set) var greetings: [Greeting] = []
+    @Published private(set) var isLive = false
+    @Published var lastError: String?
+
+    /// Se llama cuando aparecen pines nuevos (para leerlos en voz alta).
+    var onNewPins: (([MapPin]) -> Void)?
+    var onGreeting: ((Greeting) -> Void)?
+
+    private let baseURL: URL?
+    private let anonKey: String?
+    private var accessToken: String?
+    private var refreshToken: String?
+    private var tokenExpiry = Date.distantPast
+    private var knownPinIds = Set<UUID>()
+    private var lastGreetingCheck = Date().addingTimeInterval(-3600)
+    private var loop: Task<Void, Never>?
+    private let socket = RealtimeSocket()
+    private var joinedCells = Set<String>()
+
+    var isConfigured: Bool { baseURL != nil && anonKey != nil }
+
+    private init() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        baseURL = (info["LetsGoSupabaseURL"] as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
+        anonKey = (info["LetsGoSupabaseAnonKey"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        socket.onBroadcast = { [weak self] topic, event in
+            Task { @MainActor in await self?.handleBroadcast(topic: topic, event: event) }
+        }
+        socket.onState = { [weak self] live in
+            Task { @MainActor in self?.isLive = live }
+        }
+    }
+
+    // MARK: - Ciclo de vida (mientras el mapa está abierto)
+
+    func start() {
+        guard isConfigured, loop == nil else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.tick()
+                try? await Task.sleep(for: .seconds(8))
+            }
+        }
+    }
+
+    func stop() {
+        loop?.cancel()
+        loop = nil
+        socket.disconnect()
+        joinedCells = []
+    }
+
+    private func tick() async {
+        guard let location = NavigationEngine.shared.location else { return }
+        do {
+            _ = try await token()
+            if MapStore.shared.shareLocation { try await publishPosition(location) }
+            try await refresh(around: location.coordinate)
+            try await checkGreetings()
+            connectRealtime(around: location.coordinate)
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func handleBroadcast(topic: String, event: String) async {
+        guard let location = NavigationEngine.shared.location else { return }
+        if event == "greeting" {
+            try? await checkGreetings()
+        } else {
+            try? await refresh(around: location.coordinate)
+        }
+    }
+
+    // MARK: - Sesión anónima
+
+    private func token() async throws -> String {
+        if let accessToken, tokenExpiry.timeIntervalSinceNow > 60 { return accessToken }
+        if refreshToken == nil, let saved = KeychainStore.load(account: "letsgo.auth"),
+           let stored = try? JSONDecoder().decode(StoredSession.self, from: saved) {
+            refreshToken = stored.refreshToken
+            userId = stored.userId
+        }
+        if let refreshToken {
+            if let session = try? await authRequest(path: "token?grant_type=refresh_token", body: ["refresh_token": refreshToken]) {
+                return accept(session)
+            }
+        }
+        // Nueva sesión anónima (Supabase › Authentication › Allow anonymous sign-ins).
+        let session = try await authRequest(path: "signup", body: [:])
+        return accept(session)
+    }
+
+    private struct AuthResponse: Decodable {
+        struct User: Decodable { let id: UUID }
+        let access_token: String
+        let refresh_token: String
+        let expires_in: Double
+        let user: User
+    }
+
+    private struct StoredSession: Codable { let refreshToken: String; let userId: UUID }
+
+    private func accept(_ session: AuthResponse) -> String {
+        accessToken = session.access_token
+        refreshToken = session.refresh_token
+        tokenExpiry = Date().addingTimeInterval(session.expires_in)
+        userId = session.user.id
+        if let data = try? JSONEncoder().encode(StoredSession(refreshToken: session.refresh_token, userId: session.user.id)) {
+            KeychainStore.save(data, account: "letsgo.auth")
+        }
+        socket.updateToken(session.access_token)
+        return session.access_token
+    }
+
+    private func authRequest(path: String, body: [String: String]) async throws -> AuthResponse {
+        guard let baseURL, let anonKey else { throw CloudError.notConfigured }
+        var request = URLRequest(url: URL(string: "auth/v1/\(path)", relativeTo: baseURL)!)
+        request.httpMethod = "POST"
+        request.setValue(anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw CloudError.server(String(data: data, encoding: .utf8) ?? "") }
+        return try JSONDecoder().decode(AuthResponse.self, from: data)
+    }
+
+    // MARK: - REST
+
+    enum CloudError: LocalizedError {
+        case notConfigured, server(String)
+        var errorDescription: String? {
+            switch self {
+            case .notConfigured: String(localized: "La comunidad de Lets Go Map aún no está configurada.")
+            case .server(let message): message.isEmpty ? String(localized: "No se pudo conectar con la comunidad.") : message
+            }
+        }
+    }
+
+    @discardableResult
+    private func rest(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil,
+                      prefer: String? = nil, contentType: String = "application/json") async throws -> Data {
+        guard let baseURL, let anonKey else { throw CloudError.notConfigured }
+        let jwt = try await token()
+        var components = URLComponents(url: URL(string: path, relativeTo: baseURL)!, resolvingAgainstBaseURL: true)!
+        if !query.isEmpty { components.queryItems = query }
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = method
+        request.setValue(anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
+        request.httpBody = body
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let message = (try? JSONDecoder().decode([String: String].self, from: data))?["message"] ?? String(data: data, encoding: .utf8) ?? ""
+            throw CloudError.server(Self.friendly(message))
+        }
+        return data
+    }
+
+    /// Mensajes de la base en español (los lanza el trigger de moderación y el límite de publicaciones).
+    private static func friendly(_ message: String) -> String {
+        if message.contains("letsgo_rate_limit") { return String(localized: "Publicaste muchos mensajes seguidos. Espera unos minutos.") }
+        if message.contains("letsgo_blocked_words") { return String(localized: "El mensaje tiene palabras no permitidas por las normas de la comunidad.") }
+        return message
+    }
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            let formats: [ISO8601DateFormatter.Options] = [[.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime]]
+            for options in formats {
+                let formatter = ISO8601DateFormatter()
+                formatter.formatOptions = options
+                if let date = formatter.date(from: text) { return date }
+            }
+            return Date()
+        }
+        return d
+    }()
+
+    // MARK: - Mi vehículo y los demás
+
+    private func publishPosition(_ location: CLLocation) async throws {
+        let profile = MapStore.shared.profile
+        let row: [String: Any] = [
+            "nickname": profile.nickname, "avatar": profile.avatar, "vehicle": profile.vehicle.rawValue, "color": profile.colorHex,
+            "latitude": (location.coordinate.latitude * 10_000).rounded() / 10_000,
+            "longitude": (location.coordinate.longitude * 10_000).rounded() / 10_000,
+            "heading": NavigationEngine.shared.heading, "speed": max(0, location.speed),
+            "sharing": true, "updated_at": ISO8601DateFormatter().string(from: Date()),
+        ]
+        try await rest("rest/v1/letsgo_drivers", method: "POST", query: [URLQueryItem(name: "on_conflict", value: "id")],
+                       body: try JSONSerialization.data(withJSONObject: row), prefer: "resolution=merge-duplicates,return=minimal")
+    }
+
+    /// Deja de mostrarse a los demás.
+    func hideMe() async {
+        _ = try? await rest("rest/v1/letsgo_drivers", method: "PATCH", query: [URLQueryItem(name: "id", value: "eq.\(userId?.uuidString ?? "")")],
+                            body: try? JSONSerialization.data(withJSONObject: ["sharing": false]), prefer: "return=minimal")
+    }
+
+    func refresh(around center: CLLocationCoordinate2D) async throws {
+        let blocked = MapStore.shared.blockedDrivers
+        let body = try JSONSerialization.data(withJSONObject: ["p_lat": center.latitude, "p_lng": center.longitude, "p_radius_m": 15_000])
+        let driversData = try await rest("rest/v1/rpc/letsgo_nearby_drivers", method: "POST", body: body)
+        let drivers = (try? Self.decoder.decode([NearbyDriver].self, from: driversData)) ?? []
+        nearbyDrivers = drivers.filter { $0.id != userId && !blocked.contains($0.id) }
+
+        let span = 0.25 // ~25 km alrededor
+        let pinsData = try await rest("rest/v1/letsgo_pins", query: [
+            URLQueryItem(name: "select", value: "*"),
+            URLQueryItem(name: "latitude", value: "gte.\(center.latitude - span)"),
+            URLQueryItem(name: "latitude", value: "lte.\(center.latitude + span)"),
+            URLQueryItem(name: "longitude", value: "gte.\(center.longitude - span)"),
+            URLQueryItem(name: "longitude", value: "lte.\(center.longitude + span)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "200"),
+        ])
+        let loaded = ((try? Self.decoder.decode([MapPin].self, from: pinsData)) ?? []).filter { !blocked.contains($0.authorId) }
+        let fresh = loaded.filter { !knownPinIds.contains($0.id) && $0.authorId != userId }
+        let firstLoad = knownPinIds.isEmpty
+        knownPinIds.formUnion(loaded.map(\.id))
+        pins = loaded
+        if !firstLoad, !fresh.isEmpty { onNewPins?(fresh) }
+    }
+
+    // MARK: - Publicar (reportes, mensajes, notas de voz)
+
+    func publishIncident(_ kind: IncidentKind, subtype: String?, at coordinate: CLLocationCoordinate2D) async throws {
+        var fields: [String: Any] = ["kind": "incident", "incident": kind.rawValue,
+                                     "latitude": coordinate.latitude, "longitude": coordinate.longitude]
+        if let subtype { fields["subtype"] = subtype }
+        try await publish(fields)
+    }
+
+    func publishChat(_ text: String, at coordinate: CLLocationCoordinate2D) async throws {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        try await publish(["kind": "chat", "body": String(clean.prefix(280)), "latitude": coordinate.latitude, "longitude": coordinate.longitude])
+    }
+
+    func publishAudio(_ file: URL, at coordinate: CLLocationCoordinate2D) async throws {
+        _ = try await token()
+        guard let userId else { throw CloudError.notConfigured }
+        let path = "\(userId.uuidString.lowercased())/\(UUID().uuidString.lowercased()).m4a"
+        let data = try Data(contentsOf: file)
+        try await rest("storage/v1/object/letsgo-audio/\(path)", method: "POST", body: data, contentType: "audio/mp4")
+        try await publish(["kind": "audio", "audio_path": path, "latitude": coordinate.latitude, "longitude": coordinate.longitude])
+    }
+
+    /// Guarda apodo, avatar y vehículo (sin posición si no se comparte) para firmar las publicaciones.
+    private func syncProfile() async throws {
+        let profile = MapStore.shared.profile
+        var row: [String: Any] = ["nickname": profile.nickname, "avatar": profile.avatar,
+                                  "vehicle": profile.vehicle.rawValue, "color": profile.colorHex,
+                                  "updated_at": ISO8601DateFormatter().string(from: Date())]
+        if !MapStore.shared.shareLocation { row["sharing"] = false }
+        try await rest("rest/v1/letsgo_drivers", method: "POST", query: [URLQueryItem(name: "on_conflict", value: "id")],
+                       body: try JSONSerialization.data(withJSONObject: row), prefer: "resolution=merge-duplicates,return=minimal")
+    }
+
+    private func publish(_ fields: [String: Any]) async throws {
+        try await syncProfile()
+        try await rest("rest/v1/letsgo_pins", method: "POST", body: try JSONSerialization.data(withJSONObject: fields), prefer: "return=minimal")
+        if let location = NavigationEngine.shared.location { try? await refresh(around: location.coordinate) }
+    }
+
+    /// "Sigue ahí" (alarga su duración) o "Ya no está" (con 3 votos desaparece).
+    func vote(_ pin: MapPin, stillThere: Bool) async {
+        let body = try? JSONSerialization.data(withJSONObject: ["p_pin": pin.id.uuidString, "p_still_there": stillThere])
+        _ = try? await rest("rest/v1/rpc/letsgo_vote_pin", method: "POST", body: body)
+        if let location = NavigationEngine.shared.location { try? await refresh(around: location.coordinate) }
+    }
+
+    /// Reportar contenido inapropiado (con 3 reportes se oculta y lo revisa el equipo en el portal).
+    func report(_ pin: MapPin, reason: String) async {
+        let body = try? JSONSerialization.data(withJSONObject: ["pin_id": pin.id.uuidString, "reason": reason])
+        _ = try? await rest("rest/v1/letsgo_pin_reports", method: "POST", body: body, prefer: "return=minimal")
+    }
+
+    func deletePin(_ pin: MapPin) async {
+        _ = try? await rest("rest/v1/letsgo_pins", method: "DELETE", query: [URLQueryItem(name: "id", value: "eq.\(pin.id.uuidString)")])
+        pins.removeAll { $0.id == pin.id }
+    }
+
+    /// Descarga la nota de voz a un archivo temporal para reproducirla.
+    func downloadAudio(_ pin: MapPin) async throws -> URL {
+        guard let path = pin.audioPath else { throw CloudError.server("") }
+        let data = try await rest("storage/v1/object/authenticated/letsgo-audio/\(path)")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(pin.id.uuidString).m4a")
+        try data.write(to: file, options: .atomic)
+        return file
+    }
+
+    // MARK: - Saludos
+
+    func greet(_ driver: NearbyDriver, emoji: String) async throws {
+        try await syncProfile()
+        let body = try JSONSerialization.data(withJSONObject: ["to_id": driver.id.uuidString, "emoji": emoji])
+        try await rest("rest/v1/letsgo_greetings", method: "POST", body: body, prefer: "return=minimal")
+    }
+
+    private func checkGreetings() async throws {
+        guard let userId else { return }
+        let since = ISO8601DateFormatter().string(from: lastGreetingCheck)
+        let data = try await rest("rest/v1/letsgo_greetings", query: [
+            URLQueryItem(name: "select", value: "*"),
+            URLQueryItem(name: "to_id", value: "eq.\(userId.uuidString)"),
+            URLQueryItem(name: "created_at", value: "gt.\(since)"),
+            URLQueryItem(name: "order", value: "created_at.asc"),
+        ])
+        let list = ((try? Self.decoder.decode([Greeting].self, from: data)) ?? []).filter { !MapStore.shared.blockedDrivers.contains($0.fromId) }
+        if let last = list.last { lastGreetingCheck = last.createdAt }
+        for greeting in list where !greetings.contains(where: { $0.id == greeting.id }) {
+            greetings.insert(greeting, at: 0)
+            onGreeting?(greeting)
+        }
+    }
+
+    // MARK: - Eliminar mis datos (también en el servidor)
+
+    func deleteMyData() async {
+        guard isConfigured, KeychainStore.load(account: "letsgo.auth") != nil || accessToken != nil else { return }
+        // Notas de voz propias
+        if let userId,
+           let list = try? await rest("storage/v1/object/list/letsgo-audio", method: "POST",
+                                      body: try? JSONSerialization.data(withJSONObject: ["prefix": userId.uuidString.lowercased(), "limit": 1000])),
+           let files = try? JSONSerialization.jsonObject(with: list) as? [[String: Any]] {
+            let names = files.compactMap { $0["name"] as? String }.map { "\(userId.uuidString.lowercased())/\($0)" }
+            if !names.isEmpty {
+                _ = try? await rest("storage/v1/object/letsgo-audio", method: "DELETE",
+                                    body: try? JSONSerialization.data(withJSONObject: ["prefixes": names]))
+            }
+        }
+        _ = try? await rest("rest/v1/rpc/letsgo_delete_me", method: "POST", body: Data("{}".utf8))
+        stop()
+        KeychainStore.delete(account: "letsgo.auth")
+        accessToken = nil
+        refreshToken = nil
+        userId = nil
+        pins = []
+        nearbyDrivers = []
+        greetings = []
+        knownPinIds = []
+    }
+
+    // MARK: - Realtime (canales de la zona y del conductor)
+
+    /// Celdas de 0,2° (~22 km); se escuchan la propia y las 8 vecinas.
+    static func cell(_ coordinate: CLLocationCoordinate2D) -> (Int, Int) {
+        (Int((coordinate.latitude * 5).rounded(.down)), Int((coordinate.longitude * 5).rounded(.down)))
+    }
+
+    private func connectRealtime(around center: CLLocationCoordinate2D) {
+        guard let baseURL, let anonKey, let accessToken else { return }
+        let (row, col) = Self.cell(center)
+        var topics = Set<String>()
+        for dr in -1...1 { for dc in -1...1 { topics.insert("letsgo:cell:\(row + dr):\(col + dc)") } }
+        if let userId { topics.insert("letsgo:user:\(userId.uuidString.lowercased())") }
+        socket.connect(baseURL: baseURL, apiKey: anonKey, token: accessToken)
+        for topic in topics.subtracting(joinedCells) { socket.join(topic) }
+        for topic in joinedCells.subtracting(topics) { socket.leave(topic) }
+        joinedCells = topics
+    }
+}
+
+/// Cliente mínimo de Supabase Realtime (protocolo Phoenix sobre WebSocket) para recibir broadcasts.
+final class RealtimeSocket: NSObject, @unchecked Sendable {
+    var onBroadcast: (@Sendable (String, String) -> Void)?
+    var onState: (@Sendable (Bool) -> Void)?
+
+    private var task: URLSessionWebSocketTask?
+    private var heartbeat: Timer?
+    private var ref = 0
+    private var token = ""
+    private var topics = Set<String>()
+    private let queue = DispatchQueue(label: "letsgo.realtime")
+
+    func connect(baseURL: URL, apiKey: String, token: String) {
+        queue.sync {
+            self.token = token
+            guard task == nil else { return }
+            var components = URLComponents(url: URL(string: "realtime/v1/websocket", relativeTo: baseURL)!, resolvingAgainstBaseURL: true)!
+            components.scheme = components.scheme == "http" ? "ws" : "wss"
+            components.queryItems = [URLQueryItem(name: "apikey", value: apiKey), URLQueryItem(name: "vsn", value: "1.0.0")]
+            let socket = URLSession.shared.webSocketTask(with: components.url!)
+            task = socket
+            socket.resume()
+            receive(socket)
+            DispatchQueue.main.async { [weak self] in
+                self?.heartbeat = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { _ in
+                    self?.send(topic: "phoenix", event: "heartbeat", payload: [:])
+                }
+            }
+            onState?(true)
+        }
+    }
+
+    func updateToken(_ token: String) {
+        queue.sync { self.token = token }
+        for topic in queue.sync(execute: { topics }) {
+            send(topic: "realtime:\(topic)", event: "access_token", payload: ["access_token": token])
+        }
+    }
+
+    func join(_ topic: String) {
+        queue.sync { _ = topics.insert(topic) }
+        let token = queue.sync { self.token }
+        send(topic: "realtime:\(topic)", event: "phx_join", payload: [
+            "config": ["broadcast": ["self": false, "ack": false], "presence": ["key": ""], "private": false],
+            "access_token": token,
+        ])
+    }
+
+    func leave(_ topic: String) {
+        queue.sync { _ = topics.remove(topic) }
+        send(topic: "realtime:\(topic)", event: "phx_leave", payload: [:])
+    }
+
+    func disconnect() {
+        queue.sync {
+            task?.cancel(with: .goingAway, reason: nil)
+            task = nil
+            topics = []
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.heartbeat?.invalidate()
+            self?.heartbeat = nil
+        }
+        onState?(false)
+    }
+
+    private func send(topic: String, event: String, payload: [String: Any]) {
+        let message: [String: Any] = queue.sync {
+            ref += 1
+            return ["topic": topic, "event": event, "payload": payload, "ref": "\(ref)"]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: message), let text = String(data: data, encoding: .utf8) else { return }
+        queue.sync { task }?.send(.string(text)) { _ in }
+    }
+
+    private func receive(_ socket: URLSessionWebSocketTask) {
+        socket.receive { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .failure:
+                self.queue.sync { self.task = nil }
+                self.onState?(false)
+            case .success(let message):
+                if case .string(let text) = message,
+                   let data = text.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   json["event"] as? String == "broadcast",
+                   let topic = (json["topic"] as? String)?.replacingOccurrences(of: "realtime:", with: ""),
+                   let payload = json["payload"] as? [String: Any] {
+                    self.onBroadcast?(topic, payload["event"] as? String ?? "update")
+                }
+                self.receive(socket)
+            }
+        }
+    }
+}

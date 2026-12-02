@@ -9,6 +9,8 @@ struct HomeView: View {
     @ObservedObject private var router = LaunchRouter.shared
     @ObservedObject private var store = PurchaseStore.shared
     @State private var showRadio = false
+    @State private var showMap = false
+    @State private var pendingService: ServiceKind?
     @State private var showPaywall = false
     @State private var playingGame: GameSession?
     @State private var karaoke: KaraokePick?
@@ -32,6 +34,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
                     appsSection
+                    mapSection
                     radioSection
                     karaokeSection
                     gamesSection
@@ -105,6 +108,21 @@ struct HomeView: View {
         }
         .fullScreenCover(item: $openedApp) { app in WebPlayerView(app: app) }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .fullScreenCover(isPresented: $showMap, onDismiss: { pendingService = nil }) {
+            LetsGoMapView()
+                .task {
+                    // Búsqueda pedida por voz ("busca un montallantas").
+                    guard let service = pendingService else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    let results = await NavigationEngine.shared.search(service)
+                    let lang = GameLanguage.current
+                    if let first = results.first, let distance = NavigationEngine.shared.distance(to: first.placemark.coordinate) {
+                        NavigationEngine.shared.say(lang.t("\(service.title) más cercano: \(first.name ?? ""), a \(MapStore.shared.unit.spoken(distance, language: lang)). Te llevo.",
+                                                           "Nearest \(service.title): \(first.name ?? ""), \(MapStore.shared.unit.spoken(distance, language: lang)) away. Taking you there."))
+                        await NavigationEngine.shared.navigate(to: SavedPlace(item: first))
+                    }
+                }
+        }
         .onAppear { OrientationController.lock(.portrait) }
     }
 
@@ -267,6 +285,11 @@ struct HomeView: View {
             }
         case .radio:
             showRadio = true
+        case .map:
+            showMap = true
+        case .service(let service):
+            pendingService = service
+            showMap = true
         case .karaoke:
             start(.karaoke)
         case .game(let kind):
@@ -313,6 +336,14 @@ struct HomeView: View {
         }
     }
 
+    private var mapSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Navegación", systemImage: "map.fill")
+            Button { showMap = true } label: { MapCard() }
+                .buttonStyle(PressableStyle())
+        }
+    }
+
     private var radioSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Radio", systemImage: "dot.radiowaves.left.and.right")
@@ -347,6 +378,34 @@ private struct TileDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         commit()
         return true
+    }
+}
+
+/// Tarjeta de Lets Go Map en el inicio.
+struct MapCard: View {
+    @ObservedObject private var store = MapStore.shared
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(uiImage: Vehicle3D.image(for: store.profile.vehicle, colorHex: store.profile.colorHex, size: 64))
+                .resizable()
+                .frame(width: 64, height: 64)
+                .background(LinearGradient(colors: [Color(hex: "#3FD0FF"), Color(hex: "#1E6FD9")], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Lets Go Map").font(.headline).foregroundStyle(.primary)
+                Text("Rutas con voz, reportes en la vía y recompensas").font(.subheadline).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Label("\(store.wallet.coins)", systemImage: "circle.circle.fill").foregroundStyle(Color(hex: "#FFC300"))
+                    Label("\(store.wallet.diamonds)", systemImage: "diamond.fill").foregroundStyle(Color(hex: "#3FD0FF"))
+                }
+                .font(.caption.weight(.heavy))
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

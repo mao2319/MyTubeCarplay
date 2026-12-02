@@ -17,6 +17,7 @@ final class CarRootViewController: UIViewController {
     private var audioOnlyWhileDriving = false
     private var layoutObserver: AnyCancellable?
     private var gameHost: UIHostingController<CarGameView>?
+    private var mapHost: UIHostingController<LetsGoMapView>?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -84,6 +85,24 @@ final class CarRootViewController: UIViewController {
     }
 
     // MARK: - Juegos
+
+    // MARK: - Lets Go Map
+
+    func showMap() {
+        stopMap()
+        let host = UIHostingController(rootView: LetsGoMapView(isCar: true))
+        host.view.backgroundColor = .black
+        embed(host.view)
+        mapHost = host
+        idleHost.view.isHidden = true
+    }
+
+    func stopMap() {
+        guard let mapHost else { return }
+        mapHost.view.removeFromSuperview()
+        self.mapHost = nil
+        idleHost.view.isHidden = session != nil
+    }
 
     func showGame(_ session: GameSession) {
         stopGame()

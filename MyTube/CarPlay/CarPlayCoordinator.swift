@@ -1,5 +1,6 @@
 import CarPlay
 import Combine
+import CoreLocation
 import UIKit
 
 /// Orquesta la experiencia CarPlay:
@@ -114,7 +115,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         let scale = interfaceController?.carTraitCollection.displayScale ?? 2
         var buttons: [CPGridButton] = []
         if window != nil {
-            for app in catalog.enabledApps.prefix(5) { // máx. 8 botones: 5 apps + Radio + Karaoke + Juegos
+            for app in catalog.enabledApps.prefix(4) { // máx. 8 botones: 4 apps + Mapa + Radio + Karaoke + Juegos
                 let image = CarIconRenderer.icon(for: app, scale: scale)
                 buttons.append(CPGridButton(titleVariants: [app.displayName], image: image) { [weak self] _ in
                     self?.open(app)
@@ -133,6 +134,12 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             buttons.append(CPGridButton(titleVariants: [String(localized: "Karaoke")], image: karaokeImage) { [weak self] _ in
                 self?.startGame(.karaoke)
             })
+            let mapImage = CarIconRenderer.symbolIcon("map.fill",
+                                                      colors: [UIColor(hexString: "#3FD0FF"), UIColor(hexString: "#1E6FD9")],
+                                                      scale: scale)
+            buttons.insert(CPGridButton(titleVariants: [String(localized: "Mapa")], image: mapImage) { [weak self] _ in
+                self?.openMap()
+            }, at: min(buttons.count, catalog.enabledApps.prefix(4).count))
             let gamesImage = CarIconRenderer.symbolIcon("gamecontroller.fill",
                                                         colors: [UIColor(hexString: "#34C759"), UIColor(hexString: "#0F8A6B")],
                                                         scale: scale)
@@ -222,7 +229,123 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             startGame(.karaoke)
         case .game(let kind):
             startGame(kind)
+        case .map:
+            openMap()
+        case .service(let service):
+            openMap()
+            Task { await self.goToNearest(service) }
         }
+    }
+
+    // MARK: - Lets Go Map en el auto
+
+    /// Muestra el mapa en la pantalla del auto con botones para reportar, destinos y terminar el viaje.
+    func openMap() {
+        guard let interfaceController, window != nil else {
+            LaunchRouter.shared.pendingPhone = .map
+            return
+        }
+        GameCenter.shared.stop()
+        rootViewController.stopGame()
+        rootViewController.stopWeb()
+        rootViewController.showMap()
+        configureMapButtons()
+        interfaceController.popToRootTemplate(animated: true, completion: nil)
+    }
+
+    func closeMap() {
+        rootViewController.stopMap()
+        configureIdleButtons()
+        showHome(animated: true)
+    }
+
+    private func configureMapButtons() {
+        let exit = CPBarButton(title: String(localized: "Salir")) { [weak self] _ in self?.closeMap() }
+        let destinations = CPBarButton(title: String(localized: "Destinos")) { [weak self] _ in self?.showDestinations() }
+        let end = CPBarButton(title: String(localized: "Terminar")) { _ in Task { await NavigationEngine.shared.endTrip() } }
+        mapTemplate.leadingNavigationBarButtons = [exit]
+        mapTemplate.trailingNavigationBarButtons = [destinations, end]
+
+        let police = CPMapButton { _ in Task { await Self.quickReport(.police, "visible") } }
+        police.image = UIImage(systemName: "shield.lefthalf.filled")
+        let hazard = CPMapButton { _ in Task { await Self.quickReport(.hazard, "pothole") } }
+        hazard.image = UIImage(systemName: "exclamationmark.triangle.fill")
+        let traffic = CPMapButton { _ in Task { await Self.quickReport(.traffic, "heavy") } }
+        traffic.image = UIImage(systemName: "car.2.fill")
+        let voice = CPMapButton { [weak self] _ in self?.startGame(.assistant) }
+        voice.image = UIImage(systemName: "waveform")
+        mapTemplate.mapButtons = [police, hazard, traffic, voice]
+    }
+
+    /// Reporte rápido desde el auto (un toque, sin escribir).
+    static func quickReport(_ kind: IncidentKind, _ subtype: String) async {
+        guard let location = NavigationEngine.shared.location else { return }
+        let lang = GameLanguage.current
+        do {
+            try await LetsGoCloud.shared.publishIncident(kind, subtype: subtype, at: location.coordinate)
+            NavigationEngine.shared.say(lang.t("Gracias, reportaste \(kind.title.lowercased()).", "Thanks, you reported \(kind.title.lowercased())."))
+        } catch {
+            NavigationEngine.shared.say(lang.t("No se pudo enviar el reporte.", "The report couldn't be sent."))
+        }
+    }
+
+    /// Hogar, favoritos, viajes recientes y servicios cercanos.
+    private func showDestinations() {
+        guard let interfaceController else { return }
+        let store = MapStore.shared
+        var places: [CPListItem] = []
+        if let home = store.home {
+            places.append(destinationItem(title: String(localized: "Hogar"), detail: home.address, symbol: "house.fill", place: home))
+        }
+        for place in store.favorites.prefix(8) {
+            places.append(destinationItem(title: place.name, detail: place.address, symbol: "star.fill", place: place))
+        }
+        for trip in store.trips.prefix(5) {
+            guard let lat = trip.endLatitude, let lng = trip.endLongitude, let name = trip.endName else { continue }
+            let place = SavedPlace(name: name, address: name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng))
+            places.append(destinationItem(title: name, detail: String(localized: "Viaje reciente"), symbol: "clock.arrow.circlepath", place: place))
+        }
+        let services: [CPListItem] = [ServiceKind.gasStation, .tireRepair, .mechanic, .hotel, .restaurant, .parking].map { service in
+            let item = CPListItem(text: service.title, detailText: nil, image: UIImage(systemName: service.symbol))
+            item.handler = { [weak self] _, completion in
+                Task { @MainActor in
+                    await self?.goToNearest(service)
+                    self?.interfaceController?.popToRootTemplate(animated: true, completion: nil)
+                    completion()
+                }
+            }
+            return item
+        }
+        let list = CPListTemplate(title: String(localized: "Destinos"), sections: [
+            CPListSection(items: places, header: String(localized: "Lugares"), sectionIndexTitle: nil),
+            CPListSection(items: services, header: String(localized: "Servicios cerca"), sectionIndexTitle: nil),
+        ])
+        interfaceController.pushTemplate(list, animated: true, completion: nil)
+    }
+
+    private func destinationItem(title: String, detail: String, symbol: String, place: SavedPlace) -> CPListItem {
+        let item = CPListItem(text: title, detailText: detail, image: UIImage(systemName: symbol))
+        item.handler = { [weak self] _, completion in
+            Task { @MainActor in
+                await NavigationEngine.shared.navigate(to: place)
+                self?.interfaceController?.popToRootTemplate(animated: true, completion: nil)
+                completion()
+            }
+        }
+        return item
+    }
+
+    func goToNearest(_ service: ServiceKind) async {
+        let engine = NavigationEngine.shared
+        let lang = GameLanguage.current
+        let results = await engine.search(service)
+        guard let first = results.first, let distance = engine.distance(to: first.placemark.coordinate) else {
+            engine.say(lang.t("No encontré \(service.title.lowercased()) cerca.", "I couldn't find a \(service.title.lowercased()) nearby."))
+            return
+        }
+        engine.say(lang.t("\(service.title) más cercano: \(first.name ?? ""), a \(MapStore.shared.unit.spoken(distance, language: lang)).",
+                          "Nearest \(service.title): \(first.name ?? ""), \(MapStore.shared.unit.spoken(distance, language: lang)) away."))
+        await engine.navigate(to: SavedPlace(item: first))
     }
 
     // MARK: - CPMapTemplateDelegate (desplazar la página con gestos/perilla)

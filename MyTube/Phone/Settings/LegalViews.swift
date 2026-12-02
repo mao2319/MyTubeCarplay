@@ -61,6 +61,7 @@ struct LegalDocumentView: View {
     • Apps que vinculas (nombre, enlace, icono) y tus ajustes.
     • Sesiones de los sitios web que abres (cookies de YouTube, Instagram, etc.), cifradas en el Llavero, sin iCloud.
     • Personajes que le enseñas al Genio adivino.
+    • Lets Go Map: historial de viajes (inicio, fin y duración), Hogar, favoritos, monedas y diamantes.
     Puedes borrarlo todo en Configuración › Privacidad y datos › Eliminar todos mis datos.
 
     **2. Permisos y para qué se usan**
@@ -70,19 +71,25 @@ struct LegalDocumentView: View {
     • Face ID: proteger la administración de apps.
     • Notificaciones: recordatorios opcionales.
 
-    **3. Servicios de terceros**
+    **3. Comunidad de Lets Go Map**
+    • Sin cuentas: se crea un identificador anónimo. Tu apodo, avatar y vehículo los eliges tú.
+    • Tu posición solo se comparte si activas «Mostrarme a otros conductores», mientras el mapa está abierto, redondeada a unos 10 metros.
+    • Los reportes, mensajes y notas de voz que publicas se ven en el mapa por 1 hora y luego se ocultan; se borran del servidor con «Eliminar todos mis datos».
+    • Puedes reportar contenido y bloquear conductores; el equipo revisa los reportes en menos de 24 horas.
+
+    **4. Servicios de terceros**
     • Sitios web que abres (YouTube, TikTok, Instagram, X…): se rigen por sus propias políticas.
     • Radio Browser (directorio abierto de emisoras) y las emisoras que escuchas.
     • Apple (App Store, Apple Music/iTunes para avances de canciones, reconocimiento de voz).
     • Nuestro portal (capitalgames.vercel.app) solo para descargar preguntas y contenidos de los juegos; no se envían datos personales.
 
-    **4. Compras**
+    **5. Compras**
     Las compras las procesa Apple. No recibimos tus datos de pago.
 
-    **5. Menores**
+    **6. Menores**
     La app no está dirigida a menores de 13 años y no recopila datos de ellos a sabiendas.
 
-    **6. Tus derechos**
+    **7. Tus derechos**
     Puedes ver y borrar tus datos desde la app en cualquier momento. Para dudas: \(AppInfo.supportEmail).
     """
 
@@ -105,19 +112,25 @@ struct LegalDocumentView: View {
     • Face ID: protect app management.
     • Notifications: optional reminders.
 
-    **3. Third-party services**
+    **3. Lets Go Map community**
+    • No accounts: an anonymous identifier is created. You choose your nickname, avatar and vehicle.
+    • Your position is shared only if you turn on “Show me to other drivers”, while the map is open, rounded to about 10 meters.
+    • Reports, messages and voice notes you post are visible on the map for 1 hour and then hidden; they're deleted from the server with “Delete All My Data”.
+    • You can report content and block drivers; the team reviews reports within 24 hours.
+
+    **4. Third-party services**
     • Websites you open (YouTube, TikTok, Instagram, X…) follow their own policies.
     • Radio Browser (open station directory) and the stations you listen to.
     • Apple (App Store, Apple Music/iTunes song previews, speech recognition).
     • Our portal (capitalgames.vercel.app) only to download game questions and content; no personal data is sent.
 
-    **4. Purchases**
+    **5. Purchases**
     Purchases are processed by Apple. We never receive your payment details.
 
-    **5. Children**
+    **6. Children**
     The app isn't directed to children under 13 and doesn't knowingly collect their data.
 
-    **6. Your rights**
+    **7. Your rights**
     You can view and delete your data in the app at any time. Questions: \(AppInfo.supportEmail).
     """
 
@@ -223,7 +236,7 @@ struct PrivacyDataView: View {
                     Label("Eliminar todos mis datos", systemImage: "trash.fill")
                 }
             } footer: {
-                Text("Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras».")
+                Text("Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Lets Go Map, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras».")
             }
         }
         .navigationTitle("Privacidad y datos")
@@ -290,6 +303,9 @@ enum DataEraser {
     static func eraseEverything() async {
         GameCenter.shared.stop()
         RadioPlayer.shared.stop()
+        // Lets Go Map: publicaciones, notas de voz, saludos y vehículo en el servidor.
+        await LetsGoCloud.shared.deleteMyData()
+        await NavigationEngine.shared.endTrip()
         await signOutAll()
         for id in await WKWebsiteDataStore.allDataStoreIdentifiers {
             try? await WKWebsiteDataStore.remove(forIdentifier: id)

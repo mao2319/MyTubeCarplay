@@ -1,0 +1,490 @@
+import CoreLocation
+import Foundation
+import MapKit
+
+// MARK: - Vehículos
+
+/// Vehículos que el conductor puede elegir para su marcador 3D en Lets Go Map.
+enum VehicleKind: String, CaseIterable, Identifiable, Codable, Sendable {
+    // Autos
+    case car, sportsCar, taxi, suv, jeep, pickup, van
+    // Carga y pasajeros
+    case bus, truck, semiTruck, tractor
+    // Emergencia
+    case police, ambulance, fireTruck
+    // Dos ruedas
+    case motorcycle, scooter, bicycle
+    // Aire y espacio
+    case airplane, helicopter, rocket, spaceship, ufo
+
+    var id: String { rawValue }
+
+    enum Group: String, CaseIterable {
+        case cars, cargo, emergency, twoWheels, sky
+        var title: String {
+            switch self {
+            case .cars: String(localized: "Autos")
+            case .cargo: String(localized: "Carga y pasajeros")
+            case .emergency: String(localized: "Emergencia")
+            case .twoWheels: String(localized: "Dos ruedas")
+            case .sky: String(localized: "Aire y espacio")
+            }
+        }
+    }
+
+    var group: Group {
+        switch self {
+        case .car, .sportsCar, .taxi, .suv, .jeep, .pickup, .van: .cars
+        case .bus, .truck, .semiTruck, .tractor: .cargo
+        case .police, .ambulance, .fireTruck: .emergency
+        case .motorcycle, .scooter, .bicycle: .twoWheels
+        case .airplane, .helicopter, .rocket, .spaceship, .ufo: .sky
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .car: String(localized: "Auto")
+        case .sportsCar: String(localized: "Deportivo")
+        case .taxi: String(localized: "Taxi")
+        case .suv: String(localized: "Camioneta")
+        case .jeep: String(localized: "Campero")
+        case .pickup: String(localized: "Pickup")
+        case .van: String(localized: "Van")
+        case .bus: String(localized: "Bus")
+        case .truck: String(localized: "Camión")
+        case .semiTruck: String(localized: "Tractomula")
+        case .tractor: String(localized: "Tractor")
+        case .police: String(localized: "Patrulla")
+        case .ambulance: String(localized: "Ambulancia")
+        case .fireTruck: String(localized: "Bomberos")
+        case .motorcycle: String(localized: "Moto")
+        case .scooter: String(localized: "Scooter")
+        case .bicycle: String(localized: "Bicicleta")
+        case .airplane: String(localized: "Avión")
+        case .helicopter: String(localized: "Helicóptero")
+        case .rocket: String(localized: "Cohete")
+        case .spaceship: String(localized: "Nave espacial")
+        case .ufo: String(localized: "Ovni")
+        }
+    }
+
+    /// Color de carrocería por defecto.
+    var defaultColor: String {
+        switch self {
+        case .taxi: "#FFD60A"
+        case .police: "#1C3FAA"
+        case .ambulance: "#FFFFFF"
+        case .fireTruck: "#D7261E"
+        case .tractor: "#2E9E44"
+        case .bus: "#FF9F0A"
+        case .rocket: "#F2F2F7"
+        case .spaceship: "#8E8E93"
+        case .ufo: "#A2D9FF"
+        case .airplane: "#F2F2F7"
+        default: "#F23D5C"
+        }
+    }
+}
+
+/// Perfil del conductor: apodo, avatar y vehículo (anónimo, sin cuenta).
+struct DriverProfile: Codable, Equatable {
+    var nickname: String
+    var avatar: String
+    var vehicle: VehicleKind
+    var colorHex: String
+
+    static let avatars = ["😎", "🤠", "😀", "🧑‍🚀", "👩‍✈️", "🧑‍✈️", "🦸", "🦸‍♀️", "🧙", "🥷", "👨‍🔧", "👩‍🔧",
+                          "🐶", "🐱", "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🤖", "👽", "👻", "🎃"]
+    static let colors = ["#F23D5C", "#FF9F0A", "#FFD60A", "#34C759", "#0A84FF", "#5E5CE6", "#BF5AF2",
+                         "#FF375F", "#1C1C1E", "#8E8E93", "#F2F2F7", "#1C3FAA"]
+
+    static var random: DriverProfile {
+        let adjectives = ["Veloz", "Feliz", "Rayo", "Cóndor", "Puma", "Turbo", "Nube", "Lince", "Cometa", "Trueno"]
+        return DriverProfile(nickname: "\(adjectives.randomElement()!)\(Int.random(in: 10...99))",
+                             avatar: avatars.randomElement()!, vehicle: .car, colorHex: VehicleKind.car.defaultColor)
+    }
+}
+
+// MARK: - Unidades
+
+enum DistanceUnit: String, CaseIterable, Identifiable, Codable {
+    /// Metros y kilómetros.
+    case metric
+    /// Pies y millas.
+    case imperial
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .metric: String(localized: "Kilómetros y metros")
+        case .imperial: String(localized: "Millas y pies")
+        }
+    }
+
+    /// Texto corto para pantalla: "350 m", "2,4 km", "0,3 mi", "800 ft".
+    func short(_ meters: CLLocationDistance) -> String {
+        switch self {
+        case .metric:
+            if meters < 1000 { return "\(Int((meters / 10).rounded()) * 10) m" }
+            return String(format: "%.1f km", meters / 1000).replacingOccurrences(of: ".", with: Locale.current.decimalSeparator ?? ",")
+        case .imperial:
+            let feet = meters * 3.28084
+            if feet < 1000 { return "\(Int((feet / 10).rounded()) * 10) ft" }
+            return String(format: "%.1f mi", meters / 1609.34).replacingOccurrences(of: ".", with: Locale.current.decimalSeparator ?? ",")
+        }
+    }
+
+    /// Texto para la voz del asistente: "a 400 metros", "a 2,5 kilómetros", "a media milla".
+    func spoken(_ meters: CLLocationDistance, language: GameLanguage) -> String {
+        switch self {
+        case .metric:
+            if meters < 1000 {
+                let rounded = max(50, Int((meters / 50).rounded()) * 50)
+                return language.t("\(rounded) metros", "\(rounded) meters")
+            }
+            let km = (meters / 100).rounded() / 10
+            let text = km == km.rounded() ? "\(Int(km))" : String(format: "%.1f", km)
+            return language.t("\(text.replacingOccurrences(of: ".", with: ",")) kilómetros", "\(text) kilometers")
+        case .imperial:
+            let miles = meters / 1609.34
+            if miles < 0.2 {
+                let feet = max(100, Int((meters * 3.28084 / 100).rounded()) * 100)
+                return language.t("\(feet) pies", "\(feet) feet")
+            }
+            let rounded = (miles * 10).rounded() / 10
+            let text = rounded == rounded.rounded() ? "\(Int(rounded))" : String(format: "%.1f", rounded)
+            return language.t("\(text.replacingOccurrences(of: ".", with: ",")) millas", "\(text) miles")
+        }
+    }
+
+    /// Velocidad: km/h o mph desde m/s.
+    func speed(_ metersPerSecond: CLLocationSpeed) -> Int {
+        let value = max(0, metersPerSecond) * (self == .metric ? 3.6 : 2.23694)
+        return Int(value.rounded())
+    }
+
+    var speedLabel: String { self == .metric ? "km/h" : "mph" }
+}
+
+// MARK: - Lugares, viajes y recompensas
+
+struct SavedPlace: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var address: String
+    var latitude: Double
+    var longitude: Double
+    var isHome = false
+
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+    init(name: String, address: String, coordinate: CLLocationCoordinate2D, isHome: Bool = false) {
+        self.name = name
+        self.address = address
+        latitude = coordinate.latitude
+        longitude = coordinate.longitude
+        self.isHome = isHome
+    }
+
+    init(item: MKMapItem) {
+        self.init(name: item.name ?? String(localized: "Lugar"), address: item.placemark.title ?? "", coordinate: item.placemark.coordinate)
+    }
+
+    var mapItem: MKMapItem {
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
+        item.name = name
+        return item
+    }
+}
+
+struct TripRecord: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var startedAt: Date
+    var endedAt: Date?
+    var startName: String
+    var endName: String?
+    var startLatitude: Double
+    var startLongitude: Double
+    var endLatitude: Double?
+    var endLongitude: Double?
+    var distanceMeters: Double = 0
+    var maxSpeed: Double = 0
+    var coins = 0
+    var diamonds = 0
+    var vehicle: VehicleKind = .car
+
+    var duration: TimeInterval { (endedAt ?? Date()).timeIntervalSince(startedAt) }
+
+    var averageSpeed: Double {
+        let seconds = duration
+        return seconds > 0 ? distanceMeters / seconds : 0
+    }
+}
+
+/// Moneda o diamante para recoger en el camino.
+struct Collectible: Identifiable, Equatable {
+    enum Kind: String { case coin, diamond }
+    let id = UUID()
+    let kind: Kind
+    let coordinate: CLLocationCoordinate2D
+
+    static func == (a: Collectible, b: Collectible) -> Bool { a.id == b.id }
+}
+
+struct Wallet: Codable, Equatable {
+    var coins = 0
+    var diamonds = 0
+}
+
+// MARK: - Reportes en la vía (inspirados en las categorías habituales de apps de tráfico)
+
+enum IncidentKind: String, CaseIterable, Identifiable, Codable {
+    case traffic, police, accident, hazard, weather, camera, closure, roadside
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .traffic: String(localized: "Tráfico")
+        case .police: String(localized: "Policía")
+        case .accident: String(localized: "Accidente")
+        case .hazard: String(localized: "Peligro")
+        case .weather: String(localized: "Clima")
+        case .camera: String(localized: "Cámara")
+        case .closure: String(localized: "Vía cerrada")
+        case .roadside: String(localized: "Ayuda en la vía")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .traffic: "car.2.fill"
+        case .police: "shield.lefthalf.filled"
+        case .accident: "car.side.rear.and.collision.and.car.side.front"
+        case .hazard: "exclamationmark.triangle.fill"
+        case .weather: "cloud.heavyrain.fill"
+        case .camera: "camera.fill"
+        case .closure: "xmark.octagon.fill"
+        case .roadside: "wrench.and.screwdriver.fill"
+        }
+    }
+
+    var colorHex: String {
+        switch self {
+        case .traffic: "#FF453A"
+        case .police: "#0A84FF"
+        case .accident: "#FF9F0A"
+        case .hazard: "#FFD60A"
+        case .weather: "#64D2FF"
+        case .camera: "#8E8E93"
+        case .closure: "#D7261E"
+        case .roadside: "#34C759"
+        }
+    }
+
+    /// Subtipos (como en las apps de tráfico más usadas).
+    var subtypes: [(id: String, title: String)] {
+        switch self {
+        case .traffic: [("moderate", String(localized: "Moderado")), ("heavy", String(localized: "Pesado")), ("standstill", String(localized: "Detenido"))]
+        case .police: [("visible", String(localized: "Visible")), ("hidden", String(localized: "Escondida")), ("checkpoint", String(localized: "Retén"))]
+        case .accident: [("minor", String(localized: "Leve")), ("major", String(localized: "Grave")), ("otherSide", String(localized: "Al otro lado"))]
+        case .hazard: [("pothole", String(localized: "Hueco")), ("object", String(localized: "Objeto en la vía")), ("construction", String(localized: "Obras")),
+                       ("stoppedVehicle", String(localized: "Vehículo detenido")), ("animal", String(localized: "Animal en la vía")), ("brokenLight", String(localized: "Semáforo dañado"))]
+        case .weather: [("flood", String(localized: "Inundación")), ("fog", String(localized: "Niebla")), ("heavyRain", String(localized: "Lluvia fuerte")),
+                        ("hail", String(localized: "Granizo")), ("ice", String(localized: "Hielo"))]
+        case .camera: [("speed", String(localized: "De velocidad")), ("redLight", String(localized: "De semáforo")), ("fotomulta", String(localized: "Fotomulta"))]
+        case .closure: [("works", String(localized: "Por obras")), ("accident", String(localized: "Por accidente")), ("event", String(localized: "Por evento"))]
+        case .roadside: [("flatTire", String(localized: "Llanta pinchada")), ("noFuel", String(localized: "Sin gasolina")), ("battery", String(localized: "Batería")),
+                         ("medical", String(localized: "Emergencia médica"))]
+        }
+    }
+
+    func subtypeTitle(_ id: String?) -> String? {
+        subtypes.first { $0.id == id }?.title
+    }
+
+    /// Frase para la voz: "policía", "un hueco"…
+    func spokenName(_ subtype: String?, language: GameLanguage) -> String {
+        if let title = subtypeTitle(subtype) { return "\(self.title.lowercased()): \(title.lowercased())" }
+        return self.title.lowercased()
+    }
+}
+
+/// Lo que se fija en el mapa por 1 hora: reportes, mensajes y notas de voz.
+struct MapPin: Codable, Identifiable, Equatable {
+    enum Kind: String, Codable { case incident, chat, audio }
+
+    let id: UUID
+    let authorId: UUID
+    let authorName: String
+    let authorAvatar: String
+    let kind: Kind
+    let incident: IncidentKind?
+    let subtype: String?
+    let body: String?
+    let audioPath: String?
+    let latitude: Double
+    let longitude: Double
+    let createdAt: Date
+    let expiresAt: Date
+    var confirmations: Int
+    var dismissals: Int
+
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, incident, subtype, body, latitude, longitude, confirmations, dismissals
+        case authorId = "author_id", authorName = "author_name", authorAvatar = "author_avatar"
+        case audioPath = "audio_path", createdAt = "created_at", expiresAt = "expires_at"
+    }
+
+    var minutesLeft: Int { max(0, Int(expiresAt.timeIntervalSinceNow / 60)) }
+}
+
+/// Otro conductor cercano que comparte su posición.
+struct NearbyDriver: Codable, Identifiable, Equatable {
+    let id: UUID
+    let nickname: String
+    let avatar: String
+    let vehicle: VehicleKind
+    let colorHex: String
+    let latitude: Double
+    let longitude: Double
+    let heading: Double
+    let speed: Double
+
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, nickname, avatar, vehicle, latitude, longitude, heading, speed
+        case colorHex = "color"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        nickname = (try? c.decode(String.self, forKey: .nickname)) ?? "?"
+        avatar = (try? c.decode(String.self, forKey: .avatar)) ?? "🙂"
+        vehicle = (try? c.decode(VehicleKind.self, forKey: .vehicle)) ?? .car
+        colorHex = (try? c.decode(String.self, forKey: .colorHex)) ?? "#F23D5C"
+        latitude = try c.decode(Double.self, forKey: .latitude)
+        longitude = try c.decode(Double.self, forKey: .longitude)
+        heading = (try? c.decode(Double.self, forKey: .heading)) ?? 0
+        speed = (try? c.decode(Double.self, forKey: .speed)) ?? 0
+    }
+}
+
+/// Saludo recibido de otro conductor.
+struct Greeting: Codable, Identifiable, Equatable {
+    let id: UUID
+    let fromId: UUID
+    let fromName: String
+    let fromAvatar: String
+    let emoji: String
+    let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id, emoji
+        case fromId = "from_id", fromName = "from_name", fromAvatar = "from_avatar", createdAt = "created_at"
+    }
+
+    static let options: [(emoji: String, es: String, en: String)] = [
+        ("👋", "Hola", "Hi"), ("👍", "Buen viaje", "Safe trip"), ("🚗", "¡Cuidado en la vía!", "Careful on the road!"),
+        ("😄", "¡Saludos!", "Greetings!"), ("❤️", "Un abrazo", "Hugs"), ("🙏", "Gracias", "Thanks"),
+    ]
+}
+
+/// Servicios que se pueden buscar cerca.
+enum ServiceKind: String, CaseIterable, Identifiable {
+    case tireRepair, mechanic, gasStation, hotel, restaurant, parking, carWash, hospital, pharmacy, atm, tow, police
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .tireRepair: String(localized: "Montallantas")
+        case .mechanic: String(localized: "Taller mecánico")
+        case .gasStation: String(localized: "Gasolinera")
+        case .hotel: String(localized: "Hotel")
+        case .restaurant: String(localized: "Restaurante")
+        case .parking: String(localized: "Parqueadero")
+        case .carWash: String(localized: "Lavadero")
+        case .hospital: String(localized: "Hospital")
+        case .pharmacy: String(localized: "Farmacia")
+        case .atm: String(localized: "Cajero")
+        case .tow: String(localized: "Grúa")
+        case .police: String(localized: "Policía")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .tireRepair: "circle.circle.fill"
+        case .mechanic: "wrench.and.screwdriver.fill"
+        case .gasStation: "fuelpump.fill"
+        case .hotel: "bed.double.fill"
+        case .restaurant: "fork.knife"
+        case .parking: "parkingsign"
+        case .carWash: "bubbles.and.sparkles.fill"
+        case .hospital: "cross.case.fill"
+        case .pharmacy: "pills.fill"
+        case .atm: "banknote.fill"
+        case .tow: "truck.box.fill"
+        case .police: "shield.lefthalf.filled"
+        }
+    }
+
+    /// Texto que se busca en Mapas según el idioma.
+    func query(_ language: GameLanguage) -> String {
+        switch self {
+        case .tireRepair: language.t("montallantas", "tire repair")
+        case .mechanic: language.t("taller mecánico", "auto repair")
+        case .gasStation: language.t("gasolinera", "gas station")
+        case .hotel: language.t("hotel", "hotel")
+        case .restaurant: language.t("restaurante", "restaurant")
+        case .parking: language.t("parqueadero", "parking")
+        case .carWash: language.t("lavadero de carros", "car wash")
+        case .hospital: language.t("hospital", "hospital")
+        case .pharmacy: language.t("farmacia", "pharmacy")
+        case .atm: language.t("cajero automático", "ATM")
+        case .tow: language.t("grúa", "tow truck")
+        case .police: language.t("policía", "police")
+        }
+    }
+
+    /// Categoría de Apple Maps cuando existe (búsqueda más precisa).
+    var poiCategory: MKPointOfInterestCategory? {
+        switch self {
+        case .gasStation: .gasStation
+        case .hotel: .hotel
+        case .restaurant: .restaurant
+        case .parking: .parking
+        case .hospital: .hospital
+        case .pharmacy: .pharmacy
+        case .atm: .atm
+        case .police: .police
+        default: nil
+        }
+    }
+
+    /// Interpreta "busca un montallantas", "hotel cerca", "find a mechanic"…
+    static func match(_ text: String) -> ServiceKind? {
+        let t = GameText.normalize(text)
+        let table: [(ServiceKind, [String])] = [
+            (.tireRepair, ["montallanta", "vulcaniz", "llanta", "tire"]),
+            (.mechanic, ["taller", "mecanic", "mechanic", "repair"]),
+            (.gasStation, ["gasolin", "bomba", "combustible", "gas", "fuel"]),
+            (.hotel, ["hotel", "hospedaje", "motel", "hostal"]),
+            (.restaurant, ["restaurante", "comida", "comer", "restaurant", "food"]),
+            (.parking, ["parqueadero", "parking", "estacionamiento"]),
+            (.carWash, ["lavadero", "lavar", "car wash"]),
+            (.hospital, ["hospital", "clinica", "urgencias", "emergency"]),
+            (.pharmacy, ["farmacia", "drogueria", "pharmacy"]),
+            (.atm, ["cajero", "atm", "banco"]),
+            (.tow, ["grua", "tow"]),
+            (.police, ["policia", "police", "cai"]),
+        ]
+        return table.first { entry in entry.1.contains { t.contains($0) } }?.0
+    }
+}
