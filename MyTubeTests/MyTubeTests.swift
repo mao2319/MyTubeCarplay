@@ -158,3 +158,28 @@ final class CarLayoutTests: XCTestCase {
         XCTAssertEqual(band.midY, screen.midY)
     }
 }
+
+@MainActor
+final class CatalogManagementTests: XCTestCase {
+    private func makeStore() -> AppCatalogStore {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString).json")
+        return AppCatalogStore(fileURL: url)
+    }
+
+    func testMoveSkipsHiddenApps() {
+        let store = makeStore()
+        let ids = store.apps.map(\.id)
+        store.setEnabled(true, for: ids[2])          // YouTube, TikTok(oculta), Instagram
+        store.move(id: ids[2], .earlier)            // salta la oculta y pasa antes de YouTube
+        XCTAssertEqual(store.enabledApps.first?.id, ids[2])
+        XCTAssertFalse(store.canMove(id: ids[2], .earlier))
+    }
+
+    func testDeleteAndHidden() {
+        let store = makeStore()
+        let first = store.apps[0].id
+        store.delete(id: first)
+        XCTAssertFalse(store.apps.contains { $0.id == first })
+        XCTAssertEqual(store.hiddenApps.count, store.apps.filter { !$0.isEnabled }.count)
+    }
+}

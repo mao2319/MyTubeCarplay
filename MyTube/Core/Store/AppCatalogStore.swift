@@ -49,6 +49,33 @@ final class AppCatalogStore: ObservableObject {
         persist()
     }
 
+    func delete(id: UUID) {
+        apps.removeAll { $0.id == id }
+        persist()
+    }
+
+    enum Direction { case earlier, later }
+
+    /// Mueve una app un lugar entre las apps visibles en el Home (las ocultas no cuentan).
+    func move(id: UUID, _ direction: Direction) {
+        let visible = apps.filter(\.isEnabled)
+        guard let position = visible.firstIndex(where: { $0.id == id }) else { return }
+        let target = direction == .earlier ? position - 1 : position + 1
+        guard visible.indices.contains(target),
+              let from = apps.firstIndex(where: { $0.id == id }),
+              let to = apps.firstIndex(where: { $0.id == visible[target].id }) else { return }
+        apps.swapAt(from, to)
+        persist()
+    }
+
+    func canMove(id: UUID, _ direction: Direction) -> Bool {
+        let visible = apps.filter(\.isEnabled)
+        guard let position = visible.firstIndex(where: { $0.id == id }) else { return false }
+        return direction == .earlier ? position > 0 : position < visible.count - 1
+    }
+
+    var hiddenApps: [LinkedApp] { apps.filter { !$0.isEnabled } }
+
     func resetToDefaults() {
         apps = LinkedApp.defaults
         persist()

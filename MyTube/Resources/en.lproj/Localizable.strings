@@ -111,3 +111,14 @@
 "Vertical" = "Portrait";
 "Horizontal" = "Landscape";
 "Vertical muestra la web como en el iPhone, en una columna centrada. Automática usa toda la pantalla y sigue su orientación si rota. iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "Portrait shows the site as on iPhone, in a centered column. Automatic uses the whole screen and follows its orientation when it rotates. iOS only shows My Tube in the car if the app was signed with the CarPlay entitlement; signing with a free Apple ID, Sideloadly or AltStore removes it.";
+"¿Eliminar app?" = "Delete App?";
+"Eliminar %@" = "Delete %@";
+"Se quitará de My Tube en el iPhone y en CarPlay." = "It will be removed from My Tube on iPhone and CarPlay.";
+"Agrega una app o muestra una oculta." = "Add an app or show a hidden one.";
+"Mostrar app oculta" = "Show Hidden App";
+"Abrir" = "Open";
+"Editar" = "Edit";
+"Mover antes" = "Move Earlier";
+"Mover después" = "Move Later";
+"Ocultar del inicio" = "Hide from Home";
+"Eliminar" = "Delete";

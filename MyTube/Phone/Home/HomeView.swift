@@ -7,6 +7,12 @@ struct HomeView: View {
 
     @State private var openedApp: LinkedApp?
     @State private var showSettings = false
+    @State private var editingApp: LinkedApp?
+    @State private var creatingApp = false
+    @State private var showAdmin = false
+    @State private var confirmDelete: LinkedApp?
+
+    private let auth = AdminAuth.shared
 
     private let columns = [GridItem(.adaptive(minimum: 84, maximum: 110), spacing: 18, alignment: .top)]
 
@@ -24,6 +30,7 @@ struct HomeView: View {
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("My Tube")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { manageMenu }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape")
@@ -40,8 +47,20 @@ struct HomeView: View {
                 }
             }
             .animation(.spring(duration: 0.35), value: radio.current?.id)
+            .navigationDestination(isPresented: $showAdmin) { AdminGate { AdminAppsView() } }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $editingApp) { app in AppEditorView(app: app) }
+        .sheet(isPresented: $creatingApp) { AppEditorView(app: nil) }
+        .confirmationDialog("¿Eliminar app?", isPresented: Binding(
+            get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }
+        ), titleVisibility: .visible, presenting: confirmDelete) { app in
+            Button("Eliminar \(app.displayName)", role: .destructive) {
+                auth.perform { withAnimation { catalog.delete(id: app.id) } }
+            }
+        } message: { _ in
+            Text("Se quitará de My Tube en el iPhone y en CarPlay.")
+        }
         .fullScreenCover(item: $openedApp) { app in WebPlayerView(app: app) }
         .onAppear { OrientationController.lock(.portrait) }
     }
@@ -53,7 +72,10 @@ struct HomeView: View {
                 ContentUnavailableView {
                     Label("Sin apps", systemImage: "square.dashed")
                 } description: {
-                    Text("Activa o agrega apps en Configuración › Administrar apps.")
+                    Text("Agrega una app o muestra una oculta.")
+                } actions: {
+                    Button("Agregar app") { auth.perform { creatingApp = true } }
+                        .buttonStyle(.borderedProminent)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
@@ -63,8 +85,68 @@ struct HomeView: View {
                     ForEach(catalog.enabledApps) { app in
                         Button { openedApp = app } label: { AppTile(app: app) }
                             .buttonStyle(PressableStyle())
+                            .contextMenu { tileMenu(for: app) } preview: {
+                                AppTile(app: app).padding(20).frame(width: 140)
+                            }
                     }
                 }
+                .animation(.spring(duration: 0.35), value: catalog.enabledApps.map(\.id))
+            }
+        }
+    }
+
+    /// Menú "+" del Home: agregar, volver a mostrar apps ocultas o ir a la administración completa.
+    private var manageMenu: some View {
+        Menu {
+            Button { auth.perform { creatingApp = true } } label: {
+                Label("Agregar app", systemImage: "plus.app")
+            }
+            if !catalog.hiddenApps.isEmpty {
+                Menu {
+                    ForEach(catalog.hiddenApps) { app in
+                        Button(app.displayName) {
+                            auth.perform { withAnimation { catalog.setEnabled(true, for: app.id) } }
+                        }
+                    }
+                } label: {
+                    Label("Mostrar app oculta", systemImage: "eye")
+                }
+            }
+            Divider()
+            Button { showAdmin = true } label: {
+                Label("Administrar apps", systemImage: "square.grid.2x2")
+            }
+        } label: {
+            Image(systemName: "plus")
+        }
+        .accessibilityLabel(Text("Administrar apps"))
+    }
+
+    /// Menú contextual (mantener presionado) de cada app del Home.
+    @ViewBuilder
+    private func tileMenu(for app: LinkedApp) -> some View {
+        Button { openedApp = app } label: { Label("Abrir", systemImage: "play.fill") }
+        Button { auth.perform { editingApp = app } } label: { Label("Editar", systemImage: "pencil") }
+        if catalog.canMove(id: app.id, .earlier) || catalog.canMove(id: app.id, .later) {
+            Section {
+                if catalog.canMove(id: app.id, .earlier) {
+                    Button { auth.perform { catalog.move(id: app.id, .earlier) } } label: {
+                        Label("Mover antes", systemImage: "arrow.backward")
+                    }
+                }
+                if catalog.canMove(id: app.id, .later) {
+                    Button { auth.perform { catalog.move(id: app.id, .later) } } label: {
+                        Label("Mover después", systemImage: "arrow.forward")
+                    }
+                }
+            }
+        }
+        Section {
+            Button { auth.perform { withAnimation { catalog.setEnabled(false, for: app.id) } } } label: {
+                Label("Ocultar del inicio", systemImage: "eye.slash")
+            }
+            Button(role: .destructive) { confirmDelete = app } label: {
+                Label("Eliminar", systemImage: "trash")
             }
         }
     }

@@ -26,17 +26,43 @@ struct AdminGate<Content: View>: View {
     }
 
     private func authenticate() async {
+        do {
+            unlocked = try await AdminAuth.shared.authenticate()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Autenticación compartida (Face ID o código) para administrar apps desde Configuración o desde el Home.
+/// Tras desbloquear, la administración queda abierta unos minutos para no pedir Face ID en cada acción.
+@MainActor
+final class AdminAuth {
+    static let shared = AdminAuth()
+    private var unlockedUntil: Date = .distantPast
+    private let window: TimeInterval = 5 * 60
+
+    var isUnlocked: Bool { Date() < unlockedUntil }
+
+    @discardableResult
+    func authenticate() async throws -> Bool {
+        if isUnlocked { return true }
         let context = LAContext()
         var policyError: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &policyError) else {
-            unlocked = true // dispositivo sin código (p. ej. simulador)
-            return
+            unlockedUntil = Date().addingTimeInterval(window) // dispositivo sin código (p. ej. simulador)
+            return true
         }
-        do {
-            unlocked = try await context.evaluatePolicy(.deviceOwnerAuthentication,
-                                                        localizedReason: String(localized: "Administrar apps de My Tube"))
-        } catch {
-            self.error = error.localizedDescription
+        let ok = try await context.evaluatePolicy(.deviceOwnerAuthentication,
+                                                  localizedReason: String(localized: "Administrar apps de My Tube"))
+        if ok { unlockedUntil = Date().addingTimeInterval(window) }
+        return ok
+    }
+
+    /// Ejecuta la acción solo si el usuario se autentica.
+    func perform(_ action: @escaping @MainActor () -> Void) {
+        Task {
+            if (try? await authenticate()) == true { action() }
         }
     }
 }
