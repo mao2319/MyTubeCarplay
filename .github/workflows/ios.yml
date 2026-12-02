@@ -78,3 +78,43 @@ jobs:
         with:
           name: TestResults
           path: build/TestResults.xcresult
+
+  carplay-preview:
+    name: Vista previa CarPlay (Simulador)
+    runs-on: macos-15
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Seleccionar Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Instalar XcodeGen y xcbeautify
+        run: brew install xcodegen xcbeautify
+
+      - name: Generar proyecto
+        run: xcodegen generate
+
+      - name: Elegir simulador
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j             | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))] | last | .udid')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar para Simulador con firma local (incluye permisos CarPlay)
+        run: |
+          set -o pipefail
+          xcodebuild build             -project MyTube.xcodeproj             -scheme MyTube             -configuration Debug             -destination "id=${{ steps.sim.outputs.udid }}"             -derivedDataPath build/Sim             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=             | xcbeautify --renderer github-actions
+
+      - name: Instalar, activar CarPlay y capturar
+        run: scripts/carplay-preview.sh "${{ steps.sim.outputs.udid }}" carplay-shots
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: CarPlay-capturas
+          path: carplay-shots
+          retention-days: 14
