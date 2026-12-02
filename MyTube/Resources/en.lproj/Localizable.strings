@@ -95,3 +95,12 @@
 "Video disponible solo con el vehículo detenido" = "Video is available only when the vehicle is stopped";
 "Voz" = "Voice";
 "¿Restablecer el catálogo a los valores iniciales?" = "Reset the catalog to its initial values?";
+"Sesiones" = "Sessions";
+"Cerrar sesión" = "Sign Out";
+"Iniciar sesión" = "Sign In";
+"¿Cerrar sesión?" = "Sign out?";
+"Cerrar sesión en %@" = "Sign Out of %@";
+"Sesión guardada" = "Session saved";
+"Sin sesión iniciada" = "Not signed in";
+"Sin datos" = "No data";
+"La sesión se guarda cifrada solo en este iPhone (Llavero, sin iCloud) y se usa al conectar CarPlay, incluso con el iPhone bloqueado." = "Your session is stored encrypted only on this iPhone (Keychain, no iCloud) and is used when CarPlay connects, even while the iPhone is locked.";

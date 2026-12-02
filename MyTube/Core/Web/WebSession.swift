@@ -27,7 +27,7 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsPictureInPictureMediaPlayback = true
-        config.websiteDataStore = .default()
+        config.websiteDataStore = SessionVault.shared.dataStore(for: app)
         config.preferences.isElementFullscreenEnabled = true
         config.defaultWebpagePreferences.preferredContentMode = app.useDesktopMode ? .desktop : .mobile
         config.userContentController.addUserScript(WKUserScript(
@@ -66,7 +66,33 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             }
             .store(in: &cancellables)
 
-        webView.load(URLRequest(url: startURL ?? app.url))
+        NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+            .sink { [weak self] _ in self?.backupSession() }
+            .store(in: &cancellables)
+
+        // Restaurar la sesión guardada antes de la primera carga.
+        let firstURL = startURL ?? app.url
+        Task { [weak self] in
+            await SessionVault.shared.restoreIfNeeded(for: app)
+            self?.webView.load(URLRequest(url: firstURL))
+        }
+    }
+
+    private var backupTask: Task<Void, Never>?
+
+    /// Guarda la sesión (con un pequeño retardo para agrupar navegaciones seguidas).
+    func backupSession(after delay: Duration = .zero) {
+        backupTask?.cancel()
+        let app = self.app
+        backupTask = Task {
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled else { return }
+            await SessionVault.shared.backup(for: app)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        backupSession(after: .seconds(2))
     }
 
     var currentURL: URL? { webView.url }
@@ -104,6 +130,7 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     }
 
     func tearDown() {
+        backupSession()
         pauseMedia()
         webView.stopLoading()
         cancellables.removeAll()

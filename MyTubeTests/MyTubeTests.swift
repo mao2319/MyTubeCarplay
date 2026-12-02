@@ -81,3 +81,40 @@ final class RadioRankingTests: XCTestCase {
         XCTAssertEqual(result.map(\.station.id), ["a", "b"])
     }
 }
+
+final class SessionVaultTests: XCTestCase {
+    func testCookieRoundTripKeepsAttributes() throws {
+        let cookie = try XCTUnwrap(HTTPCookie(properties: [
+            .name: "SID", .value: "abc", .domain: ".youtube.com", .path: "/",
+            .expires: Date().addingTimeInterval(3600), .secure: "TRUE",
+        ]))
+        let stored = try XCTUnwrap(StoredCookie(cookie: cookie))
+        let data = try JSONEncoder().encode([stored])
+        let decoded = try JSONDecoder().decode([StoredCookie].self, from: data)
+        let restored = try XCTUnwrap(decoded.first?.httpCookie)
+        XCTAssertEqual(restored.name, "SID")
+        XCTAssertEqual(restored.value, "abc")
+        XCTAssertEqual(restored.domain, ".youtube.com")
+        XCTAssertTrue(restored.isSecure)
+    }
+
+    func testSessionCookieGetsExpiry() throws {
+        let cookie = try XCTUnwrap(HTTPCookie(properties: [.name: "s", .value: "1", .domain: "x.com", .path: "/"]))
+        XCTAssertNil(cookie.expiresDate)
+        XCTAssertNotNil(StoredCookie(cookie: cookie)?.expires)
+    }
+
+    func testExpiredCookieIsSkipped() throws {
+        let cookie = try XCTUnwrap(HTTPCookie(properties: [
+            .name: "old", .value: "1", .domain: "x.com", .path: "/", .expires: Date().addingTimeInterval(-60),
+        ]))
+        XCTAssertNil(StoredCookie(cookie: cookie))
+    }
+
+    func testKnownLoginURLs() {
+        let yt = LinkedApp(url: URL(string: "https://m.youtube.com")!, names: [:], symbolName: "x", tintHex: "#000000")
+        XCTAssertEqual(yt.effectiveLoginURL.host, "accounts.google.com")
+        let other = LinkedApp(url: URL(string: "https://example.org")!, names: [:], symbolName: "x", tintHex: "#000000")
+        XCTAssertEqual(other.effectiveLoginURL, other.url)
+    }
+}

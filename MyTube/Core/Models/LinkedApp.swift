@@ -12,12 +12,30 @@ struct LinkedApp: Identifiable, Codable, Hashable, Sendable {
     var isEnabled: Bool = true
     var sortOrder: Int = 0
     var useDesktopMode: Bool = false
+    /// Página de inicio de sesión (opcional). Si falta, se usa la conocida para el sitio o el link principal.
+    var loginURL: URL?
 
     var displayName: String {
         LocalizedName.resolve(names, fallback: url.host ?? url.absoluteString)
     }
 
     var host: String { url.host ?? url.absoluteString }
+
+    var effectiveLoginURL: URL {
+        if let loginURL { return loginURL }
+        let host = self.host.lowercased()
+        let known: [(String, String)] = [
+            ("youtube.com", "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F"),
+            ("instagram.com", "https://www.instagram.com/accounts/login/"),
+            ("tiktok.com", "https://www.tiktok.com/login"),
+            ("x.com", "https://x.com/i/flow/login"),
+            ("twitter.com", "https://x.com/i/flow/login"),
+        ]
+        for (domain, login) in known where host == domain || host.hasSuffix("." + domain) {
+            return URL(string: login)!
+        }
+        return url
+    }
     var tint: Color { Color(hex: tintHex) }
 }
 

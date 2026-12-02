@@ -129,6 +129,17 @@ Acceso: Home → botón `gearshape` arriba a la derecha → **Face ID / código*
 - En el grid aparece el botón **Radio**, que abre un `CPListTemplate` con las estaciones del lugar. Al elegir una se abre `CPNowPlayingTemplate`. El reproductor también publica "Now Playing" y los controles remotos (volante, pantalla de bloqueo).
 - La radio es una categoría de audio que Apple **sí** permite en CarPlay. Es la parte de My Tube que podría publicarse en App Store por separado.
 
+## 5e. Sesión del usuario persistente
+
+Objetivo: iniciar sesión **una vez** en el iPhone y que YouTube (y las demás apps) sigan con la sesión iniciada cada vez que se conecta CarPlay.
+
+- **Almacén por app:** `WKWebsiteDataStore(forIdentifier: app.id)` (iOS 17). Las cookies, el localStorage y el IndexedDB de cada app quedan aislados y persisten aunque se cierre la app o se reinicie el iPhone. El iPhone y CarPlay usan el mismo almacén, así que la sesión iniciada en el teléfono aparece en el auto.
+- **Respaldo en el Llavero:** después de cada navegación (con 2 s de retardo), al pasar a segundo plano y al cerrar el reproductor, las cookies se copian al Llavero con `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. Ese respaldo funciona con el iPhone bloqueado (el caso típico al conectar CarPlay) después del primer desbloqueo, no se sincroniza con iCloud y no sale del dispositivo. Solo se restaura si el almacén de WebKit está vacío, para no pisar cookies más nuevas: Google rota algunas cookies de sesión.
+- **Cookies de sesión** (sin fecha de vencimiento): se respaldan con 30 días de vigencia.
+- **Configuración › Sesiones** (protegida con Face ID): muestra el estado de cada app (Sesión guardada / Sin sesión iniciada / Sin datos). Tiene "Iniciar sesión", que abre la página de login conocida (Google → YouTube, Instagram, TikTok, X), y "Cerrar sesión", que borra los datos del sitio y su respaldo.
+- **Riesgo con Google:** Google puede bloquear el inicio de sesión en WebViews incrustados ("Este navegador o app puede no ser seguro"). Mitigación: user-agent de Safari móvil (ya aplicado). Si aun así se bloquea, hay dos alternativas: iniciar sesión desde youtube.com con el botón "Acceder" en lugar de accounts.google.com, o usar la API oficial de YouTube con OAuth (`ASWebAuthenticationSession`) solo para listas y suscripciones.
+- **Próximo paso opcional:** una tarea `BGAppRefreshTask` que abra el sitio en segundo plano cada pocos días, para renovar las cookies que Google rota si la app no se usa por mucho tiempo.
+
 ## 6. Seguridad al conducir
 
 - `CoreMotion` (`CMMotionActivityManager.automotive`) + velocidad de `CoreLocation`: si el vehículo se mueve > 5 km/h, el video se pausa y se muestra una plantilla `CPAlertTemplate` "Disponible solo con el vehículo detenido". El audio puede continuar (configurable).

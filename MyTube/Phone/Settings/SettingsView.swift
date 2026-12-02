@@ -14,6 +14,11 @@ struct SettingsView: View {
                     } label: {
                         SettingsRow(title: "Administrar apps", systemImage: "square.grid.2x2.fill", tint: .blue)
                     }
+                    NavigationLink {
+                        AdminGate { SessionsView() }
+                    } label: {
+                        SettingsRow(title: "Sesiones", systemImage: "person.badge.key.fill", tint: .indigo)
+                    }
                 } header: {
                     Text("Administración")
                 } footer: {

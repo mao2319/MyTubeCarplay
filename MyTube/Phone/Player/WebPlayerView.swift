@@ -12,9 +12,9 @@ struct WebPlayerView: View {
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
 
-    init(app: LinkedApp) {
+    init(app: LinkedApp, startURL: URL? = nil) {
         self.app = app
-        _session = StateObject(wrappedValue: WebSession(app: app))
+        _session = StateObject(wrappedValue: WebSession(app: app, startURL: startURL))
     }
 
     var body: some View {
