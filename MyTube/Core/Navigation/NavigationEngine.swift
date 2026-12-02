@@ -316,7 +316,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             let next = destination?.name ?? ""
             say(language.t("Llegaste a \(stop.name). Cuando sigas, te llevo a \(next).", "You've arrived at \(stop.name). When you continue, I'll take you to \(next)."))
             self.stop = nil
-            route = nil
+            self.route = nil
             Task {
                 try? await Task.sleep(for: .seconds(4))
                 await calculateRoute(announce: true)
