@@ -191,8 +191,10 @@ final class CatalogReorderTests: XCTestCase {
         let store = AppCatalogStore(fileURL: url)
         let ids = store.apps.map(\.id)          // [YouTube ✓, TikTok ✗, Instagram ✗, X ✗]
         store.setEnabled(true, for: ids[3])      // X visible
-        store.reorderVisible([ids[3], ids[0]])   // arrastrar X antes de YouTube
-        XCTAssertEqual(store.enabledApps.map(\.id), [ids[3], ids[0]])
+        let visible = store.enabledApps.map(\.id)      // YouTube, X y las apps de música/video
+        let dragged = [ids[3]] + visible.filter { $0 != ids[3] }
+        store.reorderVisible(dragged)            // arrastrar X al primer lugar
+        XCTAssertEqual(store.enabledApps.map(\.id), dragged)
         XCTAssertEqual(store.apps[1].id, ids[1]) // TikTok (oculta) no se movió
     }
 }
@@ -308,5 +310,30 @@ final class KaraokeTests: XCTestCase {
         XCTAssertFalse(GameKind.games.contains(.karaoke))
         XCTAssertFalse(GameKind.games.contains(.assistant))
         XCTAssertEqual(GameKind.games.count, 12)
+    }
+}
+
+
+@MainActor
+final class DefaultAppsTests: XCTestCase {
+    func testMusicAndVideoAppsIncludedByDefault() {
+        let hosts = Set(LinkedApp.defaults.map(\.host))
+        for host in ["open.spotify.com", "www.deezer.com", "music.apple.com", "music.amazon.com", "www.primevideo.com", "music.youtube.com"] {
+            XCTAssertTrue(hosts.contains(host), host)
+        }
+        let ytMusic = LinkedApp.defaults.first { $0.host == "music.youtube.com" }!
+        XCTAssertTrue(ytMusic.effectiveLoginURL.absoluteString.contains("music.youtube.com"))
+    }
+
+    func testExistingCatalogGetsNewDefaultsOnce() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString).json")
+        let old = Array(LinkedApp.defaults.prefix(4))
+        try JSONEncoder().encode(old).write(to: url)
+        let store = AppCatalogStore(fileURL: url)
+        XCTAssertEqual(store.apps.count, LinkedApp.defaults.count)
+        let spotify = try XCTUnwrap(store.apps.first { $0.host == "open.spotify.com" })
+        store.delete(id: spotify.id)
+        let reopened = AppCatalogStore(fileURL: url)
+        XCTAssertFalse(reopened.apps.contains { $0.host == "open.spotify.com" }, "No debe volver a agregar una app eliminada")
     }
 }

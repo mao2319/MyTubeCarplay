@@ -25,6 +25,9 @@ struct LinkedApp: Identifiable, Codable, Hashable, Sendable {
         if let loginURL { return loginURL }
         let host = self.host.lowercased()
         let known: [(String, String)] = [
+            ("music.youtube.com", "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"),
+            ("open.spotify.com", "https://accounts.spotify.com/login"),
+            ("deezer.com", "https://www.deezer.com/login"),
             ("youtube.com", "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F"),
             ("instagram.com", "https://www.instagram.com/accounts/login/"),
             ("tiktok.com", "https://www.tiktok.com/login"),
@@ -78,7 +81,35 @@ extension LinkedApp {
                   names: ["es": "X", "en": "X"],
                   symbolName: "bubble.left.fill", tintHex: "#000000",
                   isEnabled: false, sortOrder: 3),
+        // Música y video (agregadas en la versión 2 del catálogo por defecto)
+        LinkedApp(url: URL(string: "https://open.spotify.com")!,
+                  names: ["es": "Spotify", "en": "Spotify"],
+                  symbolName: "music.note.list", tintHex: "#1DB954",
+                  isEnabled: true, sortOrder: 4),
+        LinkedApp(url: URL(string: "https://www.deezer.com")!,
+                  names: ["es": "Deezer", "en": "Deezer"],
+                  symbolName: "waveform", tintHex: "#A238FF",
+                  isEnabled: true, sortOrder: 5),
+        LinkedApp(url: URL(string: "https://music.apple.com")!,
+                  names: ["es": "Apple Music", "en": "Apple Music"],
+                  symbolName: "music.note", tintHex: "#FA2D48",
+                  isEnabled: true, sortOrder: 6),
+        LinkedApp(url: URL(string: "https://music.amazon.com")!,
+                  names: ["es": "Amazon Music", "en": "Amazon Music"],
+                  symbolName: "headphones", tintHex: "#25D1DA",
+                  isEnabled: true, sortOrder: 7),
+        LinkedApp(url: URL(string: "https://www.primevideo.com")!,
+                  names: ["es": "Prime Video", "en": "Prime Video"],
+                  symbolName: "tv.fill", tintHex: "#1A98FF",
+                  isEnabled: true, sortOrder: 8),
+        LinkedApp(url: URL(string: "https://music.youtube.com")!,
+                  names: ["es": "YouTube Music", "en": "YouTube Music"],
+                  symbolName: "play.circle.fill", tintHex: "#FF0033",
+                  isEnabled: true, sortOrder: 9),
     ]
+
+    /// Versión del catálogo por defecto: al subirla, las apps nuevas se agregan una vez a los catálogos existentes.
+    static let defaultsVersion = 2
 }
 
 extension Color {

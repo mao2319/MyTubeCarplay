@@ -91,10 +91,30 @@ final class AppCatalogStore: ObservableObject {
         persist()
     }
 
+    /// Agrega una sola vez las apps por defecto nuevas (por dominio) sin tocar las que el usuario ya tiene,
+    /// ocultó o eliminó antes de esa versión.
+    private func addNewDefaults() {
+        let key = "catalog.defaultsVersion.\(fileURL.lastPathComponent)"
+        let applied = UserDefaults.standard.integer(forKey: key)
+        guard applied < LinkedApp.defaultsVersion else { return }
+        if applied < 2 {
+            let hosts = Set(apps.map { $0.host.lowercased() })
+            let newOnes = LinkedApp.defaults.filter { $0.sortOrder >= 4 && !hosts.contains($0.host.lowercased()) }
+            for app in newOnes {
+                var copy = app
+                copy.sortOrder = apps.count
+                apps.append(copy)
+            }
+            if !newOnes.isEmpty { persist() }
+        }
+        UserDefaults.standard.set(LinkedApp.defaultsVersion, forKey: key)
+    }
+
     private func load() {
         if let data = try? Data(contentsOf: fileURL),
            let decoded = try? JSONDecoder().decode([LinkedApp].self, from: data) {
             apps = decoded.sorted { $0.sortOrder < $1.sortOrder }
+            addNewDefaults()
         } else {
             apps = LinkedApp.defaults
             persist()
