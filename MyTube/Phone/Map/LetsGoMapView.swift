@@ -10,6 +10,8 @@ struct LetsGoMapView: View {
     @ObservedObject private var engine = NavigationEngine.shared
     @ObservedObject private var store = MapStore.shared
     @ObservedObject private var cloud = LetsGoCloud.shared
+    @ObservedObject private var assistant = MapAssistant.shared
+    @ObservedObject private var road = RoadFeatures.shared
     @StateObject private var recorder = AudioNoteRecorder()
     @Environment(\.dismiss) private var dismiss
 
@@ -39,10 +41,27 @@ struct LetsGoMapView: View {
             engine.start()
             CommunityAnnouncer.shared.attach()
             cloud.start()
+            RoadFeatures.shared.start()
+            if store.shareLocation && !store.sharingNoticeShown {
+                store.sharingNoticeShown = true
+                engine.showBanner(String(localized: "Otros conductores te ven como \(store.profile.nickname). Puedes ocultarte en Ajustes del mapa."))
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                assistant.greet()
+                assistant.startHandsFree()
+            }
         }
         .onDisappear {
+            // La ruta y el viaje siguen activos (y guardados) aunque se cierre el mapa.
+            assistant.cancel()
+            assistant.stopHandsFree()
             cloud.stop()
+            RoadFeatures.shared.stop()
             engine.stopIfIdle()
+        }
+        .onChange(of: engine.restSuggestion) { _, value in
+            if value != nil { assistant.offerRest() }
         }
         .sheet(item: $sheet) { sheet in
             MapSheetContent(sheet: sheet, recorder: recorder) { message in show(message) }
@@ -64,6 +83,7 @@ struct LetsGoMapView: View {
     private var mapLayer: some View {
         Map(position: $position, interactionModes: .all) {
             routeContent
+            roadContent
             collectiblesContent
             pinsContent
             driversContent
@@ -89,6 +109,26 @@ struct LetsGoMapView: View {
         if let destination = engine.destination {
             Marker(destination.name, systemImage: "flag.checkered", coordinate: destination.coordinate)
                 .tint(Color(hex: "#F23D5C"))
+        }
+    }
+
+    /// Cámaras de velocidad (siempre) y semáforos (solo los cercanos, para no llenar el mapa).
+    @MapContentBuilder
+    private var roadContent: some MapContent {
+        ForEach(visibleRoadFeatures) { feature in
+            Annotation("", coordinate: feature.coordinate, anchor: .center) {
+                RoadFeatureMarker(feature: feature)
+            }
+        }
+    }
+
+    private var visibleRoadFeatures: [RoadFeatures.Feature] {
+        guard let location = engine.location else { return [] }
+        return road.features.filter { feature in
+            switch feature.kind {
+            case .speedCamera: return store.cameraAlerts
+            case .trafficLight: return store.trafficLightAlerts && RoadFeatures.distance(feature.coordinate, location) < 1_500
+            }
         }
     }
 
@@ -166,6 +206,21 @@ struct LetsGoMapView: View {
                 RewardBurst(kind: reward)
             }
         }
+        .overlay(alignment: .bottom) {
+            if assistant.isActive {
+                AssistantCard(assistant: assistant)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, isCar ? 10 : 90)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .overlay { SiriEdgeGlow(voice: assistant.voice) }
+        .animation(.spring(duration: 0.4), value: assistant.isActive)
+        .sheet(item: $assistant.results) { results in
+            PlaceResultsSheet(results: results)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .animation(.spring(duration: 0.4), value: engine.banner)
         .animation(.spring(duration: 0.4), value: engine.nextInstruction)
     }
@@ -177,6 +232,9 @@ struct LetsGoMapView: View {
             }
             WalletChip(coins: store.wallet.coins, diamonds: store.wallet.diamonds)
             Spacer()
+            if assistant.isWaitingForWakeWord && !assistant.isActive {
+                WakeWordChip()
+            }
             if cloud.isConfigured {
                 CommunityChip(drivers: cloud.nearbyDrivers.count, live: cloud.isLive, sharing: store.shareLocation)
             }
@@ -189,6 +247,8 @@ struct LetsGoMapView: View {
 
     private var sideButtons: some View {
         VStack(spacing: 10) {
+            MapRoundButton(symbol: "waveform", tint: Color(hex: "#F23D5C")) { assistant.listen() }
+                .accessibilityLabel(Text("Asistente Lets Go"))
             MapRoundButton(symbol: "location.north.line.fill") {
                 withAnimation { position = .userLocation(followsHeading: true, fallback: .automatic) }
             }
@@ -269,6 +329,139 @@ struct LetsGoMapView: View {
 }
 
 // MARK: - Piezas del HUD
+
+/// Indicador de manos libres: el asistente espera "Lets Go".
+struct WakeWordChip: View {
+    @State private var pulse = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "mic.fill")
+                .foregroundStyle(Color(hex: "#F23D5C"))
+                .scaleEffect(pulse ? 1.15 : 0.9)
+            Text("«Lets Go»").font(.caption.weight(.bold))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true } }
+        .accessibilityLabel(Text("Manos libres: di Lets Go y tu orden"))
+    }
+}
+
+/// Tarjeta del asistente (efecto Siri) mientras habla o escucha.
+struct AssistantCard: View {
+    @ObservedObject var assistant: MapAssistant
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SiriOrb(voice: assistant.voice, isFinished: false, size: 38)
+                .frame(width: 60, height: 60)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(assistant.prompt).font(.subheadline.weight(.semibold)).lineLimit(3)
+                TranscriptLine(voice: assistant.voice, language: GameLanguage.current)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button { assistant.cancel() } label: {
+                Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
+            }
+            .accessibilityLabel(Text("Cancelar"))
+        }
+        .padding(14)
+        .background(.ultraThickMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
+    }
+}
+
+/// Resultados de búsqueda en una ventana: elegir para empezar el viaje o agregar una parada.
+struct PlaceResultsSheet: View {
+    let results: PlaceResults
+    @ObservedObject private var store = MapStore.shared
+    @ObservedObject private var engine = NavigationEngine.shared
+
+    var body: some View {
+        NavigationStack {
+            List(results.items) { result in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(result.item.name ?? "").font(.headline)
+                            Text(result.item.placemark.title ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            if let time = result.travelTime {
+                                Text("\(max(1, Int(time / 60))) min").font(.headline).monospacedDigit()
+                            }
+                            if let distance = result.distance {
+                                Text(store.unit.short(distance)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                        }
+                    }
+                    HStack(spacing: 10) {
+                        if engine.routeTarget != nil {
+                            Button { Task { await MapAssistant.shared.choose(result, asStop: true) } } label: {
+                                Label("Agregar parada", systemImage: "plus.circle.fill")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            Button { Task { await MapAssistant.shared.choose(result, asStop: false) } } label: {
+                                Label("Nuevo destino", systemImage: "flag.checkered")
+                            }
+                            .buttonStyle(.bordered)
+                        } else {
+                            Button { Task { await MapAssistant.shared.choose(result, asStop: false) } } label: {
+                                Label("Iniciar viaje", systemImage: "car.fill")
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        Spacer()
+                        Button { store.addFavorite(result.place) } label: {
+                            Image(systemName: store.isFavorite(result.item.placemark.coordinate) ? "star.fill" : "star")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    .controlSize(.small)
+                }
+                .padding(.vertical, 4)
+            }
+            .navigationTitle(results.title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+struct RoadFeatureMarker: View {
+    let feature: RoadFeatures.Feature
+
+    var body: some View {
+        switch feature.kind {
+        case .speedCamera:
+            VStack(spacing: 1) {
+                Image(systemName: "camera.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Color(hex: "#FF453A"), in: Circle())
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                if let limit = feature.maxSpeed {
+                    Text(limit)
+                        .font(.system(size: 10, weight: .heavy))
+                        .padding(.horizontal, 4)
+                        .background(Circle().fill(.white).overlay(Circle().strokeBorder(Color(hex: "#FF453A"), lineWidth: 2)))
+                }
+            }
+            .shadow(radius: 2)
+        case .trafficLight:
+            VStack(spacing: 2) {
+                ForEach(["#FF453A", "#FFD60A", "#34C759"], id: \.self) { hex in
+                    Circle().fill(Color(hex: hex)).frame(width: 5, height: 5)
+                }
+            }
+            .padding(3)
+            .background(Color.black.opacity(0.85), in: Capsule())
+        }
+    }
+}
 
 struct DriverAnnotation: View {
     let driver: NearbyDriver

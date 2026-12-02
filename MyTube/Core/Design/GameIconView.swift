@@ -6,12 +6,21 @@ struct GameIconView: View {
     let kind: GameKind
     var size: CGFloat = 60
 
+    @State private var remote: UIImage?
+
     var body: some View {
         ZStack {
-            kind.gradient
-            artwork
+            if let custom = remote ?? RemoteConfigStore.shared.gameIconURL(kind).flatMap({ IconProvider.shared.cachedImage(for: $0) }) {
+                Image(uiImage: custom).resizable().scaledToFill()
+            } else {
+                kind.gradient
+                artwork
+            }
         }
         .frame(width: size, height: size)
+        .task(id: RemoteConfigStore.shared.gameIconURL(kind)) {
+            if let url = RemoteConfigStore.shared.gameIconURL(kind) { remote = await IconProvider.shared.image(from: url) }
+        }
         .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
             .strokeBorder(.white.opacity(0.12), lineWidth: max(0.5, size * 0.008)))

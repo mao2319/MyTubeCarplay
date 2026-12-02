@@ -188,7 +188,13 @@ struct ServiceSearchSheet: View {
             Section {
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(ServiceKind.allCases) { service in
-                        Button { Task { await run(service) } } label: { ServiceTile(service: service) }
+                        Button {
+                            dismiss()
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(600))
+                                await MapAssistant.shared.showResults(service: service, addAsStop: NavigationEngine.shared.routeTarget != nil)
+                            }
+                        } label: { ServiceTile(service: service) }
                             .buttonStyle(PressableStyle())
                     }
                 }
@@ -362,7 +368,12 @@ struct PlacesSheet: View {
         }
         .searchable(text: $query, prompt: Text("Dirección o lugar"))
         .onSubmit(of: .search) {
-            Task { results = await NavigationEngine.shared.search(text: query) }
+            let text = query
+            dismiss()
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                await MapAssistant.shared.showResults(text: text, addAsStop: false)
+            }
         }
         .navigationTitle("¿A dónde vamos?")
         .navigationBarTitleDisplayMode(.inline)
@@ -381,7 +392,7 @@ struct TripRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Image(uiImage: Vehicle3D.image(for: trip.vehicle, colorHex: trip.vehicle.defaultColor, size: 40))
+                Image(uiImage: Vehicle3D.showcaseImage(for: trip.vehicle, colorHex: trip.vehicle.defaultColor, size: 40))
                     .resizable().frame(width: 32, height: 32)
                 Text("\(trip.startName) → \(trip.endName ?? "…")").font(.subheadline.weight(.semibold)).lineLimit(1)
             }
@@ -492,7 +503,7 @@ struct VehicleTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(uiImage: Vehicle3D.image(for: kind, colorHex: colorHex, size: 70))
+                Image(uiImage: Vehicle3D.showcaseImage(for: kind, colorHex: colorHex, size: 70))
                     .resizable().scaledToFit().frame(width: 76, height: 76)
                 Text(kind.title).font(.caption.weight(.semibold)).lineLimit(1)
             }
@@ -522,6 +533,24 @@ struct MapSettingsSheet: View {
                 }
             } footer: {
                 Text("Se usa en los avisos de voz, la velocidad y las distancias del mapa.")
+            }
+            Section {
+                Toggle("Manos libres: escuchar «Lets Go»", isOn: $store.handsFree)
+                    .onChange(of: store.handsFree) { _, on in
+                        if on { MapAssistant.shared.startHandsFree() } else { MapAssistant.shared.stopHandsFree() }
+                    }
+            } header: {
+                Text("Asistente")
+            } footer: {
+                Text("Con el mapa abierto, di «Lets Go» y tu orden: «Lets Go, llévame a casa», «Lets Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
+            }
+            Section {
+                Toggle("Avisar cámaras de velocidad", isOn: $store.cameraAlerts)
+                Toggle("Avisar semáforos", isOn: $store.trafficLightAlerts)
+            } header: {
+                Text("Cámaras y semáforos")
+            } footer: {
+                Text("Datos de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) y reportes de la comunidad.")
             }
             Section {
                 Toggle("Avisar lugares cercanos", isOn: $store.nearbyAlerts)
@@ -557,7 +586,7 @@ struct MapSettingsSheet: View {
             } header: {
                 Text("Comunidad")
             } footer: {
-                Text("Si te muestras, otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras.")
+                Text("Viene activado: otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras.")
             }
         }
         .navigationTitle("Ajustes del mapa")
@@ -688,7 +717,7 @@ struct DriverSheet: View {
         List {
             Section {
                 HStack(spacing: 14) {
-                    Image(uiImage: Vehicle3D.image(for: driver.vehicle, colorHex: driver.colorHex, size: 70))
+                    Image(uiImage: Vehicle3D.showcaseImage(for: driver.vehicle, colorHex: driver.colorHex, size: 70))
                         .resizable().frame(width: 70, height: 70)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(driver.avatar) \(driver.nickname)").font(.title3.weight(.bold))

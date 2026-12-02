@@ -17,15 +17,32 @@ enum Vehicle3D {
         let key = SCNNode()
         key.light = SCNLight()
         key.light?.type = .directional
-        key.light?.intensity = 1100
+        key.light?.intensity = 900
         key.light?.castsShadow = true
+        key.light?.shadowRadius = 6
+        key.light?.shadowColor = UIColor.black.withAlphaComponent(0.45)
         key.eulerAngles = SCNVector3(-Float.pi / 3, Float.pi / 4, 0)
         scene.rootNode.addChildNode(key)
+
+        let fill = SCNNode()
+        fill.light = SCNLight()
+        fill.light?.type = .omni
+        fill.light?.intensity = 500
+        fill.light?.color = UIColor(red: 0.85, green: 0.92, blue: 1, alpha: 1)
+        fill.position = SCNVector3(-5, 4, 4)
+        scene.rootNode.addChildNode(fill)
+
+        let rim = SCNNode()
+        rim.light = SCNLight()
+        rim.light?.type = .directional
+        rim.light?.intensity = 600
+        rim.eulerAngles = SCNVector3(-Float.pi / 6, Float.pi, 0)
+        scene.rootNode.addChildNode(rim)
 
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.intensity = 450
+        ambient.light?.intensity = 380
         scene.rootNode.addChildNode(ambient)
         return scene
     }
@@ -58,6 +75,33 @@ enum Vehicle3D {
         scene.rootNode.addChildNode(camera)
         scene.background.contents = UIColor.clear
 
+        let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = camera
+        let image = renderer.snapshot(atTime: 0, with: CGSize(width: size * 2, height: size * 2), antialiasingMode: .multisampling4X)
+        cache[key] = image
+        return image
+    }
+
+    /// Vista de tres cuartos desde adelante (garaje, tarjetas e historial), con sombra en el piso.
+    @MainActor
+    static func showcaseImage(for kind: VehicleKind, colorHex: String, size: CGFloat = 96) -> UIImage {
+        let key = "showcase-\(kind.rawValue)-\(colorHex)-\(Int(size))"
+        if let cached = cache[key] { return cached }
+        let scene = scene(for: kind, colorHex: colorHex)
+        let floor = SCNFloor()
+        floor.reflectivity = 0
+        let floorMaterial = SCNMaterial()
+        floorMaterial.lightingModel = .shadowOnly
+        floor.materials = [floorMaterial]
+        scene.rootNode.addChildNode(SCNNode(geometry: floor))
+        let camera = SCNNode()
+        camera.camera = SCNCamera()
+        camera.camera?.fieldOfView = kind.group == .sky ? 38 : 30
+        camera.position = SCNVector3(-4.6, 3.1, -5.4)
+        camera.look(at: SCNVector3(0, 0.55, 0))
+        scene.rootNode.addChildNode(camera)
+        scene.background.contents = UIColor.clear
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = scene
         renderer.pointOfView = camera
@@ -171,10 +215,11 @@ enum Vehicle3D {
 
     private static func material(_ color: UIColor, metal: Bool = false) -> SCNMaterial {
         let m = SCNMaterial()
-        m.lightingModel = .physicallyBased
+        m.lightingModel = .blinn
         m.diffuse.contents = color
-        m.metalness.contents = metal ? 0.8 : 0.25
-        m.roughness.contents = metal ? 0.25 : 0.45
+        m.specular.contents = UIColor(white: metal ? 1 : 0.75, alpha: 1)
+        m.shininess = metal ? 0.9 : 0.55
+        m.fresnelExponent = 1.4
         return m
     }
 
@@ -498,12 +543,19 @@ struct VehicleMarker: View {
                 .background(.ultraThickMaterial, in: Capsule())
                 .shadow(radius: 2)
             }
-            Image(uiImage: Vehicle3D.image(for: kind, colorHex: colorHex))
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .rotationEffect(.degrees(heading))
-                .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+            ZStack {
+                Circle()
+                    .fill(Color(hex: colorHex).opacity(0.28))
+                    .frame(width: size * 0.95, height: size * 0.95)
+                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2))
+                    .shadow(color: Color(hex: colorHex).opacity(0.6), radius: 8)
+                Image(uiImage: Vehicle3D.image(for: kind, colorHex: colorHex))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+                    .rotationEffect(.degrees(heading))
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+            }
         }
     }
 }

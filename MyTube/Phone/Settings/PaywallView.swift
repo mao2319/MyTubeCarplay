@@ -105,10 +105,23 @@ struct PaywallView: View {
     @ViewBuilder
     private var plans: some View {
         if store.plans.isEmpty {
+            // Sin conexión con el App Store (p. ej. instalada con Sideloadly): precios de referencia, igual se pueden elegir.
             VStack(spacing: 8) {
-                PlanRow(title: "Anual", price: "US$19,99", detail: "US$1,67 al mes · Ahorra 44 %", badge: "Recomendado", isSelected: true)
-                PlanRow(title: "Mensual", price: "US$2,99", detail: "Se renueva cada mes", badge: nil, isSelected: false)
-                PlanRow(title: "De por vida", price: "US$39,99", detail: "Un solo pago", badge: nil, isSelected: false)
+                Button { selected = PurchaseStore.ProductID.yearly } label: {
+                    PlanRow(title: "Anual", price: "US$19,99", detail: "US$1,67 al mes · Ahorra 44 %", badge: "Recomendado",
+                            isSelected: selected == PurchaseStore.ProductID.yearly)
+                }
+                .buttonStyle(.plain)
+                Button { selected = PurchaseStore.ProductID.monthly } label: {
+                    PlanRow(title: "Mensual", price: "US$2,99", detail: "Se renueva cada mes", badge: nil,
+                            isSelected: selected == PurchaseStore.ProductID.monthly)
+                }
+                .buttonStyle(.plain)
+                Button { selected = PurchaseStore.ProductID.lifetime } label: {
+                    PlanRow(title: "De por vida", price: "US$39,99", detail: "Un solo pago", badge: nil,
+                            isSelected: selected == PurchaseStore.ProductID.lifetime)
+                }
+                .buttonStyle(.plain)
                 Text("Los precios finales los muestra el App Store en tu moneda.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
@@ -129,7 +142,10 @@ struct PaywallView: View {
 
     private var purchaseButton: some View {
         Button {
-            guard let product = store.product(selected) else { return }
+            guard let product = store.product(selected) else {
+                store.errorMessage = String(localized: "Las compras estarán disponibles en la versión del App Store. Esta copia de la app no está conectada a la tienda.")
+                return
+            }
             Task { await store.purchase(product) }
         } label: {
             Group {
@@ -140,7 +156,7 @@ struct PaywallView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
-        .disabled(store.isPurchasing || store.product(selected) == nil)
+        .disabled(store.isPurchasing)
     }
 
     private var footer: some View {

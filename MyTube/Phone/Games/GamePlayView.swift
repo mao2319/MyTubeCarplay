@@ -20,7 +20,7 @@ struct GamePlayView: View {
                 GameStageView(session: session, voice: session.voice)
                 Spacer(minLength: 0)
                 optionButtons
-                if case .bomb(let bomb) = session.visual, !bomb.exploded, !session.isFinished {
+                if case .bomb(let bomb) = session.visual, !bomb.exploded, !bomb.problem.isEmpty, session.options.isEmpty, !session.isFinished {
                     NumberPad { session.voice.submit($0) }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -89,6 +89,8 @@ struct GamePlayView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(.white.opacity(0.2))
+        } else if case .bomb = session.visual {
+            EmptyView()
         } else if showKeyboard {
             HStack(spacing: 10) {
                 TextField("Escribe tu respuesta", text: $typed)
@@ -205,17 +207,22 @@ struct GameStageView: View {
                 GameVisualView(visual: session.visual, kind: session.kind, compact: false) { session.voice.submit($0) }
                     .frame(maxHeight: isWideScene ? 460 : 300)
                 texts(alignment: .center)
-                SiriOrb(voice: voice, isFinished: session.isFinished, size: 70)
-                    .padding(.top, 6)
+                SiriOrb(voice: voice, isFinished: session.isFinished, size: isBomb ? 40 : 70)
+                    .padding(.top, isBomb ? 0 : 6)
                 TranscriptLine(voice: voice, language: session.language)
             }
         }
     }
 
-    /// Escenas que ocupan más espacio (concurso, bomba, cinta de animales).
+    private var isBomb: Bool {
+        if case .bomb = session.visual { return true }
+        return false
+    }
+
+    /// Escenas que ocupan más espacio (concurso, cinta de animales, ojos de Veo veo).
     private var isWideScene: Bool {
         switch session.visual {
-        case .quizShow, .bomb, .animalCase: true
+        case .quizShow, .animalCase, .spyEyes: true
         default: false
         }
     }
@@ -388,7 +395,9 @@ struct GameVisualView: View {
             case .animalCase(let clues, let reveal):
                 AnimalReel(clues: clues, reveal: reveal, compact: compact)
             case .bomb(let state):
-                BombScene(state: state, compact: compact)
+                BombScene(state: state, compact: true)
+            case .spyEyes(let hints):
+                SpyEyes(hints: hints, compact: compact)
             }
         }
         .animation(.spring(duration: 0.5, bounce: 0.35), value: visual)

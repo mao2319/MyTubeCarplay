@@ -127,7 +127,10 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Versión", value: Bundle.main.versionString)
                     Button {
-                        Task { await knowledge.sync() }
+                        Task {
+                            await knowledge.sync()
+                            await RemoteConfigStore.shared.sync()
+                        }
                     } label: {
                         HStack {
                             SettingsRow(title: "Actualizar contenido de juegos", systemImage: "arrow.triangle.2.circlepath", tint: .cyan)
@@ -316,20 +319,24 @@ struct VoicePickerView: View {
             }
         }
         .navigationTitle("Elegir voz")
+        .scrollContentBackground(.hidden)
+        .background(LinearGradient(colors: [Color(hex: "#1C1C2E"), Color(hex: "#07070C")], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
     }
 
     private func row(title: String, subtitle: String?, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+                    Text(title).foregroundStyle(.white)
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.7)) }
                 }
                 Spacer()
-                Image(systemName: "play.circle").foregroundStyle(.secondary)
-                if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                Image(systemName: "play.circle").foregroundStyle(.white.opacity(0.8))
+                if selected { Image(systemName: "checkmark").foregroundStyle(.white) }
             }
         }
+        .listRowBackground(Color.white.opacity(selected ? 0.16 : 0.08))
     }
 
     private func preview(_ voice: AVSpeechSynthesisVoice?) {

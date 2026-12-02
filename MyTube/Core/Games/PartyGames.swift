@@ -11,7 +11,7 @@ struct ISpyGame: VoiceGame {
         let lang = s.language
         var points = 0
         let things = Array(ISpyBank.all.shuffled().prefix(Self.rounds))
-        s.visual = .emoji("👀")
+        s.visual = .spyEyes(hints: [])
         try await s.say(s.t("¡Juguemos veo veo! Yo veo algo dentro o fuera del auto y tú adivinas qué es.",
                             "Let's play I spy! I see something inside or outside the car and you guess what it is."))
 
@@ -20,7 +20,7 @@ struct ISpyGame: VoiceGame {
             let letter = String(GameText.normalize(name).prefix(1)).uppercased()
             var hints: [String] = [s.t("Empieza con \(letter)", "Starts with \(letter)")]
             s.headline = s.t("Veo veo… «\(letter)»", "I spy… “\(letter)”")
-            s.visual = .clues(hints)
+            s.visual = .spyEyes(hints: hints)
             let intro = s.t("Veo veo… ¿qué ves? Una cosita… que empieza con la letra \(letter).",
                             "I spy with my little eye… something beginning with \(letter).")
             var solved = false
@@ -31,7 +31,7 @@ struct ISpyGame: VoiceGame {
             var prompt = intro
             for attempt in 0...extraHints.count {
                 guard let answer = try await s.ask(prompt, timeout: 9) else {
-                    if attempt < extraHints.count { prompt = extraHints[attempt]; hints.append(extraHints[attempt]); s.visual = .clues(hints) }
+                    if attempt < extraHints.count { prompt = extraHints[attempt]; hints.append(extraHints[attempt]); s.visual = .spyEyes(hints: hints) }
                     continue
                 }
                 if thing.matches(GameText.normalize(answer)) {
@@ -46,7 +46,7 @@ struct ISpyGame: VoiceGame {
                 try await s.sfx(.wrong)
                 prompt = s.pick(["No es eso. Pista: ", "¡Frío, frío! Pista: "], ["Not that. Hint: ", "Cold, cold! Hint: "]) + extraHints[attempt]
                 hints.append(extraHints[attempt])
-                s.visual = .clues(hints)
+                s.visual = .spyEyes(hints: hints)
             }
             if !solved {
                 s.visual = .emoji(thing.emoji)
@@ -149,7 +149,7 @@ struct BoomGame: VoiceGame {
 
     func play(_ s: GameSession) async throws {
         let lang = s.language
-        s.visual = .bomb(BombState(problem: "💣", deadline: Date(), total: 1, exploded: false, streak: 0, lives: Self.lives, score: 0))
+        s.visual = .bomb(BombState(problem: "", deadline: Date(), total: 1, exploded: false, streak: 0, lives: Self.lives, score: 0))
         s.headline = ""
         try await s.say(s.t("¡Boom! Resuelve las operaciones antes de que explote la bomba. Tienes tres vidas.",
                             "Boom! Solve each problem before the bomb goes off. You have three lives."))
@@ -350,7 +350,7 @@ struct AssistantGame: VoiceGame {
             let prompt = attempt == 0 ? s.pick(["¿Qué quieres abrir?", "Dime, ¿qué abro?"], ["What do you want to open?", "Tell me, what should I open?"])
                                       : s.t("No encontré eso. Prueba con el nombre de una app o un juego.", "I couldn't find that. Try the name of an app or a game.")
             guard let answer = try await s.ask(prompt, timeout: 8) else { continue }
-            if let target = LaunchCommand.parse(answer, apps: AppCatalogStore.shared.enabledApps) {
+            if let target = LaunchCommand.parse(answer, apps: AppCatalogStore.shared.visibleApps) {
                 s.headline = target.title
                 try await s.sfx(.reveal)
                 try await s.say(s.t("Abriendo \(target.title).", "Opening \(target.title)."))

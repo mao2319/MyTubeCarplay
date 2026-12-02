@@ -442,16 +442,18 @@ struct BombScene: View {
                 .frame(height: compact ? 150 : 210)
                 .offset(x: urgent ? sin(t * 60) * 3 : 0, y: urgent ? cos(t * 50) * 2 : 0)
 
-                Text(state.problem)
-                    .font(.system(size: compact ? 40 : 54, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: Color(hex: "#FF9F0A").opacity(0.6), radius: 12)
-                    .contentTransition(.numericText())
-                Text(remaining > 0 && !state.exploded ? String(format: "%04.1f", remaining) : "00.0")
-                    .font(.system(size: compact ? 20 : 26, weight: .bold, design: .monospaced))
-                    .foregroundStyle(urgent ? Color(hex: "#FF453A") : Color(hex: "#34C759"))
-                    .padding(.horizontal, 14).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.6)))
+                if !state.problem.isEmpty {
+                    Text(state.problem)
+                        .font(.system(size: compact ? 40 : 54, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .shadow(color: Color(hex: "#FF9F0A").opacity(0.6), radius: 12)
+                        .contentTransition(.numericText())
+                    Text(remaining > 0 && !state.exploded ? String(format: "%04.1f", remaining) : "00.0")
+                        .font(.system(size: compact ? 20 : 26, weight: .bold, design: .monospaced))
+                        .foregroundStyle(urgent ? Color(hex: "#FF453A") : Color(hex: "#34C759"))
+                        .padding(.horizontal, 14).padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.6)))
+                }
             }
         }
         .animation(.spring(duration: 0.35, bounce: 0.5), value: state)
@@ -536,20 +538,20 @@ struct BombScene: View {
     }
 }
 
-/// Teclado numérico grande para responder en Boom tocando (además de la voz).
+/// Teclado numérico compacto (2 filas) para responder en Boom tocando, además de la voz.
 struct NumberPad: View {
     let onSubmit: (String) -> Void
     @State private var value = ""
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             Text(value.isEmpty ? " " : value)
-                .font(.system(size: 30, weight: .heavy, design: .rounded)).monospacedDigit()
+                .font(.system(size: 26, weight: .heavy, design: .rounded)).monospacedDigit()
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓"], id: \.self) { key in
+                .padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
+                ForEach(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", "✓"], id: \.self) { key in
                     Button {
                         switch key {
                         case "⌫": if !value.isEmpty { value.removeLast() }
@@ -561,8 +563,8 @@ struct NumberPad: View {
                         }
                     } label: {
                         Text(key)
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .frame(maxWidth: .infinity, minHeight: 42)
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(key == "✓" ? Color(hex: "#34C759") : Color.white.opacity(0.12)))
                     }
@@ -571,5 +573,81 @@ struct NumberPad: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Veo veo
+
+/// Dos ojos que miran a un lado y al otro y parpadean, con las pistas debajo.
+struct SpyEyes: View {
+    let hints: [String]
+    var compact = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+                SpyEyesFrame(t: timeline.date.timeIntervalSinceReferenceDate, size: compact ? 70 : 96)
+            }
+            .frame(height: compact ? 100 : 130)
+            if !hints.isEmpty {
+                ClueStack(clues: Array(hints.suffix(compact ? 2 : 3)))
+            }
+        }
+    }
+}
+
+private struct SpyEyesFrame: View {
+    let t: Double
+    let size: CGFloat
+
+    /// Mirada: se queda a un lado, cruza y se queda al otro (no un vaivén continuo).
+    private var look: CGFloat {
+        let phase = t.truncatingRemainder(dividingBy: 4) / 4
+        let raw = sin(phase * 2 * .pi)
+        let eased = raw >= 0 ? min(1, raw * 1.6) : max(-1, raw * 1.6)
+        return CGFloat(eased)
+    }
+
+    /// Párpado: parpadeo rápido cada ~3 s (y uno doble de vez en cuando).
+    private var lid: CGFloat {
+        let cycle = t.truncatingRemainder(dividingBy: 3.2)
+        let blink = { (start: Double) -> CGFloat in
+            let d = cycle - start
+            guard d >= 0, d < 0.18 else { return 0 }
+            return CGFloat(sin(d / 0.18 * .pi))
+        }
+        return max(blink(2.9), Int(t / 3.2) % 3 == 0 ? blink(2.55) : 0)
+    }
+
+    var body: some View {
+        HStack(spacing: size * 0.25) {
+            eye
+            eye
+        }
+    }
+
+    private var eye: some View {
+        let width = size
+        let height = size * 0.78
+        let pupilX = look * width * 0.22
+        let pupilY = CGFloat(sin(t * 0.7)) * height * 0.05
+        return ZStack {
+            Ellipse().fill(.white)
+            Circle()
+                .fill(RadialGradient(colors: [Color(hex: "#5AC8FA"), Color(hex: "#1E6FD9")], center: .center, startRadius: 2, endRadius: width * 0.24))
+                .frame(width: width * 0.46, height: width * 0.46)
+                .overlay(Circle().fill(.black).frame(width: width * 0.22, height: width * 0.22))
+                .overlay(Circle().fill(.white).frame(width: width * 0.09, height: width * 0.09).offset(x: -width * 0.07, y: -width * 0.07))
+                .offset(x: pupilX, y: pupilY)
+            // Párpado que baja al parpadear
+            Rectangle()
+                .fill(Color(hex: "#3FD0FF"))
+                .frame(height: height * lid)
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .frame(width: width, height: height)
+        .clipShape(Ellipse())
+        .overlay(Ellipse().strokeBorder(Color.black.opacity(0.75), lineWidth: 4))
+        .shadow(color: .black.opacity(0.35), radius: 10, y: 6)
     }
 }

@@ -8,6 +8,7 @@ struct HomeView: View {
     @ObservedObject private var games = GameCenter.shared
     @ObservedObject private var router = LaunchRouter.shared
     @ObservedObject private var store = PurchaseStore.shared
+    @ObservedObject private var remote = RemoteConfigStore.shared
     @State private var showRadio = false
     @State private var showMap = false
     @State private var pendingService: ServiceKind?
@@ -33,11 +34,11 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    appsSection
-                    mapSection
-                    radioSection
-                    karaokeSection
-                    gamesSection
+                    if remote.config.sections.apps { appsSection }
+                    if remote.config.sections.map { mapSection }
+                    if remote.config.sections.radio { radioSection }
+                    if remote.config.sections.karaoke { karaokeSection }
+                    if remote.config.sections.games { gamesSection }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -129,7 +130,7 @@ struct HomeView: View {
     private var appsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Apps", systemImage: "square.grid.2x2.fill")
-            if catalog.enabledApps.isEmpty {
+            if catalog.visibleApps.isEmpty {
                 ContentUnavailableView {
                     Label("Sin apps", systemImage: "square.dashed")
                 } description: {
@@ -143,7 +144,7 @@ struct HomeView: View {
                 .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             } else {
                 LazyVGrid(columns: columns, spacing: 22) {
-                    ForEach(dragOrder ?? catalog.enabledApps) { app in
+                    ForEach(dragOrder ?? catalog.visibleApps) { app in
                         Button { if store.canUse(app: app) { openedApp = app } else { showPaywall = true } } label: { AppTile(app: app) }
                             .buttonStyle(PressableStyle())
                             .opacity(draggingID == app.id ? 0.35 : 1)
@@ -152,17 +153,17 @@ struct HomeView: View {
                             }
                             .onDrag {
                                 draggingID = app.id
-                                dragOrder = catalog.enabledApps
+                                dragOrder = catalog.visibleApps
                                 return NSItemProvider(object: app.id.uuidString as NSString)
                             } preview: {
-                                AppIconView(app: app, size: 72)
+                                AppIconView(app: app, size: HomeIcon.size)
                             }
                             .onDrop(of: [.text], delegate: TileDropDelegate(
                                 target: app, order: $dragOrder, draggingID: $draggingID, commit: commitDrag))
                     }
                 }
                 .onDrop(of: [.text], isTargeted: nil) { _ in commitDrag(); return true }
-                .animation(.spring(duration: 0.3), value: (dragOrder ?? catalog.enabledApps).map(\.id))
+                .animation(.spring(duration: 0.3), value: (dragOrder ?? catalog.visibleApps).map(\.id))
             }
         }
     }
@@ -172,7 +173,7 @@ struct HomeView: View {
         guard let order = dragOrder else { return }
         draggingID = nil
         let ids = order.map(\.id)
-        guard ids != catalog.enabledApps.map(\.id) else { dragOrder = nil; return }
+        guard ids != catalog.visibleApps.map(\.id) else { dragOrder = nil; return }
         Task {
             if (try? await auth.authenticate()) == true { catalog.reorderVisible(ids) }
             withAnimation(.spring(duration: 0.3)) { dragOrder = nil }
@@ -246,7 +247,7 @@ struct HomeView: View {
             SectionHeader(title: "Karaoke", systemImage: "music.mic")
             Button { start(.karaoke) } label: {
                 HStack(spacing: 14) {
-                    GameIconView(kind: .karaoke, size: 56)
+                    SectionIcon(section: .karaoke)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("¿Qué quieres cantar?")
                             .font(.headline)
@@ -387,11 +388,7 @@ struct MapCard: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(uiImage: Vehicle3D.image(for: store.profile.vehicle, colorHex: store.profile.colorHex, size: 64))
-                .resizable()
-                .frame(width: 64, height: 64)
-                .background(LinearGradient(colors: [Color(hex: "#3FD0FF"), Color(hex: "#1E6FD9")], startPoint: .topLeading, endPoint: .bottomTrailing),
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            SectionIcon(section: .map)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Lets Go Map").font(.headline).foregroundStyle(.primary)
                 Text("Rutas con voz, reportes en la vía y recompensas").font(.subheadline).foregroundStyle(.secondary)
@@ -416,7 +413,7 @@ struct GameCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
-                GameIconView(kind: kind, size: 52)
+                GameIconView(kind: kind, size: HomeIcon.size)
                 Spacer()
                 if locked {
                     Image(systemName: "lock.fill")
@@ -461,7 +458,7 @@ struct AppTile: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            AppIconView(app: app, size: 72)
+            AppIconView(app: app, size: HomeIcon.size)
             Text(app.displayName)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(.primary)
@@ -483,11 +480,18 @@ struct AppIconView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
         ZStack {
-            if let siteIcon {
+            if let siteIcon, siteIcon.size.width * siteIcon.scale >= 256 {
+                // Icono oficial del App Store: ocupa todo el squircle.
+                Image(uiImage: siteIcon)
+                    .resizable()
+                    .scaledToFill()
+            } else if let siteIcon {
+                // Favicon pequeño: centrado sobre blanco.
                 Color.white
                 Image(uiImage: siteIcon)
                     .resizable()
                     .scaledToFit()
+                    .padding(size * 0.14)
             } else {
                 LinearGradient(colors: [app.tint.opacity(0.85), app.tint],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -512,15 +516,7 @@ struct RadioCard: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ZStack {
-                LinearGradient(colors: [Color(hex: "#FF7A45"), Color(hex: "#C2187A")],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            SectionIcon(section: .radio)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("Radio en vivo")
@@ -551,5 +547,46 @@ struct PressableStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(.spring(duration: 0.25), value: configuration.isPressed)
+    }
+}
+
+
+/// Tamaño único de los iconos del inicio (apps, navegación, radio, karaoke y juegos).
+enum HomeIcon {
+    static let size: CGFloat = 64
+}
+
+/// Icono de una sección del inicio: el que se suba en el portal o el de la app.
+struct SectionIcon: View {
+    let section: HomeSection
+    var size: CGFloat = HomeIcon.size
+    @ObservedObject private var remote = RemoteConfigStore.shared
+    @State private var custom: UIImage?
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+        Group {
+            if let image = custom ?? remote.sectionIconURL(section).flatMap({ IconProvider.shared.cachedImage(for: $0) }) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                switch section {
+                case .map: MapAppIcon(size: size)
+                case .karaoke: GameIconView(kind: .karaoke, size: size)
+                case .radio:
+                    ZStack {
+                        LinearGradient(colors: [Color(hex: "#FF7A45"), Color(hex: "#C2187A")], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Image(systemName: "dot.radiowaves.left.and.right")
+                            .font(.system(size: size * 0.42, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+        .task(id: remote.sectionIconURL(section)) {
+            if let url = remote.sectionIconURL(section) { custom = await IconProvider.shared.image(from: url) } else { custom = nil }
+        }
     }
 }

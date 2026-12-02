@@ -22,6 +22,14 @@ final class MapStore: ObservableObject {
     @Published var autoPlayAudio: Bool { didSet { save(autoPlayAudio, "autoPlayAudio") } }
     /// Aceptó las normas de la comunidad (requisito para publicar).
     @Published var acceptedRules: Bool { didSet { save(acceptedRules, "acceptedRules") } }
+    /// Manos libres: con el mapa abierto se escucha "Lets Go…" para dar órdenes por voz.
+    @Published var handsFree: Bool { didSet { save(handsFree, "handsFree") } }
+    /// Avisos de cámaras de velocidad (OpenStreetMap + comunidad).
+    @Published var cameraAlerts: Bool { didSet { save(cameraAlerts, "cameraAlerts") } }
+    /// Avisos de semáforos cercanos.
+    @Published var trafficLightAlerts: Bool { didSet { save(trafficLightAlerts, "trafficLightAlerts") } }
+    /// Ya se le avisó que otros conductores lo ven (compartir viene activado).
+    @Published var sharingNoticeShown: Bool { didSet { save(sharingNoticeShown, "sharingNoticeShown") } }
 
     @Published private(set) var home: SavedPlace?
     @Published private(set) var favorites: [SavedPlace] = []
@@ -41,10 +49,14 @@ final class MapStore: ObservableObject {
         nearbyAlerts = Self.read(Bool.self, "nearbyAlerts", in: base) ?? true
         alertRadius = Self.read(Double.self, "alertRadius", in: base) ?? 800
         rewardSpacing = Self.read(Double.self, "rewardSpacing", in: base) ?? 300
-        shareLocation = Self.read(Bool.self, "shareLocation", in: base) ?? false
+        shareLocation = Self.read(Bool.self, "shareLocation", in: base) ?? true
         readCommunity = Self.read(Bool.self, "readCommunity", in: base) ?? true
-        autoPlayAudio = Self.read(Bool.self, "autoPlayAudio", in: base) ?? false
+        autoPlayAudio = Self.read(Bool.self, "autoPlayAudio", in: base) ?? true
         acceptedRules = Self.read(Bool.self, "acceptedRules", in: base) ?? false
+        sharingNoticeShown = Self.read(Bool.self, "sharingNoticeShown", in: base) ?? false
+        handsFree = Self.read(Bool.self, "handsFree", in: base) ?? true
+        cameraAlerts = Self.read(Bool.self, "cameraAlerts", in: base) ?? true
+        trafficLightAlerts = Self.read(Bool.self, "trafficLightAlerts", in: base) ?? false
         home = Self.read(SavedPlace.self, "home", in: base)
         favorites = Self.read([SavedPlace].self, "favorites", in: base) ?? []
         trips = Self.read([TripRecord].self, "trips", in: base) ?? []
@@ -98,6 +110,18 @@ final class MapStore: ObservableObject {
         }
         save(wallet, "wallet")
     }
+
+    // MARK: - Viaje en curso (se conserva al cerrar el mapa o la app)
+
+    struct ActiveTrip: Codable {
+        var trip: TripRecord
+        var destination: SavedPlace?
+        var stop: SavedPlace?
+    }
+
+    var activeTrip: ActiveTrip? { Self.read(ActiveTrip.self, "activeTrip", in: directory) }
+
+    func saveActive(_ active: ActiveTrip?) { save(active, "activeTrip") }
 
     // MARK: - Comunidad
 

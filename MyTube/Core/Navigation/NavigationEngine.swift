@@ -12,13 +12,17 @@ final class NavigationEngine: NSObject, ObservableObject {
     @Published private(set) var heading: CLLocationDirection = 0
     @Published private(set) var speed: CLLocationSpeed = 0
     @Published private(set) var route: MKRoute?
-    @Published private(set) var destination: SavedPlace?
+    @Published private(set) var destination: SavedPlace? { didSet { persist() } }
+    /// Parada intermedia (restaurante, baño…) antes del destino.
+    @Published private(set) var stop: SavedPlace? { didSet { persist() } }
+    /// Se activa cuando el conductor lleva más de 2 horas manejando (el asistente ofrece un descanso).
+    @Published private(set) var restSuggestion: Date?
     @Published private(set) var nextInstruction: String?
     @Published private(set) var distanceToNextStep: CLLocationDistance?
     @Published private(set) var remainingDistance: CLLocationDistance?
     @Published private(set) var eta: Date?
     @Published private(set) var collectibles: [Collectible] = []
-    @Published private(set) var trip: TripRecord?
+    @Published private(set) var trip: TripRecord? { didSet { persistTripThrottled() } }
     /// Última recompensa recogida (para la animación en pantalla).
     @Published private(set) var lastReward: Collectible.Kind?
     /// Último aviso hablado (se muestra también como tarjeta).
@@ -37,9 +41,19 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var lastAlertCheck: (Date, CLLocation)?
     private var announcedPlaces: [String: Date] = [:]
     private var bannerTask: Task<Void, Never>?
+    private var restored = false
+    private var lastPersist = Date.distantPast
+    private var stoppedSince: Date?
+    private var drivingSince: Date?
+    private var lastRestOffer: Date?
+    static let restAfter: TimeInterval = 2 * 3600
 
     var language: GameLanguage { GameLanguage.current }
     var isNavigating: Bool { route != nil }
+    /// El asistente está hablando (el modo manos libres no escucha mientras tanto).
+    var isSpeaking: Bool { speech.isSpeaking }
+    /// A dónde lleva la ruta ahora: la parada si hay una, si no el destino.
+    var routeTarget: SavedPlace? { stop ?? destination }
     var isTripActive: Bool { trip != nil }
 
     override init() {
@@ -54,6 +68,7 @@ final class NavigationEngine: NSObject, ObservableObject {
     // MARK: - Ubicación
 
     func start() {
+        restoreIfNeeded()
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
@@ -85,6 +100,8 @@ final class NavigationEngine: NSObject, ObservableObject {
                           vehicle: store.profile.vehicle)
         distanceSinceReward = 0
         rewardCount = 0
+        drivingSince = Date()
+        lastRestOffer = nil
         if let place {
             await navigate(to: place)
         } else {
@@ -102,6 +119,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             current.endName = destination?.name ?? geocoded
         }
         store.saveTrip(current)
+        store.saveActive(nil)
         let minutes = Int(current.duration / 60)
         say(language.t("Viaje terminado: \(store.unit.spoken(current.distanceMeters, language: language)) en \(minutes) minutos. Ganaste \(current.coins) monedas y \(current.diamonds) diamantes.",
                        "Trip finished: \(store.unit.spoken(current.distanceMeters, language: language)) in \(minutes) minutes. You earned \(current.coins) coins and \(current.diamonds) diamonds."))
@@ -123,6 +141,7 @@ final class NavigationEngine: NSObject, ObservableObject {
     func clearRoute() {
         route = nil
         destination = nil
+        stop = nil
         nextInstruction = nil
         distanceToNextStep = nil
         remainingDistance = nil
@@ -131,8 +150,33 @@ final class NavigationEngine: NSObject, ObservableObject {
         stepIndex = 0
     }
 
+    /// Agrega una parada antes del destino y dice a cuánto queda.
+    func addStop(_ place: SavedPlace) async {
+        guard destination != nil else {
+            await navigate(to: place)
+            return
+        }
+        stop = place
+        if let estimate = await estimate(to: place) {
+            say(language.t("Nueva parada: \(place.name), a \(store.unit.spoken(estimate.distance, language: language)), unos \(max(1, Int(estimate.time / 60))) minutos. Después seguimos hacia \(destination?.name ?? "")." ,
+                           "New stop: \(place.name), \(store.unit.spoken(estimate.distance, language: language)) away, about \(max(1, Int(estimate.time / 60))) minutes. Then we continue to \(destination?.name ?? "")."))
+        }
+        await calculateRoute(announce: false)
+    }
+
+    /// Distancia y tiempo estimados en auto hasta un lugar.
+    func estimate(to place: SavedPlace) async -> (distance: CLLocationDistance, time: TimeInterval)? {
+        guard let origin = location else { return nil }
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: origin.coordinate))
+        request.destination = place.mapItem
+        request.transportType = .automobile
+        guard let response = try? await MKDirections(request: request).calculateETA() else { return nil }
+        return (response.distance, response.expectedTravelTime)
+    }
+
     private func calculateRoute(announce: Bool) async {
-        guard let destination, let origin = location else { return }
+        guard let destination = routeTarget, let origin = location else { return }
         isCalculating = true
         defer { isCalculating = false }
         let request = MKDirections.Request()
@@ -194,7 +238,14 @@ final class NavigationEngine: NSObject, ObservableObject {
             }
         }
         collectNearby(newLocation)
-        if isNavigating { updateProgress() }
+        trackDrivingTime()
+        if isNavigating {
+            updateProgress()
+        } else if routeTarget != nil, !isCalculating, restored {
+            // Ruta guardada: se recalcula al tener la primera posición.
+            restored = false
+            Task { await calculateRoute(announce: true) }
+        }
         Task { await checkNearbyPlaces(newLocation) }
     }
 
@@ -260,7 +311,19 @@ final class NavigationEngine: NSObject, ObservableObject {
 
         announceStep(index: stepIndex, instruction: step.instructions, distance: distance)
 
-        // Llegada
+        // Llegada a la parada: se sigue hacia el destino.
+        if let stop, CLLocation(latitude: stop.latitude, longitude: stop.longitude).distance(from: location) < 50 {
+            let next = destination?.name ?? ""
+            say(language.t("Llegaste a \(stop.name). Cuando sigas, te llevo a \(next).", "You've arrived at \(stop.name). When you continue, I'll take you to \(next)."))
+            self.stop = nil
+            route = nil
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                await calculateRoute(announce: true)
+            }
+            return
+        }
+        // Llegada al destino
         if let destination,
            CLLocation(latitude: destination.latitude, longitude: destination.longitude).distance(from: location) < 40 {
             say(language.t("Llegaste a \(destination.name).", "You've arrived at \(destination.name)."))
@@ -316,6 +379,51 @@ final class NavigationEngine: NSObject, ObservableObject {
         guard lengthSquared > 0 else { return p.distance(to: a) }
         let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared))
         return p.distance(to: MKMapPoint(x: a.x + t * dx, y: a.y + t * dy))
+    }
+
+    // MARK: - Descanso (más de 2 horas manejando)
+
+    private func trackDrivingTime() {
+        guard isTripActive else { return }
+        if speed < 1 {
+            if stoppedSince == nil { stoppedSince = Date() }
+            // Una pausa de 15 minutos cuenta como descanso.
+            if let stoppedSince, Date().timeIntervalSince(stoppedSince) > 15 * 60 { drivingSince = Date() }
+            return
+        }
+        stoppedSince = nil
+        if drivingSince == nil { drivingSince = trip?.startedAt ?? Date() }
+        guard let drivingSince, Date().timeIntervalSince(drivingSince) > Self.restAfter else { return }
+        if let lastRestOffer, Date().timeIntervalSince(lastRestOffer) < 45 * 60 { return }
+        lastRestOffer = Date()
+        restSuggestion = Date()
+    }
+
+    // MARK: - Viaje guardado
+
+    private func persist() {
+        guard let trip else { return }
+        store.saveActive(.init(trip: trip, destination: destination, stop: stop))
+    }
+
+    /// La distancia y las monedas cambian a menudo: se guardan como máximo cada 20 s.
+    private func persistTripThrottled() {
+        guard trip != nil else { return }
+        guard Date().timeIntervalSince(lastPersist) > 20 else { return }
+        lastPersist = Date()
+        persist()
+    }
+
+    /// Al abrir de nuevo, retoma el viaje y la ruta que quedaron en curso.
+    private func restoreIfNeeded() {
+        guard trip == nil, !restored, let active = store.activeTrip else { return }
+        trip = active.trip
+        destination = active.destination
+        stop = active.stop
+        drivingSince = active.trip.startedAt
+        restored = true
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true
     }
 
     // MARK: - Lugares cercanos (gasolinera, restaurante, hotel, policía)

@@ -147,6 +147,8 @@ enum GameVisual: Equatable {
     case animalCase(clues: [String], reveal: String?)
     /// Bomba de "Boom" con mecha, cuenta regresiva, racha y vidas.
     case bomb(BombState)
+    /// Ojos que parpadean y miran a los lados (Veo veo) con las pistas debajo.
+    case spyEyes(hints: [String])
 }
 
 struct QuizShowState: Equatable {

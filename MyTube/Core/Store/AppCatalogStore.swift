@@ -9,6 +9,9 @@ final class AppCatalogStore: ObservableObject {
 
     var enabledApps: [LinkedApp] { apps.filter(\.isEnabled) }
 
+    /// Activas en este iPhone y permitidas en el portal de administración.
+    var visibleApps: [LinkedApp] { enabledApps.filter { RemoteConfigStore.shared.isAllowed($0) } }
+
     private let fileURL: URL
 
     init(fileURL: URL? = nil) {
@@ -76,7 +79,9 @@ final class AppCatalogStore: ObservableObject {
 
     /// Aplica un nuevo orden a las apps visibles; las ocultas conservan su posición.
     func reorderVisible(_ ids: [UUID]) {
-        let slots = apps.indices.filter { apps[$0].isEnabled }
+        // Solo se reordenan las apps arrastradas; las demás (ocultas) conservan su lugar.
+        let wanted = Set(ids)
+        let slots = apps.indices.filter { wanted.contains(apps[$0].id) && apps[$0].isEnabled }
         let byID = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
         let ordered = ids.compactMap { byID[$0] }.filter(\.isEnabled)
         guard ordered.count == slots.count else { return }

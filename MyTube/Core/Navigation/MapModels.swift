@@ -397,15 +397,17 @@ struct Greeting: Codable, Identifiable, Equatable {
 
 /// Servicios que se pueden buscar cerca.
 enum ServiceKind: String, CaseIterable, Identifiable {
-    case tireRepair, mechanic, gasStation, hotel, restaurant, parking, carWash, hospital, pharmacy, atm, tow, police
+    case restroom, tireRepair, mechanic, gasStation, evCharger, hotel, restaurant, parking, carWash, hospital, pharmacy, atm, tow, police
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .restroom: String(localized: "Baño")
         case .tireRepair: String(localized: "Montallantas")
         case .mechanic: String(localized: "Taller mecánico")
         case .gasStation: String(localized: "Gasolinera")
+        case .evCharger: String(localized: "Cargador eléctrico")
         case .hotel: String(localized: "Hotel")
         case .restaurant: String(localized: "Restaurante")
         case .parking: String(localized: "Parqueadero")
@@ -420,9 +422,11 @@ enum ServiceKind: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .restroom: "toilet.fill"
         case .tireRepair: "circle.circle.fill"
         case .mechanic: "wrench.and.screwdriver.fill"
         case .gasStation: "fuelpump.fill"
+        case .evCharger: "bolt.car.fill"
         case .hotel: "bed.double.fill"
         case .restaurant: "fork.knife"
         case .parking: "parkingsign"
@@ -438,9 +442,11 @@ enum ServiceKind: String, CaseIterable, Identifiable {
     /// Texto que se busca en Mapas según el idioma.
     func query(_ language: GameLanguage) -> String {
         switch self {
+        case .restroom: language.t("baño público", "public restroom")
         case .tireRepair: language.t("montallantas", "tire repair")
         case .mechanic: language.t("taller mecánico", "auto repair")
         case .gasStation: language.t("gasolinera", "gas station")
+        case .evCharger: language.t("electrolinera cargador eléctrico", "EV charging station")
         case .hotel: language.t("hotel", "hotel")
         case .restaurant: language.t("restaurante", "restaurant")
         case .parking: language.t("parqueadero", "parking")
@@ -456,7 +462,9 @@ enum ServiceKind: String, CaseIterable, Identifiable {
     /// Categoría de Apple Maps cuando existe (búsqueda más precisa).
     var poiCategory: MKPointOfInterestCategory? {
         switch self {
+        case .restroom: .restroom
         case .gasStation: .gasStation
+        case .evCharger: .evCharger
         case .hotel: .hotel
         case .restaurant: .restaurant
         case .parking: .parking
@@ -472,9 +480,11 @@ enum ServiceKind: String, CaseIterable, Identifiable {
     static func match(_ text: String) -> ServiceKind? {
         let t = GameText.normalize(text)
         let table: [(ServiceKind, [String])] = [
+            (.restroom, ["baño", "bano", "sanitario", "restroom", "toilet", "bathroom"]),
             (.tireRepair, ["montallanta", "vulcaniz", "llanta", "tire"]),
             (.mechanic, ["taller", "mecanic", "mechanic", "repair"]),
-            (.gasStation, ["gasolin", "bomba", "combustible", "gas", "fuel"]),
+            (.evCharger, ["electrolinera", "cargador", "estacion de carga", "punto de carga", "carga electrica", "cargar el carro", "cargar el auto", "recargar", "ev charg", "charging", "charger", "supercharger"]),
+            (.gasStation, ["gasolin", "estacion de servicio", "bomba", "combustible", "gas", "fuel"]),
             (.hotel, ["hotel", "hospedaje", "motel", "hostal"]),
             (.restaurant, ["restaurante", "comida", "comer", "restaurant", "food"]),
             (.parking, ["parqueadero", "parking", "estacionamiento"]),

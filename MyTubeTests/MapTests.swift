@@ -21,6 +21,10 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertEqual(ServiceKind.match("taller mecánico cerca"), .mechanic)
         XCTAssertEqual(ServiceKind.match("find a hotel"), .hotel)
         XCTAssertEqual(ServiceKind.match("dónde hay una gasolinera"), .gasStation)
+        XCTAssertEqual(ServiceKind.match("busca una electrolinera"), .evCharger)
+        XCTAssertEqual(ServiceKind.match("necesito cargar el carro"), .evCharger)
+        XCTAssertEqual(ServiceKind.match("find an EV charger"), .evCharger)
+        XCTAssertEqual(ServiceKind.match("busca un baño"), .restroom)
         XCTAssertNil(ServiceKind.match("cuéntame un chiste"))
     }
 
@@ -71,7 +75,11 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertEqual(reopened.home?.name, String(localized: "Hogar"))
         XCTAssertEqual(reopened.wallet, Wallet(coins: 1, diamonds: 1))
         XCTAssertEqual(reopened.trips.first?.duration ?? 0, 600, accuracy: 2)
-        XCTAssertFalse(reopened.shareLocation, "Compartir la posición debe estar apagado por defecto")
+        XCTAssertTrue(reopened.shareLocation, "Mostrarse a otros conductores viene activado")
+        XCTAssertTrue(reopened.autoPlayAudio)
+        XCTAssertTrue(reopened.readCommunity)
+        XCTAssertTrue(reopened.nearbyAlerts)
+        XCTAssertTrue(reopened.handsFree)
     }
 
     func testMapCellsCoverNeighbors() {
@@ -96,5 +104,59 @@ final class LetsGoMapTests: XCTestCase {
         let pins = try decoder.decode([MapPin].self, from: Data(json.utf8))
         XCTAssertEqual(pins.first?.incident, .police)
         XCTAssertEqual(pins.first?.confirmations, 2)
+    }
+}
+
+
+@MainActor
+final class MapAssistantTests: XCTestCase {
+    func testWakeWord() {
+        XCTAssertEqual(MapAssistant.wakeCommand("Lets Go, llévame a casa"), "llevame a casa")
+        XCTAssertEqual(MapAssistant.wakeCommand("oye lets go"), "")
+        XCTAssertNil(MapAssistant.wakeCommand("vamos a la casa"))
+    }
+
+    func testDestinationQuery() {
+        XCTAssertEqual(MapAssistant.destinationQuery(from: "Llévame al aeropuerto"), "aeropuerto")
+        XCTAssertEqual(MapAssistant.destinationQuery(from: "take me to Central Park"), "central park")
+    }
+
+    func testOverpassParsing() {
+        let json = """
+        {"elements":[{"type":"node","id":1,"lat":4.6,"lon":-74.08,"tags":{"highway":"speed_camera","maxspeed":"60"}},
+                     {"type":"node","id":2,"lat":4.61,"lon":-74.08,"tags":{"highway":"traffic_signals"}}]}
+        """
+        let features = RoadFeatures.parse(Data(json.utf8)) ?? []
+        XCTAssertEqual(features.count, 2)
+        XCTAssertEqual(features.first { $0.kind == .speedCamera }?.maxSpeed, "60")
+        XCTAssertTrue(RoadFeatures.query(around: .init(latitude: 4.6, longitude: -74.08), radius: 4000).contains("speed_camera"))
+    }
+
+    func testAheadDetection() {
+        let here = CLLocation(latitude: 4.60, longitude: -74.08)
+        XCTAssertTrue(RoadFeatures.isAhead(.init(latitude: 4.605, longitude: -74.08), of: here, heading: 0))
+        XCTAssertFalse(RoadFeatures.isAhead(.init(latitude: 4.595, longitude: -74.08), of: here, heading: 0))
+    }
+}
+
+@MainActor
+final class RemoteConfigTests: XCTestCase {
+    func testConfigDecodesWithDefaults() throws {
+        let json = """
+        {"version":3,"sections":{"karaoke":false},"apps":[{"host":"tiktok.com","enabled":false,"icon":null}],"icons":{"map":"https://x.supabase.co/m.png"},"games":{"trivia":"https://x/t.png"}}
+        """
+        let config = try JSONDecoder().decode(LetsGoConfig.self, from: Data(json.utf8))
+        XCTAssertFalse(config.sections.karaoke)
+        XCTAssertTrue(config.sections.map, "Lo que no viene, queda activado")
+        XCTAssertEqual(config.apps.first?.enabled, false)
+        XCTAssertEqual(config.games["trivia"], "https://x/t.png")
+        XCTAssertNotNil(try? JSONDecoder().decode(LetsGoConfig.self, from: Data("{}".utf8)))
+    }
+
+    func testOfficialAppStoreIcons() {
+        XCTAssertEqual(IconProvider.appStoreID(for: "m.youtube.com"), 544007664)
+        XCTAssertEqual(IconProvider.appStoreID(for: "music.youtube.com"), 1017492454)
+        XCTAssertEqual(IconProvider.appStoreID(for: "open.spotify.com"), 324684580)
+        XCTAssertNil(IconProvider.appStoreID(for: "example.org"))
     }
 }

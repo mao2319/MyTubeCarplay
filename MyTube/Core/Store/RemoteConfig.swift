@@ -1,0 +1,138 @@
+import Foundation
+
+/// Configuración que se administra en el portal (capitalgames.vercel.app/admin › Lets Go MyCar):
+/// secciones visibles, apps activas e iconos de apps, navegación, radio, karaoke y juegos.
+/// Llega a todos los iPhone sin publicar otra versión. Sin conexión se usa la última guardada.
+struct LetsGoConfig: Codable, Equatable {
+    struct Sections: Codable, Equatable {
+        var apps = true
+        var map = true
+        var radio = true
+        var karaoke = true
+        var games = true
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            apps = (try? c.decode(Bool.self, forKey: .apps)) ?? true
+            map = (try? c.decode(Bool.self, forKey: .map)) ?? true
+            radio = (try? c.decode(Bool.self, forKey: .radio)) ?? true
+            karaoke = (try? c.decode(Bool.self, forKey: .karaoke)) ?? true
+            games = (try? c.decode(Bool.self, forKey: .games)) ?? true
+        }
+    }
+
+    struct AppRule: Codable, Equatable {
+        var host: String
+        var enabled: Bool
+        /// URL del icono subido en el portal (opcional).
+        var icon: String?
+    }
+
+    struct Icons: Codable, Equatable {
+        var map: String?
+        var radio: String?
+        var karaoke: String?
+    }
+
+    var version = 0
+    var sections = Sections()
+    var apps: [AppRule] = []
+    var icons = Icons()
+    /// Iconos por juego ("trivia" → URL).
+    var games: [String: String] = [:]
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = (try? c.decode(Int.self, forKey: .version)) ?? 0
+        sections = (try? c.decode(Sections.self, forKey: .sections)) ?? Sections()
+        apps = (try? c.decode([AppRule].self, forKey: .apps)) ?? []
+        icons = (try? c.decode(Icons.self, forKey: .icons)) ?? Icons()
+        games = (try? c.decode([String: String].self, forKey: .games)) ?? [:]
+    }
+}
+
+@MainActor
+final class RemoteConfigStore: ObservableObject {
+    static let shared = RemoteConfigStore()
+
+    @Published private(set) var config: LetsGoConfig
+
+    private let fileURL: URL
+
+    private init() {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        fileURL = dir.appendingPathComponent("letsgo-config.json")
+        config = (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode(LetsGoConfig.self, from: $0) } ?? LetsGoConfig()
+    }
+
+    /// https://capitalgames.vercel.app/api/letsgo/config.json (junto a la API de contenido de juegos).
+    nonisolated static var endpoint: URL {
+        KnowledgeSync.baseURL.deletingLastPathComponent().appendingPathComponent("config.json")
+    }
+
+    func sync() async {
+        guard let response = try? await URLSession.shared.data(from: Self.endpoint),
+              (response.1 as? HTTPURLResponse)?.statusCode == 200,
+              let loaded = try? JSONDecoder().decode(LetsGoConfig.self, from: response.0),
+              loaded != config else { return }
+        // Iconos cambiados: se borran los que ya no aplican para que se descarguen los nuevos.
+        let changedIcons = loaded.apps.map(\.icon) != config.apps.map(\.icon) || loaded.icons != config.icons || loaded.games != config.games
+        config = loaded
+        try? response.0.write(to: fileURL, options: .atomic)
+        if changedIcons { await prefetchIcons() }
+    }
+
+    /// Descarga los iconos configurados para que también estén listos en CarPlay.
+    func prefetchIcons() async {
+        let urls = config.apps.compactMap(\.icon) + [config.icons.map, config.icons.radio, config.icons.karaoke].compactMap { $0 } + Array(config.games.values)
+        for url in urls.compactMap(URL.init(string:)) {
+            _ = await IconProvider.shared.image(from: url)
+        }
+    }
+
+    func reset() {
+        config = LetsGoConfig()
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    // MARK: - Reglas
+
+    /// Regla del dominio: primero la exacta, luego la más específica (music.youtube.com antes que youtube.com).
+    private func rule(for host: String) -> LetsGoConfig.AppRule? {
+        let host = host.lowercased().replacingOccurrences(of: "www.", with: "")
+        if let exact = config.apps.first(where: { $0.host.lowercased() == host }) { return exact }
+        return config.apps
+            .filter { host.hasSuffix("." + $0.host.lowercased()) }
+            .max { $0.host.count < $1.host.count }
+    }
+
+    /// Una app desactivada en el portal no se muestra a ningún usuario.
+    func isAllowed(_ app: LinkedApp) -> Bool {
+        rule(for: app.host)?.enabled ?? true
+    }
+
+    func iconURL(forHost host: String) -> URL? {
+        rule(for: host)?.icon.flatMap(URL.init(string:))
+    }
+
+    func sectionIconURL(_ section: HomeSection) -> URL? {
+        let value: String? = switch section {
+        case .map: config.icons.map
+        case .radio: config.icons.radio
+        case .karaoke: config.icons.karaoke
+        }
+        return value.flatMap(URL.init(string:))
+    }
+
+    func gameIconURL(_ kind: GameKind) -> URL? {
+        config.games[kind.rawValue].flatMap(URL.init(string:))
+    }
+}
+
+/// Secciones del inicio con icono propio.
+enum HomeSection { case map, radio, karaoke }

@@ -73,7 +73,8 @@ struct LegalDocumentView: View {
 
     **3. Comunidad de Lets Go Map**
     • Sin cuentas: se crea un identificador anónimo. Tu apodo, avatar y vehículo los eliges tú.
-    • Tu posición solo se comparte si activas «Mostrarme a otros conductores», mientras el mapa está abierto, redondeada a unos 10 metros.
+    • «Mostrarme a otros conductores» viene activado: mientras el mapa está abierto, otros conductores ven tu apodo, avatar, vehículo y posición redondeada a unos 10 metros. Puedes desactivarlo en Ajustes del mapa.
+    • Manos libres: con el mapa abierto, el micrófono espera la frase «Lets Go». El reconocimiento se hace en el iPhone cuando el idioma lo permite y no se graba ni se envía audio, salvo las notas de voz que tú publiques.
     • Los reportes, mensajes y notas de voz que publicas se ven en el mapa por 1 hora y luego se ocultan; se borran del servidor con «Eliminar todos mis datos».
     • Puedes reportar contenido y bloquear conductores; el equipo revisa los reportes en menos de 24 horas.
 
@@ -81,7 +82,8 @@ struct LegalDocumentView: View {
     • Sitios web que abres (YouTube, TikTok, Instagram, X…): se rigen por sus propias políticas.
     • Radio Browser (directorio abierto de emisoras) y las emisoras que escuchas.
     • Apple (App Store, Apple Music/iTunes para avances de canciones, reconocimiento de voz).
-    • Nuestro portal (capitalgames.vercel.app) solo para descargar preguntas y contenidos de los juegos; no se envían datos personales.
+    • Nuestro portal (capitalgames.vercel.app) solo para descargar preguntas, contenidos y la configuración de la app; no se envían datos personales.
+    • OpenStreetMap (Overpass) para ubicar cámaras de velocidad y semáforos cercanos; se consulta con la zona aproximada, sin identificarte.
 
     **5. Compras**
     Las compras las procesa Apple. No recibimos tus datos de pago.
@@ -114,7 +116,8 @@ struct LegalDocumentView: View {
 
     **3. Lets Go Map community**
     • No accounts: an anonymous identifier is created. You choose your nickname, avatar and vehicle.
-    • Your position is shared only if you turn on “Show me to other drivers”, while the map is open, rounded to about 10 meters.
+    • “Show me to other drivers” is on by default: while the map is open, other drivers see your nickname, avatar, vehicle and position rounded to about 10 meters. You can turn it off in Map Settings.
+    • Hands-free: with the map open, the microphone listens for “Lets Go”. Recognition runs on the iPhone when the language allows it, and no audio is recorded or sent except voice notes you post.
     • Reports, messages and voice notes you post are visible on the map for 1 hour and then hidden; they're deleted from the server with “Delete All My Data”.
     • You can report content and block drivers; the team reviews reports within 24 hours.
 
@@ -122,7 +125,8 @@ struct LegalDocumentView: View {
     • Websites you open (YouTube, TikTok, Instagram, X…) follow their own policies.
     • Radio Browser (open station directory) and the stations you listen to.
     • Apple (App Store, Apple Music/iTunes song previews, speech recognition).
-    • Our portal (capitalgames.vercel.app) only to download game questions and content; no personal data is sent.
+    • Our portal (capitalgames.vercel.app) only to download game questions, content and app settings; no personal data is sent.
+    • OpenStreetMap (Overpass) to locate nearby speed cameras and traffic lights; it's queried with your approximate area, without identifying you.
 
     **5. Purchases**
     Purchases are processed by Apple. We never receive your payment details.

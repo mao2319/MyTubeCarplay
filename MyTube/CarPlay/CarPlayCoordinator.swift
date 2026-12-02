@@ -51,6 +51,12 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             .sink { [weak self] _ in self?.refreshHome() }
             .store(in: &cancellables)
 
+        RemoteConfigStore.shared.$config
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshHome() }
+            .store(in: &cancellables)
+
         RadioPlayer.shared.$current
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshRadioList() }
@@ -113,9 +119,13 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
 
     private func homeButtons() -> [CPGridButton] {
         let scale = interfaceController?.carTraitCollection.displayScale ?? 2
+        let sections = RemoteConfigStore.shared.config.sections
+        let remote = RemoteConfigStore.shared
         var buttons: [CPGridButton] = []
-        if window != nil {
-            for app in catalog.enabledApps.prefix(4) { // máx. 8 botones: 4 apps + Mapa + Radio + Karaoke + Juegos
+        // Máx. 8 botones: apps (hasta 4) + Mapa + Radio + Karaoke + Juegos; si el portal apaga secciones, caben más apps.
+        if window != nil, sections.apps {
+            let extraSlots = [sections.map, sections.radio, sections.karaoke, sections.games].filter { !$0 }.count
+            for app in catalog.visibleApps.prefix(4 + extraSlots) {
                 let image = CarIconRenderer.icon(for: app, scale: scale)
                 buttons.append(CPGridButton(titleVariants: [app.displayName], image: image) { [weak self] _ in
                     self?.open(app)
@@ -123,23 +133,29 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
                 loadSiteIcon(for: app)
             }
         }
-        let radioImage = CarIconRenderer.symbolIcon("dot.radiowaves.left.and.right",
-                                                    colors: [UIColor(hexString: "#FF7A45"), UIColor(hexString: "#C2187A")],
-                                                    scale: scale)
-        buttons.append(CPGridButton(titleVariants: [String(localized: "Radio")], image: radioImage) { [weak self] _ in
-            self?.showRadio()
-        })
-        if window != nil {
-            let karaokeImage = GameIconView.image(for: .karaoke, size: 60, scale: scale)
+        if window != nil, sections.map {
+            let mapImage = remote.sectionIconURL(.map).flatMap { IconProvider.shared.cachedImage(for: $0) }
+                ?? MapAppIcon.image(size: 60, scale: scale)
+            buttons.append(CPGridButton(titleVariants: [String(localized: "Mapa")], image: mapImage) { [weak self] _ in
+                self?.openMap()
+            })
+        }
+        if sections.radio {
+            let radioImage = remote.sectionIconURL(.radio).flatMap { IconProvider.shared.cachedImage(for: $0) }
+                ?? CarIconRenderer.symbolIcon("dot.radiowaves.left.and.right",
+                                              colors: [UIColor(hexString: "#FF7A45"), UIColor(hexString: "#C2187A")], scale: scale)
+            buttons.append(CPGridButton(titleVariants: [String(localized: "Radio")], image: radioImage) { [weak self] _ in
+                self?.showRadio()
+            })
+        }
+        if window != nil, sections.karaoke {
+            let karaokeImage = remote.sectionIconURL(.karaoke).flatMap { IconProvider.shared.cachedImage(for: $0) }
+                ?? GameIconView.image(for: .karaoke, size: 60, scale: scale)
             buttons.append(CPGridButton(titleVariants: [String(localized: "Karaoke")], image: karaokeImage) { [weak self] _ in
                 self?.startGame(.karaoke)
             })
-            let mapImage = CarIconRenderer.symbolIcon("map.fill",
-                                                      colors: [UIColor(hexString: "#3FD0FF"), UIColor(hexString: "#1E6FD9")],
-                                                      scale: scale)
-            buttons.insert(CPGridButton(titleVariants: [String(localized: "Mapa")], image: mapImage) { [weak self] _ in
-                self?.openMap()
-            }, at: min(buttons.count, catalog.enabledApps.prefix(4).count))
+        }
+        if window != nil, sections.games {
             let gamesImage = CarIconRenderer.symbolIcon("gamecontroller.fill",
                                                         colors: [UIColor(hexString: "#34C759"), UIColor(hexString: "#0F8A6B")],
                                                         scale: scale)
@@ -147,8 +163,9 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
                 self?.showGames()
             })
         }
-        return buttons
+        return Array(buttons.prefix(8))
     }
+
 
     private func refreshHome() {
         gridTemplate?.updateGridButtons(homeButtons())
@@ -305,7 +322,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             let place = SavedPlace(name: name, address: name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng))
             places.append(destinationItem(title: name, detail: String(localized: "Viaje reciente"), symbol: "clock.arrow.circlepath", place: place))
         }
-        let services: [CPListItem] = [ServiceKind.gasStation, .tireRepair, .mechanic, .hotel, .restaurant, .parking].map { service in
+        let services: [CPListItem] = [ServiceKind.gasStation, .evCharger, .restroom, .tireRepair, .mechanic, .hotel, .restaurant, .parking].map { service in
             let item = CPListItem(text: service.title, detailText: nil, image: UIImage(systemName: service.symbol))
             item.handler = { [weak self] _, completion in
                 Task { @MainActor in

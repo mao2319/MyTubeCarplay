@@ -16,7 +16,6 @@
 "Buscando tu ubicación…" = "Finding your location…";
 "Buscar estación o género" = "Search station or genre";
 "Cambiar" = "Change";
-"Cancelar" = "Cancel";
 "Cargando estaciones…" = "Loading stations…";
 "Carretera" = "Road";
 "Cerca de ti" = "Near You";
@@ -168,7 +167,6 @@
 "Abre apps y juegos con tu voz" = "Open apps and games with your voice";
 "Escribir" = "Type";
 "Tú" = "You";
-"Asistente" = "Assistant";
 "Asistente Lets Go" = "Lets Go Assistant";
 "Radio en vivo" = "Live Radio";
 "Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, Lets Go abre ahorcado»." = "Played with your voice, no need to look at the screen. Also: “Hey Siri, Lets Go open Hangman”.";
@@ -480,3 +478,26 @@
 "Publicaste muchos mensajes seguidos. Espera unos minutos." = "You posted too many messages in a row. Please wait a few minutes.";
 "El mensaje tiene palabras no permitidas por las normas de la comunidad." = "The message contains words not allowed by the community rules.";
 "No se pudo conectar con la comunidad." = "Couldn't connect to the community.";
+
+"Cargador eléctrico" = "EV charger";
+"Baño" = "Restroom";
+
+"Las compras estarán disponibles en la versión del App Store. Esta copia de la app no está conectada a la tienda." = "Purchases will be available in the App Store version. This copy of the app isn't connected to the store.";
+
+/* Lets Go Map: asistente, paradas, cámaras y configuración */
+"Otros conductores te ven como %@. Puedes ocultarte en Ajustes del mapa." = "Other drivers see you as %@. You can hide in Map Settings.";
+"Agregar parada" = "Add stop";
+"Nuevo destino" = "New destination";
+"Iniciar viaje" = "Start trip";
+"Cancelar" = "Cancel";
+"%lld min" = "%lld min";
+"Asistente" = "Assistant";
+"Manos libres: escuchar «Lets Go»" = "Hands-free: listen for “Lets Go”";
+"Con el mapa abierto, di «Lets Go» y tu orden: «Lets Go, llévame a casa», «Lets Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite." = "With the map open, say “Lets Go” and your request: “Lets Go, take me home”, “Lets Go, find a restaurant”, “Lets Go, add a stop at a gas station”. Recognition runs on the iPhone when the language allows it.";
+"Avisar cámaras de velocidad" = "Speed camera alerts";
+"Avisar semáforos" = "Traffic light alerts";
+"Cámaras y semáforos" = "Cameras and traffic lights";
+"Datos de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) y reportes de la comunidad." = "Data from OpenStreetMap (© OpenStreetMap contributors, ODbL) and community reports.";
+"«Lets Go»" = "“Lets Go”";
+"Manos libres: di Lets Go y tu orden" = "Hands-free: say Lets Go and your request";
+"Viene activado: otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras." = "On by default: other drivers see your nickname, avatar, vehicle and approximate position while the map is open. You can hide anytime.";

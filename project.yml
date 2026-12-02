@@ -28,7 +28,10 @@ targets:
         CFBundleDisplayName: Lets Go
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIImageName: LaunchLogo
+          UIColorName: LaunchBackground
+          UIImageRespectsSafeAreaInsets: true
         UIBackgroundModes: [audio, location]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

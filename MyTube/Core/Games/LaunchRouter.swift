@@ -48,7 +48,7 @@ enum LaunchTarget: Equatable, Hashable {
     /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
     @MainActor
     static var all: [LaunchTarget] {
-        AppCatalogStore.shared.enabledApps.map { .app($0.id) } + [.map, .radio, .karaoke] + GameKind.games.map { .game($0) }
+        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radio, .karaoke] + GameKind.games.map { .game($0) }
     }
 }
 

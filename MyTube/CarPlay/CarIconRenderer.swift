@@ -7,10 +7,12 @@ enum CarIconRenderer {
     @MainActor
     static func icon(for app: LinkedApp, scale: CGFloat) -> UIImage {
         if let site = IconProvider.shared.cachedSiteIcon(for: app) {
+            let official = site.size.width * site.scale >= 256
             return render(scale: scale) { rect in
                 UIColor.white.setFill()
                 UIRectFill(rect)
-                site.draw(in: aspectFit(site.size, in: rect.insetBy(dx: 6, dy: 6)))
+                // Icono oficial del App Store: a sangre; favicon: centrado con margen.
+                site.draw(in: official ? rect : aspectFit(site.size, in: rect.insetBy(dx: 6, dy: 6)))
             }
         }
         let base = UIColor(hexString: app.tintHex)

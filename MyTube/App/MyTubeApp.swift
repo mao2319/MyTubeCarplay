@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Task { @MainActor in
             _ = PurchaseStore.shared
             await KnowledgeSync.shared.syncIfNeeded()
+            await RemoteConfigStore.shared.sync()
             MyTubeShortcuts.updateAppShortcutParameters()
         }
         return true
@@ -42,13 +43,61 @@ struct MyTubeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
-                .environmentObject(catalog)
-                .environmentObject(settings)
-                .environmentObject(radio)
-                .environmentObject(directory)
-                .environmentObject(carPlay)
+            ZStack {
+                HomeView()
+                    .environmentObject(catalog)
+                    .environmentObject(settings)
+                    .environmentObject(radio)
+                    .environmentObject(directory)
+                    .environmentObject(carPlay)
+                if showSplash {
+                    SplashView()
+                        .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                        .zIndex(1)
+                }
+            }
+            .task {
+                // Transición breve (no bloquea): Apple desaconseja esperas artificiales en el arranque.
+                try? await Task.sleep(for: .milliseconds(800))
+                withAnimation(.easeOut(duration: 0.35)) { showSplash = false }
+            }
         }
+    }
+
+    @State private var showSplash = true
+}
+
+/// Continúa la pantalla de lanzamiento (mismo fondo e icono) con un brillo tornasol y el nombre,
+/// y se desvanece hacia el inicio.
+struct SplashView: View {
+    @State private var appear = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Color("LaunchBackground").ignoresSafeArea()
+            if !reduceMotion {
+                IridescentBorder(cornerRadius: 46, lineWidth: 5)
+                    .frame(width: 196, height: 196)
+                    .blur(radius: 10)
+                    .opacity(appear ? 0.9 : 0)
+            }
+            VStack(spacing: 18) {
+                Image("LaunchLogo")
+                    .resizable()
+                    .frame(width: 180, height: 180)
+                    .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
+                    .scaleEffect(appear ? 1 : 0.96)
+                Text("Lets Go MyCar")
+                    .font(.system(size: 28, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .opacity(appear ? 1 : 0)
+                    .offset(y: appear ? 0 : 8)
+            }
+            .offset(y: 23) // centra el logo igual que la pantalla de lanzamiento
+        }
+        .onAppear { withAnimation(.easeOut(duration: 0.45)) { appear = true } }
+        .accessibilityHidden(true)
     }
 }
 

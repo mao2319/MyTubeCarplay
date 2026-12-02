@@ -63,7 +63,7 @@ final class PurchaseStore: ObservableObject {
 
     /// En el plan gratis solo se puede abrir la primera app activa del catálogo.
     func canUse(app: LinkedApp) -> Bool {
-        hasFullAccess || AppCatalogStore.shared.enabledApps.first?.id == app.id
+        hasFullAccess || AppCatalogStore.shared.visibleApps.first?.id == app.id
     }
 
     var canUseEqualizer: Bool { hasFullAccess }
