@@ -110,4 +110,4 @@
 "Pantalla del vehículo" = "Car Display";
 "Vertical" = "Portrait";
 "Horizontal" = "Landscape";
-"Vertical muestra la web como en el iPhone, en una columna centrada. iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "Portrait shows the site as on iPhone, in a centered column. iOS only shows My Tube in the car if the app was signed with the CarPlay entitlement; signing with a free Apple ID, Sideloadly or AltStore removes it.";
+"Vertical muestra la web como en el iPhone, en una columna centrada. Automática usa toda la pantalla y sigue su orientación si rota. iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "Portrait shows the site as on iPhone, in a centered column. Automatic uses the whole screen and follows its orientation when it rotates. iOS only shows My Tube in the car if the app was signed with the CarPlay entitlement; signing with a free Apple ID, Sideloadly or AltStore removes it.";

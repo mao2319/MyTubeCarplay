@@ -47,19 +47,32 @@ final class AppSettings: ObservableObject {
     }
 }
 
-/// Formato de la web en la pantalla del vehículo.
+/// Formato de la web en la pantalla del vehículo. Se recalcula cada vez que la pantalla cambia de tamaño
+/// u orientación (pantallas que rotan), sin reconectar CarPlay.
 enum CarLayout: String, CaseIterable, Identifiable {
     /// Columna vertical centrada (proporción de iPhone): la web móvil se ve como en el teléfono.
+    /// En una pantalla vertical ocupa todo.
     case vertical
-    /// Ocupa toda la pantalla horizontal del vehículo.
+    /// Franja horizontal 16:9. En una pantalla horizontal ocupa todo; en una vertical queda centrada.
     case horizontal
+    /// Usa toda la pantalla y sigue su orientación al rotar.
+    case automatic
 
     var id: String { rawValue }
 
     /// Marco de la web dentro de la pantalla del auto.
     func webFrame(in bounds: CGRect) -> CGRect {
-        guard self == .vertical, bounds.width > bounds.height else { return bounds }
-        let width = min(bounds.width, max(320, (bounds.height * 9 / 16).rounded()))
-        return CGRect(x: bounds.midX - width / 2, y: bounds.minY, width: width, height: bounds.height)
+        switch self {
+        case .automatic:
+            return bounds
+        case .vertical:
+            guard bounds.width > bounds.height else { return bounds }
+            let width = min(bounds.width, max(320, (bounds.height * 9 / 16).rounded()))
+            return CGRect(x: bounds.midX - width / 2, y: bounds.minY, width: width, height: bounds.height)
+        case .horizontal:
+            guard bounds.height > bounds.width else { return bounds }
+            let height = min(bounds.height, (bounds.width * 9 / 16).rounded())
+            return CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
+        }
     }
 }

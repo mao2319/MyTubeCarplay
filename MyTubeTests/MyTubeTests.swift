@@ -147,4 +147,14 @@ final class CarLayoutTests: XCTestCase {
         XCTAssertEqual(CarLayout.horizontal.webFrame(in: screen), screen)
         XCTAssertEqual(CarLayout.vertical.webFrame(in: screen).width, 405)
     }
+
+    func testRotatedPortraitScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 720, height: 1280)
+        XCTAssertEqual(CarLayout.vertical.webFrame(in: screen), screen)
+        XCTAssertEqual(CarLayout.automatic.webFrame(in: screen), screen)
+        let band = CarLayout.horizontal.webFrame(in: screen)
+        XCTAssertEqual(band.width, 720)
+        XCTAssertEqual(band.height, 405)
+        XCTAssertEqual(band.midY, screen.midY)
+    }
 }

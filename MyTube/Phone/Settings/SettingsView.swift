@@ -84,6 +84,7 @@ struct SettingsView: View {
                     Picker(selection: $settings.carLayout) {
                         Text("Vertical").tag(CarLayout.vertical)
                         Text("Horizontal").tag(CarLayout.horizontal)
+                        Text("Automática").tag(CarLayout.automatic)
                     } label: {
                         SettingsRow(title: "Pantalla del vehículo", systemImage: "rectangle.portrait.on.rectangle.portrait.fill", tint: .teal)
                     }
@@ -91,7 +92,7 @@ struct SettingsView: View {
                 } header: {
                     Text("CarPlay")
                 } footer: {
-                    Text("Vertical muestra la web como en el iPhone, en una columna centrada. iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan.")
+                    Text("Vertical muestra la web como en el iPhone, en una columna centrada. Automática usa toda la pantalla y sigue su orientación si rota. iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan.")
                 }
 
                 Section {
