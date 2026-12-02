@@ -396,7 +396,7 @@ struct Greeting: Codable, Identifiable, Equatable {
 }
 
 /// Servicios que se pueden buscar cerca.
-enum ServiceKind: String, CaseIterable, Identifiable {
+enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
     case restroom, tireRepair, mechanic, gasStation, evCharger, hotel, restaurant, parking, carWash, hospital, pharmacy, atm, tow, police
 
     var id: String { rawValue }
