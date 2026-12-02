@@ -19,7 +19,6 @@
 "Cargando estaciones…" = "Loading stations…";
 "Carretera" = "Road";
 "Cerca de ti" = "Near You";
-"Cerrar" = "Close";
 "Ciudad o país" = "City or country";
 "Ciudades" = "Cities";
 "Color" = "Color";
@@ -332,10 +331,8 @@
 "Kilómetros y metros" = "Kilometers and meters";
 "Millas y pies" = "Miles and feet";
 "Tráfico" = "Traffic";
-"Policía" = "Police";
 "Accidente" = "Accident";
 "Peligro" = "Hazard";
-"Clima" = "Weather";
 "Cámara" = "Camera";
 "Vía cerrada" = "Road closed";
 "Ayuda en la vía" = "Roadside help";
@@ -369,7 +366,6 @@
 "Sin gasolina" = "Out of gas";
 "Batería" = "Battery";
 "Emergencia médica" = "Medical emergency";
-"Montallantas" = "Tire repair";
 "Taller mecánico" = "Mechanic";
 "Gasolinera" = "Gas station";
 "Hotel" = "Hotel";
@@ -408,7 +404,6 @@
 "Mensaje a la vía" = "Road message";
 "Buscar cerca: montallantas, hotel…" = "Search nearby: tire repair, hotel…";
 "Servicios cerca" = "Services nearby";
-"Ir" = "Go";
 "Resultados" = "Results";
 "Hogar" = "Home";
 "Fijar Hogar aquí" = "Set Home here";
@@ -474,7 +469,6 @@
 "Viaje reciente" = "Recent trip";
 "Mi ubicación" = "My location";
 "Lugar guardado" = "Saved place";
-"Lugar" = "Place";
 "Publicaste muchos mensajes seguidos. Espera unos minutos." = "You posted too many messages in a row. Please wait a few minutes.";
 "El mensaje tiene palabras no permitidas por las normas de la comunidad." = "The message contains words not allowed by the community rules.";
 "No se pudo conectar con la comunidad." = "Couldn't connect to the community.";
@@ -501,3 +495,31 @@
 "«Lets Go»" = "“Lets Go”";
 "Manos libres: di Lets Go y tu orden" = "Hands-free: say Lets Go and your request";
 "Viene activado: otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras." = "On by default: other drivers see your nickname, avatar, vehicle and approximate position while the map is open. You can hide anytime.";
+
+/* Asistente del inicio, clima y lugares cerca */
+"Cerrar" = "Close";
+"Ir" = "Go";
+"Llamar" = "Call";
+"Datos: Open-Meteo.com" = "Data: Open-Meteo.com";
+"Clima con Lets Go" = "Weather with Lets Go";
+"Temperatura actual y pronóstico de tu ubicación." = "Current temperature and forecast for your location.";
+"Lugares cerca con Lets Go" = "Places nearby with Lets Go";
+"Busca restaurantes, gasolineras y otros lugares cerca y te lleva." = "Finds restaurants, gas stations and other places nearby and takes you there.";
+"Lugar" = "Place";
+"¿Qué buscas cerca?" = "What are you looking for nearby?";
+"Clima" = "Weather";
+"Cerca de mí" = "Near me";
+"Restaurantes" = "Restaurants";
+"Gasolineras" = "Gas stations";
+"Electrolineras" = "EV chargers";
+"Baños" = "Restrooms";
+"Parqueaderos" = "Parking";
+"Hoteles" = "Hotels";
+"Farmacias" = "Pharmacies";
+"Hospitales" = "Hospitals";
+"Cajeros" = "ATMs";
+"Talleres" = "Mechanics";
+"Montallantas" = "Tire repair";
+"Lavaderos" = "Car washes";
+"Grúas" = "Tow trucks";
+"Policía" = "Police";

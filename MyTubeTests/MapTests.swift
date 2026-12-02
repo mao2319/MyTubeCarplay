@@ -160,3 +160,38 @@ final class RemoteConfigTests: XCTestCase {
         XCTAssertNil(IconProvider.appStoreID(for: "example.org"))
     }
 }
+
+
+@MainActor
+final class HomeAssistantTests: XCTestCase {
+    func testIntents() {
+        XCTAssertEqual(HomeAssistant.intent(for: "Háblame del pronóstico del tiempo"), .weather(day: 0, city: nil))
+        XCTAssertEqual(HomeAssistant.intent(for: "¿Va a llover mañana?"), .weather(day: 1, city: nil))
+        XCTAssertEqual(HomeAssistant.intent(for: "¿Cómo está el clima en Medellín?"), .weather(day: 0, city: "Medellín"))
+        XCTAssertEqual(HomeAssistant.intent(for: "clima en este momento"), .weather(day: 0, city: nil))
+        XCTAssertEqual(HomeAssistant.intent(for: "Recomiéndame restaurantes cerca"), .places(.restaurant))
+        XCTAssertEqual(HomeAssistant.intent(for: "Dame una gasolinera cerca"), .places(.gasStation))
+        XCTAssertEqual(HomeAssistant.intent(for: "Llévame al aeropuerto"), .navigate("aeropuerto"))
+        XCTAssertEqual(HomeAssistant.intent(for: "Pon Spotify"), .launch)
+        XCTAssertEqual(HomeAssistant.intent(for: "¿Qué hora es?"), .time)
+        XCTAssertEqual(HomeAssistant.intent(for: "What's the weather like?"), .weather(day: 0, city: nil))
+        XCTAssertEqual(HomeAssistant.intent(for: "Find a gas station"), .places(.gasStation))
+        XCTAssertEqual(HomeAssistant.intent(for: "¿Quién ganó el mundial de 2010?"), .open)
+    }
+
+    func testWeatherParsing() {
+        let json = """
+        {"current":{"temperature_2m":18.4,"apparent_temperature":17.2,"relative_humidity_2m":70,"weather_code":61,"wind_speed_10m":9.5},
+         "daily":{"time":["2026-12-02","2026-12-03"],"weather_code":[61,2],"temperature_2m_max":[20.1,22],"temperature_2m_min":[9.8,10],"precipitation_probability_max":[80,null]}}
+        """
+        let report = WeatherService.parse(Data(json.utf8), place: "Bogotá")
+        XCTAssertEqual(report?.days.count, 2)
+        XCTAssertEqual(report?.days.first?.rainChance, 80)
+        XCTAssertNil(report?.days.last?.rainChance)
+        let spoken = report?.spoken(day: 0, .es) ?? ""
+        XCTAssertTrue(spoken.contains("18 grados") && spoken.contains("lluvia"), spoken)
+        XCTAssertTrue((report?.spoken(day: 1, .es) ?? "").hasPrefix("Mañana en Bogotá"))
+        let url = WeatherService.url(for: .init(latitude: 4.60971, longitude: -74.08175)).absoluteString
+        XCTAssertTrue(url.contains("latitude=4.61") && url.contains("longitude=-74.08"), url)
+    }
+}

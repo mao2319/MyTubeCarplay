@@ -96,6 +96,68 @@ struct PlayGameIntent: AppIntent {
     }
 }
 
+extension ServiceKind: AppEnum {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { TypeDisplayRepresentation(name: "Lugar") }
+
+    static var caseDisplayRepresentations: [ServiceKind: DisplayRepresentation] {
+        [
+            .restaurant: DisplayRepresentation(title: "Restaurantes"),
+            .gasStation: DisplayRepresentation(title: "Gasolineras"),
+            .evCharger: DisplayRepresentation(title: "Electrolineras"),
+            .restroom: DisplayRepresentation(title: "Baños"),
+            .parking: DisplayRepresentation(title: "Parqueaderos"),
+            .hotel: DisplayRepresentation(title: "Hoteles"),
+            .pharmacy: DisplayRepresentation(title: "Farmacias"),
+            .hospital: DisplayRepresentation(title: "Hospitales"),
+            .atm: DisplayRepresentation(title: "Cajeros"),
+            .mechanic: DisplayRepresentation(title: "Talleres"),
+            .tireRepair: DisplayRepresentation(title: "Montallantas"),
+            .carWash: DisplayRepresentation(title: "Lavaderos"),
+            .tow: DisplayRepresentation(title: "Grúas"),
+            .police: DisplayRepresentation(title: "Policía"),
+        ]
+    }
+}
+
+/// "Oye Siri, clima en Lets Go": Siri responde sin abrir la app.
+struct WeatherIntent: AppIntent {
+    static var title: LocalizedStringResource { "Clima con Lets Go" }
+    static var description: IntentDescription { IntentDescription("Temperatura actual y pronóstico de tu ubicación.") }
+    static var openAppWhenRun: Bool { false }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let lang = GameLanguage.current
+        guard let report = await HomeAssistant.currentWeather() else {
+            return .result(dialog: IntentDialog(stringLiteral: lang.t("No pude obtener tu ubicación o el clima. Abre Lets Go e inténtalo de nuevo.",
+                                                                      "I couldn't get your location or the weather. Open Lets Go and try again.")))
+        }
+        return .result(dialog: IntentDialog(stringLiteral: report.spoken(day: 0, lang)))
+    }
+}
+
+/// "Oye Siri, restaurantes cerca en Lets Go": abre la lista con distancia y tiempo, y te lleva.
+struct NearbyPlacesIntent: AppIntent {
+    static var title: LocalizedStringResource { "Lugares cerca con Lets Go" }
+    static var description: IntentDescription { IntentDescription("Busca restaurantes, gasolineras y otros lugares cerca y te lleva.") }
+    static var openAppWhenRun: Bool { true }
+
+    @Parameter(title: "Lugar", requestValueDialog: IntentDialog("¿Qué buscas cerca?"))
+    var service: ServiceKind
+
+    init() {}
+
+    init(service: ServiceKind) {
+        self.service = service
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        HomeAssistant.shared.findNearby(service)
+        return .result()
+    }
+}
+
 struct MyTubeShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -122,6 +184,30 @@ struct MyTubeShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Jugar",
             systemImageName: "gamecontroller.fill"
+        )
+        AppShortcut(
+            intent: WeatherIntent(),
+            phrases: [
+                "Clima en \(.applicationName)",
+                "\(.applicationName) clima",
+                "\(.applicationName) pronóstico del tiempo",
+                "\(.applicationName) weather",
+                "Weather in \(.applicationName)",
+            ],
+            shortTitle: "Clima",
+            systemImageName: "cloud.sun.fill"
+        )
+        AppShortcut(
+            intent: NearbyPlacesIntent(),
+            phrases: [
+                "\(.applicationName) busca \(\.$service) cerca",
+                "\(\.$service) cerca en \(.applicationName)",
+                "\(.applicationName) recomiéndame \(\.$service)",
+                "\(.applicationName) find \(\.$service) nearby",
+                "\(\.$service) near me in \(.applicationName)",
+            ],
+            shortTitle: "Cerca de mí",
+            systemImageName: "mappin.and.ellipse"
         )
         AppShortcut(
             intent: PlayGameIntent(game: .karaoke),

@@ -9,6 +9,7 @@ struct HomeView: View {
     @ObservedObject private var router = LaunchRouter.shared
     @ObservedObject private var store = PurchaseStore.shared
     @ObservedObject private var remote = RemoteConfigStore.shared
+    @ObservedObject private var assistant = HomeAssistant.shared
     @State private var showRadio = false
     @State private var showMap = false
     @State private var pendingService: ServiceKind?
@@ -50,7 +51,7 @@ struct HomeView: View {
             .navigationTitle("Lets Go MyCar")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { start(.assistant) } label: {
+                    Button { assistant.activate() } label: {
                         Label("Lets Go", systemImage: "waveform")
                             .labelStyle(.titleAndIcon)
                             .font(.subheadline.weight(.semibold))
@@ -94,6 +95,12 @@ struct HomeView: View {
                 openPending()
                 offerTrialOnce()
             }
+            .overlay { HomeAssistantOverlay(assistant: assistant) }
+            .sheet(item: $assistant.places) { places in NearbyPlacesSheet(places: places, assistant: assistant) }
+            // El mapa, los juegos y las apps tienen su propio audio y asistente.
+            .onChange(of: isCovered) { _, covered in
+                if covered { assistant.suspend() } else { assistant.resume() }
+            }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
@@ -125,6 +132,11 @@ struct HomeView: View {
                 }
         }
         .onAppear { OrientationController.lock(.portrait) }
+    }
+
+    /// Algo ocupa la pantalla completa encima del inicio.
+    private var isCovered: Bool {
+        showMap || playingGame != nil || openedApp != nil || karaoke != nil
     }
 
     private var appsSection: some View {

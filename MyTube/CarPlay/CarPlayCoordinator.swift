@@ -30,6 +30,8 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         self.interfaceController = interfaceController
         self.window = window
         isConnected = true
+        // Asistente con efecto Siri en el iPhone apenas se conecta al carro.
+        HomeAssistant.shared.carConnected()
 
         if let window {
             window.rootViewController = rootViewController
@@ -94,6 +96,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         gridTemplate = nil
         radioTemplate = nil
         isConnected = false
+        HomeAssistant.shared.carDisconnected()
     }
 
     // MARK: - Home

@@ -84,6 +84,8 @@ struct LegalDocumentView: View {
     • Apple (App Store, Apple Music/iTunes para avances de canciones, reconocimiento de voz).
     • Nuestro portal (capitalgames.vercel.app) solo para descargar preguntas, contenidos y la configuración de la app; no se envían datos personales.
     • OpenStreetMap (Overpass) para ubicar cámaras de velocidad y semáforos cercanos; se consulta con la zona aproximada, sin identificarte.
+    • Open-Meteo para el clima: se envían solo coordenadas redondeadas (~1 km), sin identificarte.
+    • Apple Intelligence: las preguntas libres al asistente se responden con el modelo de Apple en tu iPhone; no salen del dispositivo.
 
     **5. Compras**
     Las compras las procesa Apple. No recibimos tus datos de pago.
@@ -127,6 +129,8 @@ struct LegalDocumentView: View {
     • Apple (App Store, Apple Music/iTunes song previews, speech recognition).
     • Our portal (capitalgames.vercel.app) only to download game questions, content and app settings; no personal data is sent.
     • OpenStreetMap (Overpass) to locate nearby speed cameras and traffic lights; it's queried with your approximate area, without identifying you.
+    • Open-Meteo for the weather: only rounded coordinates (~1 km) are sent, without identifying you.
+    • Apple Intelligence: open questions to the assistant are answered by Apple's model on your iPhone; they don't leave the device.
 
     **5. Purchases**
     Purchases are processed by Apple. We never receive your payment details.
