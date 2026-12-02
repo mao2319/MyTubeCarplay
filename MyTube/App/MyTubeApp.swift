@@ -2,7 +2,7 @@ import SwiftUI
 import AVFoundation
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
-    /// Orientaciones permitidas en el iPhone. El reproductor la cambia a horizontal.
+    /// Orientaciones permitidas en el iPhone. El inicio va en vertical; el reproductor gira libremente.
     static var orientationLock: UIInterfaceOrientationMask = .portrait
 
     func application(_ application: UIApplication,

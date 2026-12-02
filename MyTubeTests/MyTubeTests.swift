@@ -132,3 +132,19 @@ final class CarPlayDiagnosticsTests: XCTestCase {
         XCTAssertEqual(entitlements["com.apple.developer.carplay-maps"] as? Bool, true)
     }
 }
+
+final class CarLayoutTests: XCTestCase {
+    func testVerticalIsCenteredPortraitColumn() {
+        let screen = CGRect(x: 0, y: 0, width: 800, height: 480)
+        let frame = CarLayout.vertical.webFrame(in: screen)
+        XCTAssertEqual(frame.height, 480)
+        XCTAssertEqual(frame.width, 320) // 480·9/16 = 270 → mínimo 320 para la web móvil
+        XCTAssertEqual(frame.midX, screen.midX)
+    }
+
+    func testHorizontalFillsScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1280, height: 720)
+        XCTAssertEqual(CarLayout.horizontal.webFrame(in: screen), screen)
+        XCTAssertEqual(CarLayout.vertical.webFrame(in: screen).width, 405)
+    }
+}

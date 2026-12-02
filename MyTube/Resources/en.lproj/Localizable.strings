@@ -107,4 +107,7 @@
 "Permiso de CarPlay" = "CarPlay Entitlement";
 "Sin permiso de CarPlay en esta firma" = "This build is signed without CarPlay";
 "Permiso de CarPlay no verificable" = "CarPlay entitlement can't be verified";
-"iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay. Las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "iOS only shows My Tube in the car if the app was signed with the CarPlay entitlement. Signing with a free Apple ID, Sideloadly or AltStore removes it.";
+"Pantalla del vehículo" = "Car Display";
+"Vertical" = "Portrait";
+"Horizontal" = "Landscape";
+"Vertical muestra la web como en el iPhone, en una columna centrada. iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "Portrait shows the site as on iPhone, in a centered column. iOS only shows My Tube in the car if the app was signed with the CarPlay entitlement; signing with a free Apple ID, Sideloadly or AltStore removes it.";

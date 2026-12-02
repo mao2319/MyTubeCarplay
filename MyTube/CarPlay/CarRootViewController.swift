@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 import WebKit
@@ -12,6 +13,7 @@ final class CarRootViewController: UIViewController {
     private let cursor = UIView()
     private let drivingOverlay = UIHostingController(rootView: CarDrivingLockView())
     private var drivingLocked = false
+    private var layoutObserver: AnyCancellable?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -29,6 +31,15 @@ final class CarRootViewController: UIViewController {
         cursor.layer.shadowRadius = 4
         cursor.isUserInteractionEnabled = false
         cursor.isHidden = true
+
+        layoutObserver = AppSettings.shared.$carLayout
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.view.setNeedsLayout()
+                UIView.animate(withDuration: 0.3) { self.view.layoutIfNeeded() }
+            }
     }
 
     override func viewDidLayoutSubviews() {
@@ -83,13 +94,14 @@ final class CarRootViewController: UIViewController {
             session?.pauseMedia()
             drivingOverlay.view.backgroundColor = .clear
             embed(drivingOverlay.view)
+            view.bringSubviewToFront(drivingOverlay.view)
         } else {
             drivingOverlay.view.removeFromSuperview()
         }
     }
 
     private func layoutWeb() {
-        let bounds = view.bounds
+        let bounds = AppSettings.shared.carLayout.webFrame(in: view.bounds)
         let inset: CGFloat = borderHost == nil ? 0 : 7
         if let webView = session?.webView {
             webView.frame = bounds.insetBy(dx: inset, dy: inset)

@@ -41,7 +41,7 @@ struct WebPlayerView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear {
-            OrientationController.lock(.landscape)
+            OrientationController.lock(.allButUpsideDown) // sigue la rotación del iPhone
             RadioPlayer.shared.pause()
             session.onUserInteraction = { showControls() }
             scheduleHide()

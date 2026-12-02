@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Preferencias del usuario (UserDefaults).
@@ -7,6 +8,8 @@ final class AppSettings: ObservableObject {
 
     @Published var iridescentBorder: Bool { didSet { defaults.set(iridescentBorder, forKey: Keys.iridescent) } }
     @Published var pauseWhileDriving: Bool { didSet { defaults.set(pauseWhileDriving, forKey: Keys.pauseDriving) } }
+    /// Cómo se muestra la web en la pantalla del vehículo (por defecto vertical, como en el iPhone).
+    @Published var carLayout: CarLayout { didSet { defaults.set(carLayout.rawValue, forKey: Keys.carLayout) } }
     @Published var equalizer: EqualizerSettings { didSet { save(equalizer, Keys.equalizer) } }
     /// nil = ubicación automática (por defecto). Si tiene valor, el usuario eligió otra ciudad/país.
     @Published var manualRadioPlace: RadioPlace? { didSet { save(manualRadioPlace, Keys.radioPlace) } }
@@ -16,6 +19,7 @@ final class AppSettings: ObservableObject {
     private enum Keys {
         static let iridescent = "settings.iridescentBorder"
         static let pauseDriving = "settings.pauseWhileDriving"
+        static let carLayout = "settings.carLayout"
         static let equalizer = "settings.equalizer"
         static let radioPlace = "settings.manualRadioPlace"
     }
@@ -24,6 +28,7 @@ final class AppSettings: ObservableObject {
         self.defaults = defaults
         iridescentBorder = defaults.object(forKey: Keys.iridescent) as? Bool ?? true
         pauseWhileDriving = defaults.object(forKey: Keys.pauseDriving) as? Bool ?? true
+        carLayout = defaults.string(forKey: Keys.carLayout).flatMap(CarLayout.init(rawValue:)) ?? .vertical
         equalizer = Self.load(EqualizerSettings.self, Keys.equalizer, from: defaults) ?? EqualizerSettings()
         manualRadioPlace = Self.load(RadioPlace.self, Keys.radioPlace, from: defaults)
     }
@@ -39,5 +44,22 @@ final class AppSettings: ObservableObject {
     private static func load<T: Decodable>(_ type: T.Type, _ key: String, from defaults: UserDefaults) -> T? {
         guard let data = defaults.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+}
+
+/// Formato de la web en la pantalla del vehículo.
+enum CarLayout: String, CaseIterable, Identifiable {
+    /// Columna vertical centrada (proporción de iPhone): la web móvil se ve como en el teléfono.
+    case vertical
+    /// Ocupa toda la pantalla horizontal del vehículo.
+    case horizontal
+
+    var id: String { rawValue }
+
+    /// Marco de la web dentro de la pantalla del auto.
+    func webFrame(in bounds: CGRect) -> CGRect {
+        guard self == .vertical, bounds.width > bounds.height else { return bounds }
+        let width = min(bounds.width, max(320, (bounds.height * 9 / 16).rounded()))
+        return CGRect(x: bounds.midX - width / 2, y: bounds.minY, width: width, height: bounds.height)
     }
 }
