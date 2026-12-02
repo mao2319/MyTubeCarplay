@@ -247,51 +247,91 @@ struct SpinningGlobe: View {
 struct RadioOnView: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            ZStack {
-                ForEach(0..<4, id: \.self) { i in
-                    let phase = (t * 0.7 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1)
-                    Image(systemName: i.isMultiple(of: 2) ? "music.note" : "music.quarternote.3")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(Color(hex: "#FFD60A").opacity(1 - phase))
-                        .offset(x: CGFloat(i - 2) * 40 + sin(t * 2 + Double(i)) * 10, y: -80 - phase * 70)
-                }
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(hex: "#FF7A45"), Color(hex: "#C2187A")], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 230, height: 150)
-                    .shadow(color: Color(hex: "#FF7A45").opacity(0.5), radius: 24)
-                HStack(spacing: 22) {
-                    ZStack {
-                        Circle().fill(Color.black.opacity(0.35)).frame(width: 96, height: 96)
-                        ForEach(0..<3, id: \.self) { ring in
-                            Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 2)
-                                .frame(width: 30 + CGFloat(ring) * 22, height: 30 + CGFloat(ring) * 22)
-                        }
-                    }
-                    .scaleEffect(1 + 0.07 * abs(sin(t * 7)))
-                    VStack(alignment: .leading, spacing: 10) {
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.black.opacity(0.35)).frame(width: 80, height: 10)
-                            Capsule().fill(Color(hex: "#FFD60A")).frame(width: 4, height: 18)
-                                .offset(x: 38 + sin(t * 0.8) * 36)
-                        }
-                        HStack(alignment: .bottom, spacing: 4) {
-                            ForEach(0..<7, id: \.self) { bar in
-                                Capsule().fill(Color.white.opacity(0.9))
-                                    .frame(width: 7, height: 8 + abs(sin(t * (5 + Double(bar)) + Double(bar))) * 34)
-                            }
-                        }
-                        .frame(height: 44, alignment: .bottom)
-                    }
-                }
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(.white)
-                    .offset(x: 86, y: -96)
-                    .symbolEffect(.variableColor.iterative, options: .repeating)
-            }
-            .frame(width: 280, height: 260)
+            RadioOnFrame(t: timeline.date.timeIntervalSinceReferenceDate)
         }
+    }
+}
+
+/// Un cuadro de la animación (separado en piezas pequeñas para que el compilador lo resuelva rápido).
+private struct RadioOnFrame: View {
+    let t: Double
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<4, id: \.self) { i in note(i) }
+            cabinet
+            HStack(spacing: 22) {
+                speaker
+                VStack(alignment: .leading, spacing: 10) {
+                    dial
+                    equalizer
+                }
+            }
+            antenna
+        }
+        .frame(width: 280, height: 260)
+    }
+
+    private func note(_ i: Int) -> some View {
+        let phase: Double = (t * 0.7 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1)
+        let x: CGFloat = CGFloat(i - 2) * 40 + CGFloat(sin(t * 2 + Double(i)) * 10)
+        let y: CGFloat = CGFloat(-80 - phase * 70)
+        let name: String = i.isMultiple(of: 2) ? "music.note" : "music.quarternote.3"
+        return Image(systemName: name)
+            .font(.system(size: 22, weight: .bold))
+            .foregroundStyle(Color(hex: "#FFD60A").opacity(1 - phase))
+            .offset(x: x, y: y)
+    }
+
+    private var cabinet: some View {
+        let gradient = LinearGradient(colors: [Color(hex: "#FF7A45"), Color(hex: "#C2187A")], startPoint: .topLeading, endPoint: .bottomTrailing)
+        return RoundedRectangle(cornerRadius: 30, style: .continuous)
+            .fill(gradient)
+            .frame(width: 230, height: 150)
+            .shadow(color: Color(hex: "#FF7A45").opacity(0.5), radius: 24)
+    }
+
+    private var speaker: some View {
+        let scale: CGFloat = 1 + 0.07 * CGFloat(abs(sin(t * 7)))
+        return ZStack {
+            Circle().fill(Color.black.opacity(0.35)).frame(width: 96, height: 96)
+            ForEach(0..<3, id: \.self) { ring in speakerRing(ring) }
+        }
+        .scaleEffect(scale)
+    }
+
+    private func speakerRing(_ ring: Int) -> some View {
+        let size: CGFloat = 30 + CGFloat(ring) * 22
+        return Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 2).frame(width: size, height: size)
+    }
+
+    private var dial: some View {
+        let x: CGFloat = 38 + CGFloat(sin(t * 0.8) * 36)
+        return ZStack(alignment: .leading) {
+            Capsule().fill(Color.black.opacity(0.35)).frame(width: 80, height: 10)
+            Capsule().fill(Color(hex: "#FFD60A")).frame(width: 4, height: 18).offset(x: x)
+        }
+    }
+
+    private var equalizer: some View {
+        HStack(alignment: .bottom, spacing: 4) {
+            ForEach(0..<7, id: \.self) { bar in equalizerBar(bar) }
+        }
+        .frame(height: 44, alignment: .bottom)
+    }
+
+    private func equalizerBar(_ bar: Int) -> some View {
+        let wave: Double = abs(sin(t * (5 + Double(bar)) + Double(bar)))
+        let height: CGFloat = 8 + CGFloat(wave * 34)
+        return Capsule().fill(Color.white.opacity(0.9)).frame(width: 7, height: height)
+    }
+
+    private var antenna: some View {
+        Image(systemName: "antenna.radiowaves.left.and.right")
+            .font(.system(size: 26, weight: .bold))
+            .foregroundStyle(.white)
+            .offset(x: 86, y: -96)
+            .symbolEffect(.variableColor.iterative, options: .repeating)
     }
 }
 
