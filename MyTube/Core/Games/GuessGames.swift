@@ -26,13 +26,17 @@ struct RadioGuessGame: VoiceGame {
             let available = Self.countries.filter { !usedCountries.contains($0) }.shuffled()
             guard let correct = available.first else { break }
             usedCountries.insert(correct)
+            s.visual = .globe
+            s.headline = s.t("Ronda \(round) de \(Self.rounds)", "Round \(round) of \(Self.rounds)")
+            s.detail = s.t("Sintonizando una emisora del mundo…", "Tuning in a station somewhere in the world…")
+            s.options = []
             guard let station = await Self.pickStation(countryCode: correct) else { continue }
             let choices = ([correct] + Self.countries.filter { $0 != correct }.shuffled().prefix(2)).shuffled()
 
             s.headline = s.t("Ronda \(round) de \(Self.rounds)", "Round \(round) of \(Self.rounds)")
             s.detail = s.t("Escucha…", "Listen…")
             s.options = []
-            s.visual = .emoji("📻")
+            s.visual = .radioOn
             try await s.sfx(.whoosh)
             player.play(station)
             try await Self.waitUntilPlaying(player)
@@ -243,7 +247,7 @@ enum MusicPreviewClient {
     }
 }
 
-/// Film Quiz: suena un fragmento de la banda sonora (avance de 30 s de Apple Music) y hay que
+/// Adivina la película (Film Quiz): suena un fragmento de la banda sonora (avance de 30 s de Apple Music) y hay que
 /// adivinar la película. Las películas y el orden cambian en cada partida.
 struct FilmQuizGame: VoiceGame {
     static let rounds = 6
@@ -254,7 +258,7 @@ struct FilmQuizGame: VoiceGame {
         s.visual = .emoji("🎬")
         try await s.say(s.pick(
             ["¡Luces, cámara, música! Escucha la banda sonora y dime de qué película es.",
-             "Film Quiz: suena un fragmento de una banda sonora famosa. ¿Sabes de qué película es?"],
+             "Adivina la película: suena un fragmento de una banda sonora famosa. ¿Sabes de qué película es?"],
             ["Lights, camera, music! Listen to the soundtrack and tell me the movie.",
              "Film Quiz: a famous soundtrack plays. Can you name the movie?"]))
 

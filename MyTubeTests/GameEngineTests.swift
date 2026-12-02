@@ -154,3 +154,18 @@ final class GameLogicTests: XCTestCase {
         XCTAssertEqual(RadioGuessGame.flag("co"), "🇨🇴")
     }
 }
+
+@MainActor
+final class BillionGameTests: XCTestCase {
+    func testPrizeLadderReachesOneBillion() {
+        XCTAssertEqual(MillionaireGame.prizes.count, 15)
+        XCTAssertEqual(MillionaireGame.prizes.last, 1_000_000_000)
+        XCTAssertEqual(MillionaireGame.prizes, MillionaireGame.prizes.sorted())
+        XCTAssertEqual(MillionaireGame.names([.fifty, .audience]), ["50", "audience"])
+    }
+
+    func testRenamedTitlesAndAliases() {
+        XCTAssertEqual(LaunchCommand.parse("abre rumbo al billón", apps: []), .game(.millionaire))
+        XCTAssertEqual(LaunchCommand.parse("juego adivina la película", apps: []), .game(.film))
+    }
+}

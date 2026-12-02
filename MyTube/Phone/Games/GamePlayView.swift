@@ -20,6 +20,10 @@ struct GamePlayView: View {
                 GameStageView(session: session, voice: session.voice)
                 Spacer(minLength: 0)
                 optionButtons
+                if case .bomb(let bomb) = session.visual, !bomb.exploded, !session.isFinished {
+                    NumberPad { session.voice.submit($0) }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 bottomBar
             }
             .padding(.horizontal, 20)
@@ -183,8 +187,8 @@ struct GameStageView: View {
     var body: some View {
         if isCar {
             HStack(spacing: 24) {
-                GameVisualView(visual: session.visual, kind: session.kind, compact: true)
-                    .frame(maxWidth: 220, maxHeight: 220)
+                GameVisualView(visual: session.visual, kind: session.kind, compact: true) { session.voice.submit($0) }
+                    .frame(maxWidth: isWideScene ? 420 : 220, maxHeight: 260)
                 VStack(alignment: .leading, spacing: 8) {
                     texts(alignment: .leading)
                     if !session.options.isEmpty {
@@ -198,13 +202,21 @@ struct GameStageView: View {
             }
         } else {
             VStack(spacing: 16) {
-                GameVisualView(visual: session.visual, kind: session.kind, compact: false)
-                    .frame(maxHeight: 260)
+                GameVisualView(visual: session.visual, kind: session.kind, compact: false) { session.voice.submit($0) }
+                    .frame(maxHeight: isWideScene ? 460 : 300)
                 texts(alignment: .center)
                 SiriOrb(voice: voice, isFinished: session.isFinished, size: 70)
                     .padding(.top, 6)
                 TranscriptLine(voice: voice, language: session.language)
             }
+        }
+    }
+
+    /// Escenas que ocupan más espacio (concurso, bomba, cinta de animales).
+    private var isWideScene: Bool {
+        switch session.visual {
+        case .quizShow, .bomb, .animalCase: true
+        default: false
         }
     }
 
@@ -334,6 +346,8 @@ struct GameVisualView: View {
     let visual: GameVisual
     let kind: GameKind
     var compact = false
+    /// Respuesta tocada en la escena (barras del concurso).
+    var onPick: ((String) -> Void)?
 
     var body: some View {
         Group {
@@ -363,6 +377,18 @@ struct GameVisualView: View {
                 CrystalBall(confidence: confidence)
             case .clues(let clues):
                 ClueStack(clues: clues)
+            case .quizShow(let state):
+                QuizShowScene(state: state, compact: compact, onPick: onPick)
+            case .globe:
+                SpinningGlobe()
+                    .scaleEffect(compact ? 0.75 : 1)
+            case .radioOn:
+                RadioOnView()
+                    .scaleEffect(compact ? 0.75 : 1)
+            case .animalCase(let clues, let reveal):
+                AnimalReel(clues: clues, reveal: reveal, compact: compact)
+            case .bomb(let state):
+                BombScene(state: state, compact: compact)
             }
         }
         .animation(.spring(duration: 0.5, bounce: 0.35), value: visual)

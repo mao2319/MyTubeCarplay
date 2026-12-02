@@ -46,7 +46,7 @@ Todos los archivos llevan `"version": <entero>`. Los textos van en español (`es
 - `c` es la categoría: `geography`, `history`, `science`, `art`, `sports` o `entertainment`.
 - Son 3 opciones por idioma. `a` es la posición de la correcta (0 a 2). La app baraja las opciones en cada partida.
 
-### millionaire.json — Camino al millón
+### millionaire.json — Rumbo al billón
 ```json
 { "version": 1, "questions": [
   { "t": 1, "es": "¿…?", "en": "…?", "oes": ["a", "b", "c", "d"], "oen": ["a", "b", "c", "d"], "a": 0 }
@@ -81,7 +81,7 @@ Todos los archivos llevan `"version": <entero>`. Los textos van en español (`es
 ```
 `nes` y `nen` son los nombres que se aceptan como respuesta, con sinónimos.
 
-### films.json — Film Quiz
+### films.json — Adivina la película
 ```json
 { "version": 1, "films": [
   { "es": "Volver al futuro", "en": "Back to the Future", "q": "Back to the Future Alan Silvestri", "e": "⏰" }

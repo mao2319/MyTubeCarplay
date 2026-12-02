@@ -149,8 +149,8 @@ struct BoomGame: VoiceGame {
 
     func play(_ s: GameSession) async throws {
         let lang = s.language
-        s.visual = .emoji("💣")
-        s.headline = s.t("Boom", "Boom")
+        s.visual = .bomb(BombState(problem: "💣", deadline: Date(), total: 1, exploded: false, streak: 0, lives: Self.lives, score: 0))
+        s.headline = ""
         try await s.say(s.t("¡Boom! Resuelve las operaciones antes de que explote la bomba. Tienes tres vidas.",
                             "Boom! Solve each problem before the bomb goes off. You have three lives."))
 
@@ -170,14 +170,22 @@ struct BoomGame: VoiceGame {
             let level = number / 3 // sube la dificultad cada 3 operaciones
             let problem = Self.problem(mode: mode, level: level)
             let seconds = max(5.0, 9.0 - Double(level))
-            s.headline = problem.text
+            s.headline = ""
             s.detail = s.t("Operación \(number + 1) de \(Self.operations)", "Problem \(number + 1) of \(Self.operations)")
-            s.visual = .countdown(deadline: Date().addingTimeInterval(seconds + 2.5), total: seconds + 2.5)
+            var bomb = BombState(problem: problem.text, deadline: Date().addingTimeInterval(seconds + 2.5), total: seconds + 2.5,
+                                 exploded: false, streak: streak, lives: lives, score: score)
+            s.visual = .bomb(bomb)
+            SoundFX.shared.startLoop(.fuse)
             let answer = try await s.ask(problem.spoken(lang), timeout: seconds)
+            SoundFX.shared.stopLoop()
             let value = answer.flatMap { GameText.number(from: $0, language: lang) ?? Self.digits(in: $0) }
             if value == problem.result {
                 streak += 1
                 score += 10 + (streak >= 3 ? 5 : 0)
+                bomb.streak = streak
+                bomb.score = score
+                bomb.deadline = Date()
+                s.visual = .bomb(bomb)
                 try await s.sfx(.correct)
                 if streak == 3 || streak == 6 || streak == 9 {
                     try await s.say(s.pick(["¡Racha de \(streak)! ¡Imparable!", "¡\(streak) seguidas! ¡En llamas!"], ["\(streak) in a row! Unstoppable!", "\(streak) straight! On fire!"]))
@@ -185,7 +193,10 @@ struct BoomGame: VoiceGame {
             } else {
                 streak = 0
                 lives -= 1
-                s.visual = .emoji("💥")
+                bomb.exploded = true
+                bomb.lives = lives
+                bomb.streak = 0
+                s.visual = .bomb(bomb)
                 try await s.sfx(.boom)
                 try await s.say(s.t("¡Boom! Era \(problem.result).", "Boom! It was \(problem.result).") +
                                 (lives > 0 ? s.t(" Te quedan \(lives) vidas.", " \(lives) lives left.") : ""))

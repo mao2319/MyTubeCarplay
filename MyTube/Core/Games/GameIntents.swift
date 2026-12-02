@@ -9,11 +9,11 @@ extension GameKind: AppEnum {
     static var caseDisplayRepresentations: [GameKind: DisplayRepresentation] {
         [
             .trivia: DisplayRepresentation(title: "Trivia en familia"),
-            .millionaire: DisplayRepresentation(title: "Camino al millón"),
+            .millionaire: DisplayRepresentation(title: "Rumbo al billón"),
             .genie: DisplayRepresentation(title: "Genio adivino"),
             .hangman: DisplayRepresentation(title: "Ahorcado"),
             .song: DisplayRepresentation(title: "Adivina la canción"),
-            .film: DisplayRepresentation(title: "Film Quiz"),
+            .film: DisplayRepresentation(title: "Adivina la película"),
             .radio: DisplayRepresentation(title: "Adivina la radio"),
             .animals: DisplayRepresentation(title: "Detective de animales"),
             .ispy: DisplayRepresentation(title: "Veo veo"),

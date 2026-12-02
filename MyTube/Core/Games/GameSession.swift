@@ -14,11 +14,11 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .trivia: String(localized: "Trivia en familia")
-        case .millionaire: String(localized: "Camino al millón")
+        case .millionaire: String(localized: "Rumbo al billón")
         case .genie: String(localized: "Genio adivino")
         case .hangman: String(localized: "Ahorcado")
         case .song: String(localized: "Adivina la canción")
-        case .film: String(localized: "Film Quiz")
+        case .film: String(localized: "Adivina la película")
         case .radio: String(localized: "Adivina la radio")
         case .animals: String(localized: "Detective de animales")
         case .ispy: String(localized: "Veo veo")
@@ -33,7 +33,7 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
     var subtitle: String {
         switch self {
         case .trivia: String(localized: "Gira la ruleta y responde")
-        case .millionaire: String(localized: "15 preguntas y 3 comodines")
+        case .millionaire: String(localized: "15 preguntas hasta el billón")
         case .genie: String(localized: "Piensa en un personaje y lo adivino")
         case .hangman: String(localized: "Di letras antes de que se complete el dibujo")
         case .song: String(localized: "15 segundos para reconocerla")
@@ -53,11 +53,11 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
     var aliases: [String] {
         switch self {
         case .trivia: ["trivia", "preguntados", "preguntas", "ruleta", "quiz"]
-        case .millionaire: ["millonario", "millon", "camino al millon", "millionaire", "million"]
+        case .millionaire: ["rumbo al billon", "billon", "billonario", "millonario", "millon", "billionaire", "billion", "road to a billion"]
         case .genie: ["genio", "adivino", "akinator", "adivina el personaje", "personaje", "genie", "mind genie"]
         case .hangman: ["ahorcado", "el ahorcado", "hangman"]
         case .song: ["adivina la cancion", "cancion", "canciones", "guess the song", "song"]
-        case .film: ["film quiz", "peliculas", "pelicula", "bandas sonoras", "movie", "movies", "film"]
+        case .film: ["adivina la pelicula", "pelicula", "peliculas", "bandas sonoras", "film quiz", "guess the movie", "movie", "movies", "film"]
         case .radio: ["adivina la radio", "guess the radio"]
         case .animals: ["detective de animales", "animales", "animal detective", "animals"]
         case .ispy: ["veo veo", "i spy", "ispy"]
@@ -72,7 +72,7 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
     var colorHexes: [String] {
         switch self {
         case .trivia: ["#7B5CFF", "#3A2FB8"]
-        case .millionaire: ["#1B2A6B", "#0A0F2E"]
+        case .millionaire: ["#3B1E8F", "#07051F"]
         case .genie: ["#8E2DE2", "#4A00E0"]
         case .hangman: ["#5B6CFF", "#2B2F8F"]
         case .song: ["#FF4FA3", "#B05CFF"]
@@ -137,6 +137,44 @@ enum GameVisual: Equatable {
     case crystal(confidence: Double)
     /// Pistas reveladas.
     case clues([String])
+    /// Concurso de TV: escenario, pregunta, barras de respuesta y escalera de premios.
+    case quizShow(QuizShowState)
+    /// Planeta girando (cargando una emisora del mundo).
+    case globe
+    /// Radio sonando con ondas animadas.
+    case radioOn
+    /// Cinta de animales que corre mientras se dan pistas y se detiene en el animal al revelar.
+    case animalCase(clues: [String], reveal: String?)
+    /// Bomba de "Boom" con mecha, cuenta regresiva, racha y vidas.
+    case bomb(BombState)
+}
+
+struct QuizShowState: Equatable {
+    var question: String
+    var options: [String]
+    /// Opciones visibles (después del 50:50 quedan dos).
+    var visible: [Int]
+    /// Respuesta fijada por el jugador (se ilumina mientras suena el suspenso).
+    var selected: Int?
+    /// Respuesta correcta revelada.
+    var correct: Int?
+    /// Nivel actual (0…14).
+    var level: Int
+    var prize: String
+    /// Comodines disponibles: "50", "friend", "audience".
+    var lifelines: [String]
+    /// Porcentajes del público, si se usó.
+    var audience: [Int: Int] = [:]
+}
+
+struct BombState: Equatable {
+    var problem: String
+    var deadline: Date
+    var total: Double
+    var exploded: Bool
+    var streak: Int
+    var lives: Int
+    var score: Int
 }
 
 struct WheelSlice: Equatable, Hashable {

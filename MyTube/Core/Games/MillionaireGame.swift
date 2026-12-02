@@ -1,56 +1,71 @@
 import Foundation
 
-/// Camino al millón: 15 preguntas de dificultad creciente con 4 opciones, niveles seguros
+/// Rumbo al billón: concurso de 15 preguntas de dificultad creciente con 4 opciones, niveles seguros
 /// y 3 comodines por voz ("cincuenta", "llamar a un amigo", "preguntar al público") o "me planto".
+/// Escena de concurso propia: reflectores, barras de respuesta que se iluminan al fijarlas y se vuelven
+/// verdes o rojas al revelar, escalera de premios hasta el billón y suspenso original sintetizado.
 struct MillionaireGame: VoiceGame {
-    static let prizes = [100, 200, 300, 500, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000,
-                         64_000, 125_000, 250_000, 500_000, 1_000_000]
+    static let prizes = [1_000, 2_000, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000,
+                         5_000_000, 25_000_000, 100_000_000, 500_000_000, 1_000_000_000]
     static let safeLevels: Set<Int> = [4, 9]
 
-    enum Lifeline { case fifty, friend, audience }
+    enum Lifeline: String { case fifty = "50", friend, audience }
 
     func play(_ s: GameSession) async throws {
         let lang = s.language
         let questions = MillionaireBank.ladder(language: lang)
         var lifelines: Set<Lifeline> = [.fifty, .friend, .audience]
         var banked = 0
+        defer { SoundFX.shared.stopLoop() }
 
-        s.visual = .ladder(level: 0)
-        s.headline = s.t("Camino al millón", "Road to a Million")
+        s.headline = s.t("Rumbo al billón", "Road to a Billion")
+        s.detail = ""
+        s.visual = .quizShow(QuizShowState(question: s.t("¿Listo para el billón?", "Ready for the billion?"), options: [], visible: [],
+                                           selected: nil, correct: nil, level: 0, prize: Self.money(Self.prizes[0], lang),
+                                           lifelines: Self.names(lifelines)))
         try await s.sfx(.fanfare)
         try await s.say(s.t(
-            "¡Bienvenido a Camino al millón! Quince preguntas te separan del millón. Tienes tres comodines: cincuenta cincuenta, llamar a un amigo y preguntar al público. Y si dudas, puedes decir: me planto.",
-            "Welcome to Road to a Million! Fifteen questions stand between you and the million. You have three lifelines: fifty-fifty, phone a friend and ask the audience. And if in doubt, say: I'll stop here."))
+            "¡Bienvenido a Rumbo al billón! Quince preguntas te separan del billón. Tienes tres comodines: cincuenta cincuenta, llamar a un amigo y preguntar al público. Y si dudas, puedes decir: me planto.",
+            "Welcome to Road to a Billion! Fifteen questions stand between you and the billion. You have three lifelines: fifty-fifty, phone a friend and ask the audience. And if in doubt, say: I'll stop here."))
 
         for (level, question) in questions.enumerated() {
-            s.visual = .ladder(level: level)
             let prize = Self.money(Self.prizes[level], lang)
             let labels = question.options(lang)
             var visible = Array(labels.indices)
-            s.headline = question.text(lang)
-            s.detail = s.t("Por \(prize)", "For \(prize)")
-            if level > 0 { try await s.sfx(.whoosh) }
-            var prompt = s.t("Pregunta \(level + 1), por \(prize). ", "Question \(level + 1), for \(prize). ") + question.text(lang) + " " + present(labels, visible, s)
+            var stage = QuizShowState(question: question.text(lang), options: labels, visible: visible, selected: nil, correct: nil,
+                                      level: level, prize: prize, lifelines: Self.names(lifelines))
+            s.visual = .quizShow(stage)
+            s.headline = ""
+            s.detail = ""
+            s.options = []
+            try await s.sfx(.whoosh)
+            if level == 5 || level == 10 {
+                try await s.say(s.t("Subimos de nivel. Las preguntas se ponen difíciles.", "We're moving up. The questions get harder."))
+            }
+            SoundFX.shared.startLoop(.suspense)
+            var prompt = s.t("Pregunta \(level + 1), por \(prize). ", "Question \(level + 1), for \(prize). ") + question.text(lang) + " " + spoken(labels, visible)
 
             answering: while true {
                 guard let answer = try await s.ask(prompt, timeout: 15) else {
-                    prompt = s.t("¿Cuál es tu respuesta? ", "What's your answer? ") + present(labels, visible, s)
+                    prompt = s.t("¿Cuál es tu respuesta? ", "What's your answer? ") + spoken(labels, visible)
                     continue
                 }
                 let text = GameText.normalize(answer)
 
-                // Comodines y retirada
                 if let lifeline = Self.lifeline(in: text, lang) {
                     guard lifelines.contains(lifeline) else {
                         prompt = s.t("Ya usaste ese comodín. ¿Tu respuesta?", "You already used that lifeline. Your answer?")
                         continue
                     }
                     lifelines.remove(lifeline)
-                    prompt = try await use(lifeline, question: question, labels: labels, visible: &visible, level: level, s: s)
+                    stage.lifelines = Self.names(lifelines)
+                    prompt = try await use(lifeline, question: question, labels: labels, visible: &visible, level: level, stage: &stage, s: s)
                     continue
                 }
                 if Self.isWalkAway(text, lang) {
-                    s.visual = .emoji("💰")
+                    SoundFX.shared.stopLoop()
+                    stage.correct = question.answer
+                    s.visual = .quizShow(stage)
                     try await s.sfx(.reveal)
                     let won = level > 0 ? Self.prizes[level - 1] : 0
                     try await s.say(s.t("Te plantas con \(Self.money(won, lang)). La respuesta correcta era \(labels[question.answer]). ¡Gran juego!",
@@ -66,55 +81,75 @@ struct MillionaireGame: VoiceGame {
                     continue
                 }
                 let choice = visible[min(picked, visible.count - 1)]
+                stage.selected = choice
+                s.visual = .quizShow(stage)
                 if level >= 4 {
                     let sure = try await s.confirm(s.t("¿\(GameText.optionLetters[choice]), \(labels[choice])? ¿Es tu respuesta final?",
                                                        "\(GameText.optionLetters[choice]), \(labels[choice])? Is that your final answer?"))
                     if sure == false {
+                        stage.selected = nil
+                        s.visual = .quizShow(stage)
                         prompt = s.t("Muy bien, piénsalo. ¿Tu respuesta?", "Okay, think it over. Your answer?")
                         continue
                     }
                 }
-                try await s.sfx(.drumroll)
+                // Respuesta fijada: suspenso y revelación.
+                try await s.sfx(.lockIn)
+                try await s.say(s.pick(["Respuesta fijada…", "Veamos…", "Mmm…"], ["Locked in…", "Let's see…", "Hmm…"]))
+                try await Task.sleep(for: .seconds(level >= 10 ? 2.4 : 1.4))
+                SoundFX.shared.stopLoop()
+                stage.correct = question.answer
+                s.visual = .quizShow(stage)
+
                 if choice == question.answer {
                     if Self.safeLevels.contains(level) { banked = Self.prizes[level] }
+                    try await s.sfx(.stingCorrect)
                     if level == questions.count - 1 {
                         s.visual = .emoji("🏆")
-                        s.headline = Self.money(1_000_000, lang)
+                        s.headline = Self.money(Self.prizes.last!, lang)
                         try await s.sfx(.fanfare)
-                        try await s.say(s.t("¡Increíble! ¡Ganaste el millón!", "Incredible! You won the million!"))
+                        try await s.say(s.t("¡Increíble! ¡Llegaste al billón! ¡Eres leyenda!", "Incredible! You reached the billion! You're a legend!"))
                         return
                     }
-                    try await s.cheer(s.t("Tienes \(prize).", "You have \(prize)."))
+                    try await s.say(s.pick(["¡Correcto! Tienes \(prize).", "¡Es correcta! Ya tienes \(prize)."],
+                                           ["Correct! You have \(prize).", "That's right! You now have \(prize)."]))
                     if Self.safeLevels.contains(level) {
                         try await s.say(s.t("¡Y llegaste a un nivel seguro!", "And you reached a safe level!"))
                     }
+                    try await Task.sleep(for: .milliseconds(700))
                     break answering
                 } else {
-                    s.visual = .emoji("💥")
-                    try await s.groan(s.t("La correcta era la \(GameText.optionLetters[question.answer]), \(labels[question.answer]). Te llevas \(Self.money(banked, lang)).",
-                                          "The right answer was \(GameText.optionLetters[question.answer]), \(labels[question.answer]). You take home \(Self.money(banked, lang))."))
+                    try await s.sfx(.stingWrong)
+                    try await s.say(s.t("No… la correcta era la \(GameText.optionLetters[question.answer]), \(labels[question.answer]). Te llevas \(Self.money(banked, lang)).",
+                                        "No… the right answer was \(GameText.optionLetters[question.answer]), \(labels[question.answer]). You take home \(Self.money(banked, lang))."))
                     return
                 }
             }
         }
     }
 
-    private func present(_ labels: [String], _ visible: [Int], _ s: GameSession) -> String {
-        s.options = visible.map { "\(GameText.optionLetters[$0]). \(labels[$0])" }
-        return visible.map { "\(GameText.optionLetters[$0]), \(labels[$0])." }.joined(separator: " ")
+    private func spoken(_ labels: [String], _ visible: [Int]) -> String {
+        visible.map { "\(GameText.optionLetters[$0]), \(labels[$0])." }.joined(separator: " ")
+    }
+
+    static func names(_ lifelines: Set<Lifeline>) -> [String] {
+        [Lifeline.fifty, .friend, .audience].filter(lifelines.contains).map(\.rawValue)
     }
 
     /// Aplica el comodín y devuelve lo que se debe preguntar a continuación.
     private func use(_ lifeline: Lifeline, question: MillionaireQuestion, labels: [String], visible: inout [Int],
-                     level: Int, s: GameSession) async throws -> String {
+                     level: Int, stage: inout QuizShowState, s: GameSession) async throws -> String {
         try await s.sfx(.reveal)
         switch lifeline {
         case .fifty:
             let wrong = visible.filter { $0 != question.answer }.shuffled()
             visible = [question.answer, wrong[0]].sorted()
-            try await s.say(s.t("Cincuenta cincuenta: quedan dos opciones.", "Fifty-fifty: two options left."))
-            return present(labels, visible, s)
+            stage.visible = visible
+            s.visual = .quizShow(stage)
+            try await s.say(s.t("Cincuenta cincuenta: quedan dos opciones. ", "Fifty-fifty: two options left. ") + spoken(labels, visible))
+            return s.t("¿Cuál es tu respuesta?", "What's your answer?")
         case .friend:
+            s.visual = .quizShow(stage)
             let accuracy = level < 5 ? 0.9 : (level < 10 ? 0.7 : 0.5)
             let hint = Double.random(in: 0...1) < accuracy ? question.answer : visible.filter { $0 != question.answer }.randomElement()!
             let letter = GameText.optionLetters[hint]
@@ -124,10 +159,11 @@ struct MillionaireGame: VoiceGame {
             return s.t("¿Cuál es tu respuesta?", "What's your answer?")
         case .audience:
             let votes = Self.audienceVotes(correct: question.answer, visible: visible, level: level)
-            s.options = visible.map { "\(GameText.optionLetters[$0]). \(labels[$0]) — \(votes[$0] ?? 0)%" }
-            let spoken = visible.map { "\(GameText.optionLetters[$0]), \(votes[$0] ?? 0) por ciento" }.joined(separator: ", ")
+            stage.audience = votes
+            s.visual = .quizShow(stage)
+            let spokenVotes = visible.map { "\(GameText.optionLetters[$0]), \(votes[$0] ?? 0) por ciento" }.joined(separator: ", ")
             let spokenEN = visible.map { "\(GameText.optionLetters[$0]), \(votes[$0] ?? 0) percent" }.joined(separator: ", ")
-            try await s.say(s.t("El público votó: \(spoken).", "The audience voted: \(spokenEN)."))
+            try await s.say(s.t("El público votó: \(spokenVotes).", "The audience voted: \(spokenEN)."))
             return s.t("¿Cuál es tu respuesta?", "What's your answer?")
         }
     }

@@ -11,7 +11,7 @@ struct AnimalDetectiveGame: VoiceGame {
         var guessed = 0
         var points = 0
 
-        s.visual = .emoji("🔎")
+        s.visual = .animalCase(clues: [], reveal: nil)
         try await s.say(s.pick(
             ["¡Detective, tenemos un caso! Te daré pistas de \(Self.rounds) animales misteriosos. Mientras menos pistas uses, más puntos ganas. Puedes decir: otra pista, o me rindo.",
              "Detective de animales: \(Self.rounds) animales, cuatro pistas cada uno. Adivina con la menor cantidad de pistas. Di otra pista o me rindo cuando quieras."],
@@ -29,7 +29,7 @@ struct AnimalDetectiveGame: VoiceGame {
             clueLoop: while clueIndex < clues.count {
                 let clue = clues[clueIndex]
                 shown.append(clue)
-                s.visual = .clues(shown)
+                s.visual = .animalCase(clues: shown, reveal: nil)
                 if clueIndex > 0 { try await s.sfx(.reveal) }
                 let prompt = (clueIndex == 0 ? s.t("Primera pista: ", "First clue: ") : s.t("Pista \(clueIndex + 1): ", "Clue \(clueIndex + 1): ")) + clue
                 var attempts = 0
@@ -45,7 +45,7 @@ struct AnimalDetectiveGame: VoiceGame {
                         points += earned
                         guessed += 1
                         solved = true
-                        s.visual = .emoji(animal.emoji)
+                        s.visual = .animalCase(clues: shown, reveal: animal.emoji)
                         try await s.cheer(s.t("¡Es \(animal.name(lang))! Ganas \(earned) puntos.", "It's a \(animal.name(lang))! You earn \(earned) points."))
                         break clueLoop
                     }
@@ -57,7 +57,7 @@ struct AnimalDetectiveGame: VoiceGame {
             }
 
             if !solved {
-                s.visual = .emoji(animal.emoji)
+                s.visual = .animalCase(clues: clues, reveal: animal.emoji)
                 try await s.say(s.t("¡Era \(animal.name(lang))! \(animal.sound(lang))", "It was a \(animal.name(lang))! \(animal.sound(lang))"))
             }
             s.score = s.t("Adivinados: \(guessed)/\(round + 1) · \(points) pts", "Guessed: \(guessed)/\(round + 1) · \(points) pts")

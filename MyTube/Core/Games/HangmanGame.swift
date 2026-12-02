@@ -48,8 +48,23 @@ struct HangmanGame: VoiceGame {
         func masked() -> String {
             zip(letters, target).map { found.contains($0.1) || !$0.1.isLetter ? String($0.0) : "_" }.joined(separator: " ")
         }
-        func spokenMask() -> String {
-            zip(letters, target).map { !$0.1.isLetter ? s.t("espacio", "space") : found.contains($0.1) ? String($0.0) : s.t("raya", "blank") }.joined(separator: ", ")
+        func positions(_ letter: Character) -> [Int] {
+            target.enumerated().filter { $0.element == letter }.map { $0.offset + 1 }
+        }
+        func positionsText(_ list: [Int]) -> String {
+            let numbers = list.map(String.init)
+            let joined = numbers.count > 1 ? numbers.dropLast().joined(separator: ", ") + s.t(" y ", " and ") + numbers.last! : numbers.first ?? ""
+            return list.count > 1 ? s.t("en las posiciones \(joined)", "in positions \(joined)") : s.t("en la posición \(joined)", "in position \(joined)")
+        }
+        func missing() -> Int { target.filter { $0.isLetter && !found.contains($0) }.count }
+        /// Resumen hablado sin "rayas": letras encontradas con su posición y cuántas faltan.
+        func progress() -> String {
+            let known = Array(Set(target.filter { found.contains($0) })).sorted { (positions($0).first ?? 0) < (positions($1).first ?? 0) }
+            guard !known.isEmpty else {
+                return s.t("Aún no tienes letras. La palabra tiene \(target.count) letras.", "No letters yet. The word has \(target.count) letters.")
+            }
+            let parts = known.map { s.t("la \(String($0).uppercased()) ", "\(String($0).uppercased()) ") + positionsText(positions($0)) }
+            return s.t("Tienes ", "You have ") + parts.joined(separator: "; ") + ". " + s.t("Faltan \(missing()) letras.", "\(missing()) letters to go.")
         }
         func refresh() {
             s.visual = .hangman(misses: Self.maxLives - lives, maxMisses: Self.maxLives)
@@ -61,14 +76,14 @@ struct HangmanGame: VoiceGame {
 
         refresh()
         try await s.sfx(.whoosh)
-        try await s.say(s.t("Palabra \(round). Categoría: \(category). Tiene \(target.count) letras.",
-                            "Word \(round). Category: \(category). It has \(target.count) letters."))
+        try await s.say(s.t("Palabra \(round). Categoría: \(category). Tiene \(target.count) letras. Si te pierdes, pregunta: ¿cómo va?",
+                            "Word \(round). Category: \(category). It has \(target.count) letters. If you get lost, ask: status."))
 
         while lives > 0 {
             refresh()
             let prompt = lives <= 2
-                ? s.t("¡Cuidado, quedan \(lives) intentos! \(spokenMask()).", "Careful, \(lives) tries left! \(spokenMask()).")
-                : s.pick(["\(spokenMask()). ¿Qué letra?", "\(spokenMask()). Tu turno."], ["\(spokenMask()). Which letter?", "\(spokenMask()). Your turn."])
+                ? s.t("¡Cuidado, quedan \(lives) intentos! ¿Qué letra?", "Careful, \(lives) tries left! Which letter?")
+                : s.pick(["¿Qué letra?", "Tu turno.", "Dime una letra.", "¿Otra letra?"], ["Which letter?", "Your turn.", "Give me a letter.", "Another letter?"])
             guard let answer = try await s.ask(prompt) else {
                 silences += 1
                 if silences >= 3 { break }
@@ -78,6 +93,10 @@ struct HangmanGame: VoiceGame {
             let text = GameText.normalize(answer)
             let compact = text.replacingOccurrences(of: " ", with: "")
 
+            if ["como va", "como voy", "estado", "deletrea", "deletrear", "que tengo", "repasa", "how is it going", "status", "spell it", "what do i have"].contains(text) {
+                try await s.say(progress())
+                continue
+            }
             if ["pista", "una pista", "dame una pista", "ayuda", "hint", "a hint", "give me a hint", "help"].contains(text) {
                 guard lives > 1, hintsUsed < 2, let hidden = target.first(where: { $0.isLetter && !found.contains($0) }) else {
                     try await s.say(s.t("Ya no puedo darte más pistas.", "I can't give you more hints."))
@@ -111,8 +130,12 @@ struct HangmanGame: VoiceGame {
                         return true
                     }
                     try await s.sfx(.correct)
-                    try await s.say(count == 1 ? s.pick(["¡Sí! Hay una \(name).", "¡Bien! La \(name) está."], ["Yes! There's one \(name).", "Nice! \(name) is in."])
-                                               : s.t("¡Sí! Hay \(count) letras \(name).", "Yes! There are \(count) \(name)'s."))
+                    let left = missing()
+                    let base = count == 1
+                        ? s.pick(["¡Sí! La \(name) está \(positionsText(positions(letter))).", "¡Bien! \(name), \(positionsText(positions(letter)))."],
+                                 ["Yes! \(name) is \(positionsText(positions(letter))).", "Nice! \(name), \(positionsText(positions(letter)))."])
+                        : s.t("¡Sí! Hay \(count) letras \(name), \(positionsText(positions(letter))).", "Yes! There are \(count) \(name)'s, \(positionsText(positions(letter))).")
+                    try await s.say(base + (left <= 3 ? s.t(" ¡Solo faltan \(left)!", " Only \(left) to go!") : ""))
                 } else {
                     wrong.append(letter)
                     lives -= 1

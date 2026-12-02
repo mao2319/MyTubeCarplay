@@ -8,22 +8,39 @@ final class SoundFX {
 
     enum Effect {
         case correct, wrong, tick, boom, drumroll, fanfare, whoosh, reveal
+        /// Concurso: fijar respuesta, acierto y error con más dramatismo.
+        case lockIn, stingCorrect, stingWrong
         /// Clics de ruleta que se frenan durante `seconds`.
         case wheelSpin(seconds: Double)
     }
 
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
+    /// Música de fondo en bucle (suspenso del concurso, mecha de la bomba).
+    private let loopPlayer = AVAudioPlayerNode()
+    private var currentLoop: Loop?
+
+    /// Bucles originales sintetizados (sin música de terceros).
+    enum Loop: String {
+        /// Tensión de concurso: zumbido grave, latido y brillo agudo.
+        case suspense
+        /// Mecha encendida: chisporroteo continuo.
+        case fuse
+    }
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
     private var cache: [String: AVAudioPCMBuffer] = [:]
 
     private init() {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
+        engine.attach(loopPlayer)
+        engine.connect(loopPlayer, to: engine.mainMixerNode, format: format)
+        loopPlayer.volume = 0.55
         engine.mainMixerNode.outputVolume = 0.8
     }
 
     func stop() {
+        stopLoop()
         player.stop()
         if engine.isRunning { engine.stop() }
     }
@@ -38,6 +55,22 @@ final class SoundFX {
             guard let buffer = buffer(for: effect) else { return }
             await schedule(buffer)
         }
+    }
+
+    /// Inicia un bucle de fondo (si ya suena el mismo, no hace nada).
+    func startLoop(_ loop: Loop) {
+        guard AppSettings.shared.soundEffects, ensureRunning(), currentLoop != loop else { return }
+        loopPlayer.stop()
+        let samples: [Float] = loop == .suspense ? Synth.suspense(seconds: 4.8) : Synth.fuse(seconds: 1.5)
+        guard let buffer = Synth.makeBuffer(samples, format: format) else { return }
+        loopPlayer.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
+        loopPlayer.play()
+        currentLoop = loop
+    }
+
+    func stopLoop() {
+        loopPlayer.stop()
+        currentLoop = nil
     }
 
     private func ensureRunning() -> Bool {
@@ -92,6 +125,9 @@ final class SoundFX {
         case .fanfare: key = "fanfare"
         case .whoosh: key = "whoosh"
         case .reveal: key = "reveal"
+        case .lockIn: key = "lockIn"
+        case .stingCorrect: key = "stingCorrect"
+        case .stingWrong: key = "stingWrong"
         case .wheelSpin: key = "tick"
         }
         if let cached = cache[key] { return cached }
@@ -104,6 +140,9 @@ final class SoundFX {
         case "drumroll": samples = Synth.drumroll(seconds: 1.6)
         case "fanfare": samples = Synth.tones([(523.3, 0.12), (659.3, 0.12), (784, 0.12), (1046.5, 0.45)], wave: .triangle, gain: 0.45)
         case "whoosh": samples = Synth.whoosh()
+        case "lockIn": samples = Synth.lockIn()
+        case "stingCorrect": samples = Synth.tones([(523.3, 0.09), (659.3, 0.09), (784, 0.09), (1046.5, 0.09), (1318.5, 0.5)], wave: .triangle, gain: 0.5)
+        case "stingWrong": samples = Synth.tones([(415.3, 0.22), (369.99, 0.22), (311.1, 0.22), (233.1, 0.7)], wave: .square, gain: 0.18)
         default: samples = Synth.tones([(659.3, 0.1), (987.8, 0.18)], wave: .triangle, gain: 0.4)
         }
         let buffer = Synth.makeBuffer(samples, format: format)
@@ -180,6 +219,46 @@ enum Synth {
             let local = Double(i % hit) / rate
             let envelope = exp(-local * 70) * (0.35 + 0.65 * t / seconds)
             return Float(Double.random(in: -1...1) * envelope) * 0.6
+        }
+    }
+
+    /// Suspenso original en bucle: zumbido grave que respira, latido doble y destellos agudos.
+    static func suspense(seconds: Double) -> [Float] {
+        let count = Int(seconds * rate)
+        let beat = 1.2 // segundos entre latidos (≈ 50 por minuto)
+        return (0..<count).map { i in
+            let t = Double(i) / rate
+            let breath = 0.6 + 0.4 * sin(2 * .pi * t / seconds)
+            let drone = (sin(2 * .pi * 55 * t) + 0.6 * sin(2 * .pi * 82.4 * t) + 0.3 * sin(2 * .pi * 110.3 * t)) * 0.16 * breath
+            let local = t.truncatingRemainder(dividingBy: beat)
+            let thump1 = sin(2 * .pi * 48 * local) * exp(-local * 18)
+            let second = max(0, local - 0.22)
+            let thump2 = local > 0.22 ? sin(2 * .pi * 44 * second) * exp(-second * 20) * 0.7 : 0
+            let shimmer = sin(2 * .pi * 1760 * t) * (0.5 + 0.5 * sin(2 * .pi * 6 * t)) * 0.012 * breath
+            return Float((drone + (thump1 + thump2) * 0.55 + shimmer) * 0.8)
+        }
+    }
+
+    /// Mecha encendida: chasquidos aleatorios sobre un siseo.
+    static func fuse(seconds: Double) -> [Float] {
+        let count = Int(seconds * rate)
+        var hiss: Double = 0
+        return (0..<count).map { i in
+            hiss += (Double.random(in: -1...1) - hiss) * 0.6
+            let crackle = Double.random(in: 0...1) > 0.9985 ? Double.random(in: -1...1) : 0
+            _ = i
+            return Float(hiss * 0.08 + crackle * 0.7)
+        }
+    }
+
+    /// "Respuesta final": golpe grave con un brillo.
+    static func lockIn() -> [Float] {
+        let count = Int(0.7 * rate)
+        return (0..<count).map { i in
+            let t = Double(i) / rate
+            let thump = sin(2 * .pi * (90 - 40 * t) * t) * exp(-t * 7)
+            let ping = sin(2 * .pi * 1318.5 * t) * exp(-t * 5) * 0.25
+            return Float((thump + ping) * 0.7)
         }
     }
 

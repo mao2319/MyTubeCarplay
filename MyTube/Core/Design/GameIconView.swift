@@ -40,13 +40,27 @@ struct GameIconView: View {
             TriviaWheelGlyph().padding(s * 0.12)
         case .millionaire:
             ZStack {
+                // Rayos de escenario
+                ForEach(0..<12, id: \.self) { i in
+                    Capsule()
+                        .fill(LinearGradient(colors: [Color(hex: "#FFD66B").opacity(0.55), .clear], startPoint: .bottom, endPoint: .top))
+                        .frame(width: s * 0.05, height: s * 0.5)
+                        .offset(y: -s * 0.25)
+                        .rotationEffect(.degrees(Double(i) * 30))
+                }
                 Circle()
-                    .fill(LinearGradient(colors: [Color(hex: "#FFE08A"), Color(hex: "#D4A017")], startPoint: .top, endPoint: .bottom))
-                    .frame(width: s * 0.62, height: s * 0.62)
-                    .shadow(color: Color(hex: "#FFD60A").opacity(0.6), radius: s * 0.08)
-                Text("1M")
-                    .font(.system(size: s * 0.26, weight: .heavy, design: .rounded))
+                    .fill(LinearGradient(colors: [Color(hex: "#FFE9A6"), Color(hex: "#E0A82E"), Color(hex: "#9A6A0C")], startPoint: .top, endPoint: .bottom))
+                    .frame(width: s * 0.58, height: s * 0.58)
+                    .overlay(Circle().strokeBorder(Color(hex: "#FFF4CC"), lineWidth: s * 0.025).padding(s * 0.04))
+                    .shadow(color: Color(hex: "#FFD60A").opacity(0.7), radius: s * 0.1)
+                Image(systemName: "diamond.fill")
+                    .font(.system(size: s * 0.2, weight: .bold))
+                    .foregroundStyle(LinearGradient(colors: [Color(hex: "#E8F7FF"), Color(hex: "#5AC8FA")], startPoint: .top, endPoint: .bottom))
+                    .offset(y: -s * 0.05)
+                Text("1B")
+                    .font(.system(size: s * 0.12, weight: .black, design: .rounded))
                     .foregroundStyle(Color(hex: "#5A3E00"))
+                    .offset(y: s * 0.13)
             }
         case .genie:
             ZStack {

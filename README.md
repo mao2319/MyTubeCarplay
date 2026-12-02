@@ -61,15 +61,15 @@ Son 12 juegos para jugar hablando, en el iPhone y en CarPlay. Cada uno tiene su 
 | Juego | Experiencia |
 |---|---|
 | Trivia en familia | Ruleta de 6 categorías con sonido de clics que se frenan. De 1 a 4 jugadores por turnos. Con Apple Intelligence también genera preguntas nuevas. |
-| Camino al millón | 15 preguntas de dificultad creciente, niveles seguros y 3 comodines por voz: 50:50, llamar a un amigo y preguntar al público. Se puede decir «me planto». |
+| Rumbo al billón | Concurso con escenario y reflectores: 15 preguntas de dificultad creciente hasta el billón, barras de respuesta que se iluminan al fijarlas y se vuelven verdes o rojas, suspenso original, niveles seguros y 3 comodines por voz (50:50, llamar a un amigo, preguntar al público). Se puede decir «me planto». |
 | Genio adivino | Piensa en un personaje y el genio lo adivina con preguntas de sí o no. Elige la pregunta que más candidatos descarta, entiende «probablemente» y «no sé», y aprende los personajes que no conocía. |
-| Ahorcado | El dibujo avanza con cada error. 3 palabras por partida, pistas a cambio de un intento y palabras de 12 categorías, incluidos países y animales. |
+| Ahorcado | El dibujo avanza con cada error. El asistente no deletrea rayas: dice en qué posiciones está cada letra y cuántas faltan («¿cómo va?» da el resumen). 3 palabras por partida y pistas a cambio de un intento. |
 | Adivina la canción | Avances de 15 segundos del ranking de Apple Music de tu país. |
-| Film Quiz | Fragmentos de bandas sonoras famosas. |
-| Adivina la radio | Emisoras reales del mundo; al final aparece la bandera del país. |
-| Detective de animales | 10 animales al azar con 4 pistas: dónde vive, qué come, qué sonido hace y un dato curioso. Menos pistas da más puntos. |
+| Adivina la película (Film Quiz) | Fragmentos de bandas sonoras famosas. |
+| Adivina la radio | Un planeta gira mientras se sintoniza una emisora real; la radio se anima mientras suena y al final aparece la bandera del país. |
+| Detective de animales | Una cinta de animales corre mientras se dan las pistas (dónde vive, qué come, qué sonido hace y un dato curioso) y se detiene en el animal al revelarlo. 10 animales; menos pistas da más puntos. |
 | Veo veo | Cosas del auto, la carretera y el cielo, con pistas de color, lugar y uso. |
-| Boom | Cálculo mental contra una bomba con cuenta regresiva: tablas, sumas, restas, divisiones o mezcla. Tiene rachas y 3 vidas. |
+| Boom | Cálculo mental contra una bomba con mecha encendida, chispas y cronómetro digital: tablas, sumas, restas, divisiones o mezcla. Rachas en llamas, 3 vidas, explosión al fallar y teclado numérico para responder tocando. |
 | Piedra, papel o tijera | Al mejor de 5. El asistente elige antes de escucharte y aprende tus jugadas. |
 | Palabras encadenadas | En español se encadena por la última sílaba y en inglés por la última letra. Valida con el diccionario del sistema. |
 

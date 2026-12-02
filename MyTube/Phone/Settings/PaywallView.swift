@@ -63,7 +63,7 @@ struct PaywallView: View {
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 14) {
             benefit("play.rectangle.on.rectangle.fill", .red, "Apps ilimitadas", "YouTube, TikTok, Instagram y las que quieras")
-            benefit("gamecontroller.fill", .purple, "Los 12 juegos de voz", "Genio adivino, Camino al millón, Film Quiz y más")
+            benefit("gamecontroller.fill", .purple, "Los 12 juegos de voz", "Genio adivino, Rumbo al billón, Adivina la película y más")
             benefit("music.mic", .pink, "Karaoke", "Cualquier canción del catálogo de Apple Music")
             benefit("slider.vertical.3", .orange, "Ecualizador de 10 bandas", "Ajustes y estilos para tu auto")
             benefit("waveform", .indigo, "Asistente Lets Go", "Abre apps y juegos con tu voz")
