@@ -1,0 +1,3 @@
+"NSLocationWhenInUseUsageDescription" = "My Tube uses your location to show radio stations in your city.";
+"NSMotionUsageDescription" = "My Tube detects whether the vehicle is moving to pause video for safety.";
+"NSFaceIDUsageDescription" = "Face ID protects the My Tube administration module.";

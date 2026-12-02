@@ -1,0 +1,123 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var directory: RadioDirectory
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    NavigationLink {
+                        AdminGate { AdminAppsView() }
+                    } label: {
+                        SettingsRow(title: "Administrar apps", systemImage: "square.grid.2x2.fill", tint: .blue)
+                    }
+                } header: {
+                    Text("Administración")
+                } footer: {
+                    Text("Protegido con Face ID o el código del iPhone.")
+                }
+
+                Section("Sonido") {
+                    NavigationLink {
+                        EqualizerView()
+                    } label: {
+                        HStack {
+                            SettingsRow(title: "Ecualizador", systemImage: "slider.vertical.3", tint: .pink)
+                            Spacer()
+                            Text(settings.equalizer.isEnabled ? currentPresetName : String(localized: "Desactivado"))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Section {
+                    Toggle(isOn: $settings.iridescentBorder) {
+                        SettingsRow(title: "Borde tornasol", systemImage: "sparkles", tint: .purple)
+                    }
+                    if settings.iridescentBorder {
+                        IridescentFrame(enabled: true) {
+                            LinearGradient(colors: [.black, Color(white: 0.15)], startPoint: .top, endPoint: .bottom)
+                                .overlay(Image(systemName: "play.fill").font(.title).foregroundStyle(.white.opacity(0.9)))
+                        }
+                        .frame(height: 140)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                    }
+                } header: {
+                    Text("Apariencia")
+                } footer: {
+                    Text("Efecto de luz animada, como el de Siri, alrededor del video.")
+                }
+
+                Section("Radio") {
+                    NavigationLink {
+                        RadioLocationView()
+                    } label: {
+                        HStack {
+                            SettingsRow(title: "Ubicación de la radio", systemImage: "location.fill", tint: .orange)
+                            Spacer()
+                            Text(directory.isUsingCurrentLocation ? String(localized: "Automática") : (directory.place?.title ?? ""))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+
+                Section {
+                    Toggle(isOn: $settings.pauseWhileDriving) {
+                        SettingsRow(title: "Pausar video en movimiento", systemImage: "car.side.fill", tint: .green)
+                    }
+                } header: {
+                    Text("Seguridad")
+                } footer: {
+                    Text("En CarPlay el video se pausa cuando el vehículo está en movimiento. El audio continúa.")
+                }
+
+                Section {
+                    LabeledContent("Versión", value: Bundle.main.versionString)
+                }
+            }
+            .navigationTitle("Configuración")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private var currentPresetName: String {
+        EqualizerPreset.all.first { $0.id == settings.equalizer.presetID }?.localizedName
+            ?? String(localized: "Personalizado")
+    }
+}
+
+/// Fila al estilo de la app Configuración de iOS: icono blanco en cuadro de color.
+struct SettingsRow: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let tint: Color
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: systemImage)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 29, height: 29)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+    }
+}
+
+extension Bundle {
+    var versionString: String {
+        let version = infoDictionary?["CFBundleShortVersionString"] as? String ?? "–"
+        let build = infoDictionary?["CFBundleVersion"] as? String ?? "–"
+        return "\(version) (\(build))"
+    }
+}

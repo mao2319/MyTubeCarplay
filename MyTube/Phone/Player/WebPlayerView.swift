@@ -1,0 +1,115 @@
+import SwiftUI
+import WebKit
+
+/// Reproductor a pantalla completa en horizontal, con borde tornasol y botón para volver al Home.
+struct WebPlayerView: View {
+    let app: LinkedApp
+
+    @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var carPlay: CarPlayCoordinator
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var session: WebSession
+    @State private var controlsVisible = true
+    @State private var hideTask: Task<Void, Never>?
+
+    init(app: LinkedApp) {
+        self.app = app
+        _session = StateObject(wrappedValue: WebSession(app: app))
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.ignoresSafeArea()
+
+            IridescentFrame(enabled: settings.iridescentBorder) {
+                WebViewContainer(webView: session.webView)
+            }
+            .ignoresSafeArea()
+
+            if session.isLoading {
+                ProgressView()
+                    .tint(.white)
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+            }
+
+            controls
+                .opacity(controlsVisible ? 1 : 0)
+                .animation(.easeInOut(duration: 0.25), value: controlsVisible)
+        }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .onAppear {
+            OrientationController.lock(.landscape)
+            RadioPlayer.shared.pause()
+            session.onUserInteraction = { showControls() }
+            scheduleHide()
+        }
+        .onDisappear {
+            session.tearDown()
+            OrientationController.lock(.portrait)
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            GlassButton(systemImage: "xmark", label: "Salir de pantalla completa") {
+                dismiss()
+            }
+            Spacer()
+            GlassButton(systemImage: "chevron.backward", label: "Atrás") { session.goBack() }
+                .disabled(!session.canGoBack)
+            GlassButton(systemImage: "arrow.clockwise", label: "Recargar") { session.reload() }
+            if carPlay.isConnected {
+                GlassButton(systemImage: "car.fill", label: "Ver en CarPlay") {
+                    carPlay.open(app, url: session.currentURL)
+                    session.pauseMedia()
+                    dismiss()
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 16)
+    }
+
+    private func showControls() {
+        controlsVisible = true
+        scheduleHide()
+    }
+
+    private func scheduleHide() {
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            controlsVisible = false
+        }
+    }
+}
+
+struct GlassButton: View {
+    let systemImage: String
+    let label: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+                .environment(\.colorScheme, .dark)
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(Text(label))
+    }
+}
+
+struct WebViewContainer: UIViewRepresentable {
+    let webView: WKWebView
+
+    func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}

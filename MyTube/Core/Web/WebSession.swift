@@ -1,0 +1,123 @@
+import Combine
+import UIKit
+import WebKit
+
+/// Un WKWebView configurado para reproducir video en línea, con ecualizador inyectado.
+/// Se usa tanto en el iPhone como en la ventana de CarPlay.
+@MainActor
+final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate {
+    let app: LinkedApp
+    let webView: WKWebView
+
+    @Published private(set) var canGoBack = false
+    @Published private(set) var isLoading = true
+
+    /// Se llama cuando el usuario toca el contenido (para mostrar los controles).
+    var onUserInteraction: (() -> Void)?
+
+    private var cancellables = Set<AnyCancellable>()
+
+    static let mobileUserAgent =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
+    init(app: LinkedApp, startURL: URL? = nil) {
+        self.app = app
+
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.allowsPictureInPictureMediaPlayback = true
+        config.websiteDataStore = .default()
+        config.preferences.isElementFullscreenEnabled = true
+        config.defaultWebpagePreferences.preferredContentMode = app.useDesktopMode ? .desktop : .mobile
+        config.userContentController.addUserScript(WKUserScript(
+            source: EqualizerScript.source(initial: AppSettings.shared.equalizer),
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: false
+        ))
+
+        webView = WKWebView(frame: .zero, configuration: config)
+        super.init()
+
+        webView.customUserAgent = app.useDesktopMode ? nil : Self.mobileUserAgent
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
+        webView.isOpaque = false
+        webView.backgroundColor = .black
+        webView.scrollView.backgroundColor = .black
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        #if DEBUG
+        webView.isInspectable = true
+        #endif
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        webView.addGestureRecognizer(tap)
+
+        webView.publisher(for: \.canGoBack).receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.canGoBack = $0 }.store(in: &cancellables)
+        webView.publisher(for: \.isLoading).receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.isLoading = $0 }.store(in: &cancellables)
+        AppSettings.shared.$equalizer.dropFirst()
+            .sink { [weak self] settings in
+                self?.webView.evaluateJavaScript(EqualizerScript.updateCall(settings), completionHandler: nil)
+            }
+            .store(in: &cancellables)
+
+        webView.load(URLRequest(url: startURL ?? app.url))
+    }
+
+    var currentURL: URL? { webView.url }
+
+    func goBack() { if webView.canGoBack { webView.goBack() } }
+    func reload() { webView.reload() }
+    func goHome() { webView.load(URLRequest(url: app.url)) }
+
+    func pauseMedia() {
+        webView.evaluateJavaScript("document.querySelectorAll('video,audio').forEach(function(m){m.pause()});",
+                                   completionHandler: nil)
+    }
+
+    func togglePlayback() {
+        webView.evaluateJavaScript("""
+            (function(){var v=document.querySelector('video'); if(!v) return; v.paused ? v.play() : v.pause();})();
+            """, completionHandler: nil)
+    }
+
+    /// Hace clic en el elemento que está en el centro de la vista (cursor de CarPlay).
+    func clickCenter() {
+        webView.evaluateJavaScript("""
+            (function(){var el=document.elementFromPoint(innerWidth/2, innerHeight/2);
+            if(el){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window})); if(el.focus) el.focus();}})();
+            """, completionHandler: nil)
+    }
+
+    func scroll(by delta: CGPoint) {
+        let scrollView = webView.scrollView
+        let maxX = max(0, scrollView.contentSize.width - scrollView.bounds.width)
+        let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height)
+        let target = CGPoint(x: min(max(0, scrollView.contentOffset.x + delta.x), maxX),
+                             y: min(max(0, scrollView.contentOffset.y + delta.y), maxY))
+        scrollView.setContentOffset(target, animated: false)
+    }
+
+    func tearDown() {
+        pauseMedia()
+        webView.stopLoading()
+        cancellables.removeAll()
+    }
+
+    @objc private func handleTap() { onUserInteraction?() }
+
+    nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    // Abrir enlaces target=_blank en el mismo WebView.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if navigationAction.targetFrame == nil { webView.load(navigationAction.request) }
+        return nil
+    }
+}

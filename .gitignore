@@ -1,0 +1,10 @@
+# Xcode (el proyecto se genera con XcodeGen)
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+Payload/
+.DS_Store
+.claude/settings.local.json
