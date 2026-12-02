@@ -196,3 +196,91 @@ final class CatalogReorderTests: XCTestCase {
         XCTAssertEqual(store.apps[1].id, ids[1]) // TikTok (oculta) no se movió
     }
 }
+
+final class GameTextTests: XCTestCase {
+    func testNormalizeKeepsEnye() {
+        XCTAssertEqual(GameText.normalize("¡Piña, Camión!"), "piña camion")
+    }
+
+    func testSpanishLetters() {
+        XCTAssertEqual(GameText.letter(from: "La letra A", language: .es), "a")
+        XCTAssertEqual(GameText.letter(from: "be larga", language: .es), "b")
+        XCTAssertEqual(GameText.letter(from: "eme de mamá", language: .es), "m")
+        XCTAssertEqual(GameText.letter(from: "eñe", language: .es), "ñ")
+        XCTAssertEqual(GameText.letter(from: "doble ve", language: .es), "w")
+        XCTAssertNil(GameText.letter(from: "elefante", language: .es))
+    }
+
+    func testEnglishLetters() {
+        XCTAssertEqual(GameText.letter(from: "the letter C", language: .en), "c")
+        XCTAssertEqual(GameText.letter(from: "bee", language: .en), "b")
+        XCTAssertEqual(GameText.letter(from: "why", language: .en), "y")
+    }
+
+    func testOptions() {
+        let options = ["Brasil", "Japón", "Francia"]
+        XCTAssertEqual(GameText.option(from: "la b", language: .es, options: options), 1)
+        XCTAssertEqual(GameText.option(from: "opción C", language: .es, options: options), 2)
+        XCTAssertEqual(GameText.option(from: "creo que es Japón", language: .es, options: options), 1)
+        XCTAssertEqual(GameText.option(from: "the first one", language: .en, options: options), nil)
+        XCTAssertEqual(GameText.option(from: "first", language: .en, options: options), 0)
+        XCTAssertNil(GameText.option(from: "Alemania", language: .es, options: options))
+    }
+
+    func testNumbers() {
+        XCTAssertEqual(GameText.number(from: "somos tres", language: .es), 3)
+        XCTAssertEqual(GameText.number(from: "2", language: .en), 2)
+        XCTAssertEqual(GameText.number(from: "four", language: .en), 4)
+    }
+
+    func testCleanTitle() {
+        XCTAssertEqual(GameText.clean("Song Name (feat. Someone) - Remix"), "Song Name")
+    }
+}
+
+private extension GameText {
+    static func option(from raw: String, language: GameLanguage, options: [String]) -> Int? {
+        option(from: raw, options: options, language: language)
+    }
+}
+
+final class WordChainTests: XCTestCase {
+    func testSpanishLastSyllable() {
+        XCTAssertEqual(WordChain.lastSyllable("casa"), "sa")
+        XCTAssertEqual(WordChain.lastSyllable("perro"), "ro")
+        XCTAssertEqual(WordChain.lastSyllable("camión"), "mion")
+        XCTAssertEqual(WordChain.lastSyllable("árbol"), "bol")
+        XCTAssertEqual(WordChain.lastSyllable("leche"), "che")
+        XCTAssertEqual(WordChain.lastSyllable("parque"), "que")
+        XCTAssertEqual(WordChain.lastSyllable("tren"), "tren")
+        XCTAssertEqual(WordChain.lastSyllable("poeta"), "ta")
+    }
+
+    func testEnglishLinkIsLastLetter() {
+        XCTAssertEqual(WordChain.link(of: "Apple", language: .en), "e")
+    }
+
+    func testBanksAreNotEmpty() {
+        XCTAssertGreaterThan(WordChain.spanish.count, 100)
+        XCTAssertGreaterThan(WordChain.english.count, 100)
+        XCTAssertGreaterThanOrEqual(TriviaBank.questions.count, 30)
+        for question in TriviaBank.questions {
+            XCTAssertEqual(question.optionsES.count, question.optionsEN.count, question.es)
+            XCTAssertTrue(question.optionsES.indices.contains(question.answer), question.es)
+        }
+    }
+}
+
+final class MusicPreviewTests: XCTestCase {
+    func testParsesLookupAndSkipsItemsWithoutPreview() {
+        let json = """
+        {"resultCount":3,"results":[
+          {"wrapperType":"track","kind":"song","trackId":1,"trackName":"Uno","artistName":"A","previewUrl":"https://audio.example/1.m4a"},
+          {"wrapperType":"track","kind":"song","trackId":2,"trackName":"Dos","artistName":"B"},
+          {"wrapperType":"track","kind":"song","trackId":1,"trackName":"Uno","artistName":"A","previewUrl":"https://audio.example/1.m4a"}
+        ]}
+        """
+        let songs = MusicPreviewClient.parse(Data(json.utf8))
+        XCTAssertEqual(songs.map(\.title), ["Uno"])
+    }
+}

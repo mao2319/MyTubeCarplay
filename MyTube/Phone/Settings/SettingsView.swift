@@ -56,6 +56,21 @@ struct SettingsView: View {
                     Text("Efecto de luz animada, como el de Siri, alrededor del video.")
                 }
 
+                Section {
+                    Picker(selection: $settings.gameLanguage) {
+                        Text("Automático (\(GameLanguage.device.displayName))").tag(GameLanguage?.none)
+                        ForEach(GameLanguage.allCases) { language in
+                            Text(language.displayName).tag(GameLanguage?.some(language))
+                        }
+                    } label: {
+                        SettingsRow(title: "Idioma de los juegos", systemImage: "character.bubble.fill", tint: .green)
+                    }
+                } header: {
+                    Text("Juegos")
+                } footer: {
+                    Text("Voz, reconocimiento y preguntas de los juegos. Por defecto, el idioma del iPhone.")
+                }
+
                 Section("Radio") {
                     NavigationLink {
                         RadioLocationView()

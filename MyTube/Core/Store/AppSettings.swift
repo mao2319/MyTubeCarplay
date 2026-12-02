@@ -9,6 +9,10 @@ final class AppSettings: ObservableObject {
     @Published var iridescentBorder: Bool { didSet { defaults.set(iridescentBorder, forKey: Keys.iridescent) } }
     @Published var pauseWhileDriving: Bool { didSet { defaults.set(pauseWhileDriving, forKey: Keys.pauseDriving) } }
     /// Cómo se muestra la web en la pantalla del vehículo (por defecto vertical, como en el iPhone).
+    /// Idioma de los juegos de voz. nil = el de la app (el del dispositivo).
+    @Published var gameLanguage: GameLanguage? {
+        didSet { defaults.set(gameLanguage?.rawValue, forKey: Keys.gameLanguage) }
+    }
     @Published var carLayout: CarLayout { didSet { defaults.set(carLayout.rawValue, forKey: Keys.carLayout) } }
     @Published var equalizer: EqualizerSettings { didSet { save(equalizer, Keys.equalizer) } }
     /// nil = ubicación automática (por defecto). Si tiene valor, el usuario eligió otra ciudad/país.
@@ -20,6 +24,7 @@ final class AppSettings: ObservableObject {
         static let iridescent = "settings.iridescentBorder"
         static let pauseDriving = "settings.pauseWhileDriving"
         static let carLayout = "settings.carLayout"
+        static let gameLanguage = "settings.gameLanguage"
         static let equalizer = "settings.equalizer"
         static let radioPlace = "settings.manualRadioPlace"
     }
@@ -28,6 +33,7 @@ final class AppSettings: ObservableObject {
         self.defaults = defaults
         iridescentBorder = defaults.object(forKey: Keys.iridescent) as? Bool ?? true
         pauseWhileDriving = defaults.object(forKey: Keys.pauseDriving) as? Bool ?? true
+        gameLanguage = defaults.string(forKey: Keys.gameLanguage).flatMap(GameLanguage.init(rawValue:))
         carLayout = defaults.string(forKey: Keys.carLayout).flatMap(CarLayout.init(rawValue:)) ?? .vertical
         equalizer = Self.load(EqualizerSettings.self, Keys.equalizer, from: defaults) ?? EqualizerSettings()
         manualRadioPlace = Self.load(RadioPlace.self, Keys.radioPlace, from: defaults)

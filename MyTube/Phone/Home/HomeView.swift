@@ -5,6 +5,8 @@ struct HomeView: View {
     @EnvironmentObject private var catalog: AppCatalogStore
     @EnvironmentObject private var radio: RadioPlayer
     @EnvironmentObject private var directory: RadioDirectory
+    @ObservedObject private var games = GameCenter.shared
+    @State private var playingGame: GameSession?
 
     @State private var openedApp: LinkedApp?
     @State private var showSettings = false
@@ -26,6 +28,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     appsSection
                     radioSection
+                    gamesSection
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -54,6 +57,9 @@ struct HomeView: View {
             }
             .animation(.spring(duration: 0.35), value: radio.current?.id)
             .navigationDestination(isPresented: $showAdmin) { AdminGate { AdminAppsView() } }
+            .fullScreenCover(item: $playingGame) { session in GamePlayView(session: session) }
+            .onChange(of: games.pendingLaunch) { _, kind in launchPending(kind) }
+            .onAppear { launchPending(games.pendingLaunch) }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
@@ -180,6 +186,31 @@ struct HomeView: View {
         }
     }
 
+    /// Juego pedido por Siri / Atajos.
+    private func launchPending(_ kind: GameKind?) {
+        guard let kind else { return }
+        games.pendingLaunch = nil
+        openedApp = nil
+        playingGame = games.start(kind)
+    }
+
+    private let gameColumns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+
+    private var gamesSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Juegos", systemImage: "gamecontroller.fill")
+            LazyVGrid(columns: gameColumns, spacing: 14) {
+                ForEach(GameKind.allCases) { kind in
+                    Button { playingGame = games.start(kind) } label: { GameCard(kind: kind) }
+                        .buttonStyle(PressableStyle())
+                }
+            }
+            Text("Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, jugar ahorcado en My Tube».")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var radioSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Radio", systemImage: "dot.radiowaves.left.and.right")
@@ -214,6 +245,37 @@ private struct TileDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         commit()
         return true
+    }
+}
+
+struct GameCard: View {
+    let kind: GameKind
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                kind.gradient
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(kind.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(kind.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

@@ -14,6 +14,7 @@ final class CarRootViewController: UIViewController {
     private let drivingOverlay = UIHostingController(rootView: CarDrivingLockView())
     private var drivingLocked = false
     private var layoutObserver: AnyCancellable?
+    private var gameHost: UIHostingController<CarGameView>?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -78,6 +79,24 @@ final class CarRootViewController: UIViewController {
         idleHost.view.isHidden = false
     }
 
+    // MARK: - Juegos
+
+    func showGame(_ session: GameSession) {
+        stopGame()
+        let host = UIHostingController(rootView: CarGameView(session: session))
+        host.view.backgroundColor = .black
+        embed(host.view)
+        gameHost = host
+        idleHost.view.isHidden = true
+    }
+
+    func stopGame() {
+        guard let gameHost else { return }
+        gameHost.view.removeFromSuperview()
+        self.gameHost = nil
+        idleHost.view.isHidden = session != nil
+    }
+
     func clickCenter() {
         guard let session else { return }
         UIView.animate(withDuration: 0.12, animations: { self.cursor.transform = CGAffineTransform(scaleX: 0.7, y: 0.7) }) { _ in
@@ -118,6 +137,22 @@ final class CarRootViewController: UIViewController {
         subview.frame = view.bounds
         subview.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(subview)
+    }
+}
+
+/// Juego de voz en la pantalla del auto: textos grandes, sin necesidad de tocar.
+struct CarGameView: View {
+    @ObservedObject var session: GameSession
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1C1C1E"), .black], startPoint: .top, endPoint: .bottom)
+            GameStageView(session: session, voice: session.voice, isCar: true)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+        }
+        .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
     }
 }
 

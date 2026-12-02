@@ -66,6 +66,8 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
     }
 
     func disconnect() {
+        GameCenter.shared.stop()
+        rootViewController.stopGame()
         rootViewController.stopWeb()
         DrivingMonitor.shared.stop()
         cancellables.removeAll()
@@ -98,7 +100,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         let scale = interfaceController?.carTraitCollection.displayScale ?? 2
         var buttons: [CPGridButton] = []
         if window != nil {
-            for app in catalog.enabledApps.prefix(7) {
+            for app in catalog.enabledApps.prefix(6) { // máx. 8 botones: 6 apps + Radio + Juegos
                 let image = CarIconRenderer.icon(for: app, scale: scale)
                 buttons.append(CPGridButton(titleVariants: [app.displayName], image: image) { [weak self] _ in
                     self?.open(app)
@@ -112,6 +114,14 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         buttons.append(CPGridButton(titleVariants: [String(localized: "Radio")], image: radioImage) { [weak self] _ in
             self?.showRadio()
         })
+        if window != nil {
+            let gamesImage = CarIconRenderer.symbolIcon("gamecontroller.fill",
+                                                        colors: [UIColor(hexString: "#34C759"), UIColor(hexString: "#0F8A6B")],
+                                                        scale: scale)
+            buttons.append(CPGridButton(titleVariants: [String(localized: "Juegos")], image: gamesImage) { [weak self] _ in
+                self?.showGames()
+            })
+        }
         return buttons
     }
 
@@ -131,6 +141,8 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
     func open(_ app: LinkedApp, url: URL? = nil) {
         guard let interfaceController, window != nil else { return }
         RadioPlayer.shared.pause()
+        GameCenter.shared.stop()
+        rootViewController.stopGame()
         rootViewController.showWeb(app: app, url: url)
         configureWebButtons()
         interfaceController.popToRootTemplate(animated: true, completion: nil)
@@ -196,6 +208,56 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             if direction.contains(.right) { delta.x += step }
             self.rootViewController.session?.scroll(by: delta)
         }
+    }
+
+    // MARK: - Juegos de voz
+
+    private func showGames() {
+        guard let interfaceController else { return }
+        let scale = interfaceController.carTraitCollection.displayScale
+        let items: [CPListItem] = GameKind.allCases.map { kind in
+            let image = CarIconRenderer.symbolIcon(kind.symbol, colors: kind.colorHexes.map { UIColor(hexString: $0) }, scale: scale)
+            let item = CPListItem(text: kind.title, detailText: kind.subtitle, image: image)
+            item.handler = { [weak self] _, completion in
+                Task { @MainActor in
+                    self?.startGame(kind)
+                    completion()
+                }
+            }
+            return item
+        }
+        let list = CPListTemplate(title: String(localized: "Juegos"),
+                                  sections: [CPListSection(items: items, header: String(localized: "Se juegan con la voz"),
+                                                           sectionIndexTitle: nil)])
+        interfaceController.pushTemplate(list, animated: true, completion: nil)
+    }
+
+    /// Abre un juego en la pantalla del auto (también lo usa Siri).
+    func startGame(_ kind: GameKind) {
+        guard let interfaceController, window != nil else {
+            GameCenter.shared.pendingLaunch = kind
+            return
+        }
+        rootViewController.stopWeb()
+        let session = GameCenter.shared.start(kind)
+        rootViewController.showGame(session)
+        configureGameButtons()
+        interfaceController.popToRootTemplate(animated: true, completion: nil)
+    }
+
+    func exitGame() {
+        GameCenter.shared.stop()
+        rootViewController.stopGame()
+        configureIdleButtons()
+        showHome(animated: true)
+    }
+
+    private func configureGameButtons() {
+        let exit = CPBarButton(title: String(localized: "Salir")) { [weak self] _ in self?.exitGame() }
+        let again = CPBarButton(title: String(localized: "Repetir")) { _ in GameCenter.shared.active?.repeatPrompt() }
+        mapTemplate.leadingNavigationBarButtons = [exit]
+        mapTemplate.trailingNavigationBarButtons = [again]
+        mapTemplate.mapButtons = []
     }
 
     // MARK: - Radio

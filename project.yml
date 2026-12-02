@@ -44,6 +44,8 @@ targets:
         NSLocationWhenInUseUsageDescription: My Tube usa tu ubicación para mostrar las estaciones de radio de tu ciudad.
         NSMotionUsageDescription: My Tube detecta si el vehículo está en movimiento para pausar el video por seguridad.
         NSFaceIDUsageDescription: Face ID protege el módulo de administración de My Tube.
+        NSMicrophoneUsageDescription: My Tube usa el micrófono para que juegues con la voz en el auto.
+        NSSpeechRecognitionUsageDescription: My Tube reconoce tu voz para entender tus respuestas en los juegos.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsForMedia: true
     settings:

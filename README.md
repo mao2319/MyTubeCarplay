@@ -53,3 +53,20 @@ Notas:
 - Solo el permiso de **navegación** (`carplay-maps`) entrega la ventana donde se ve el video. Con **audio** (`carplay-audio`) solo funcionan la radio y las listas.
 - Si Apple aprueba un solo permiso, borra el otro de `project.yml`, o Xcode no podrá firmar.
 - Revisa también **Ajustes → General → CarPlay → (tu auto) → Personalizar**, por si la app está oculta.
+
+## Juegos de voz
+
+Sección **Juegos** en el iPhone y en CarPlay. Se juegan hablando, sin mirar la pantalla. En el iPhone también se puede tocar o escribir la respuesta.
+
+| Juego | Cómo funciona |
+|---|---|
+| Ahorcado | La app dice la palabra oculta («C, raya, S, A»); dices letras («la eme», «be larga») o la palabra completa |
+| Adivina la radio | Suenan 15 s de una emisora real ([Radio Browser](https://www.radio-browser.info)) y eliges el país entre tres |
+| Adivina la canción | Avance de 15 s del ranking de Apple Music de tu país; dices el título o eliges A, B o C |
+| Trivia en familia | Preguntas por turnos para 1 a 4 jugadores, con marcador |
+| Palabras encadenadas | En español, por última sílaba; en inglés, por última letra. Las palabras se validan con el diccionario del sistema. Con Apple Intelligence (iOS 26+), la app busca respuestas que no estén en su banco de palabras |
+
+- **Idioma:** el de la app (el del iPhone). Se cambia en Configuración → Juegos.
+- **Siri:** «Oye Siri, jugar ahorcado en My Tube». Si CarPlay está conectado, el juego se abre en el auto.
+- **Canciones:** Spotify dejó de dar `preview_url` a las apps nuevas desde el 27/11/2024. Por eso se usan el RSS público de Apple Music y la API de búsqueda de iTunes, que no piden clave.
+- **Comandos de voz:** «repetir» y «salir» funcionan en cualquier momento.
