@@ -81,6 +81,14 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    carPlayStatusRow
+                } header: {
+                    Text("CarPlay")
+                } footer: {
+                    Text("iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay. Las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan.")
+                }
+
+                Section {
                     LabeledContent("Versión", value: Bundle.main.versionString)
                 }
             }
@@ -91,6 +99,22 @@ struct SettingsView: View {
                     Button("Listo") { dismiss() }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var carPlayStatusRow: some View {
+        switch CarPlayDiagnostics.status {
+        case .granted(let keys):
+            LabeledContent {
+                Text(keys.joined(separator: ", ")).foregroundStyle(.secondary)
+            } label: {
+                SettingsRow(title: "Permiso de CarPlay", systemImage: "checkmark.seal.fill", tint: .green)
+            }
+        case .missing:
+            SettingsRow(title: "Sin permiso de CarPlay en esta firma", systemImage: "exclamationmark.triangle.fill", tint: .red)
+        case .unknown:
+            SettingsRow(title: "Permiso de CarPlay no verificable", systemImage: "questionmark.circle.fill", tint: .gray)
         }
     }
 

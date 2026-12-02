@@ -118,3 +118,17 @@ final class SessionVaultTests: XCTestCase {
         XCTAssertEqual(other.effectiveLoginURL, other.url)
     }
 }
+
+final class CarPlayDiagnosticsTests: XCTestCase {
+    func testReadsEntitlementsFromSignedProfile() throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Entitlements</key><dict>\
+        <key>com.apple.developer.carplay-maps</key><true/><key>get-task-allow</key><true/></dict></dict></plist>
+        """
+        var data = Data([0x30, 0x82, 0x01, 0x00]) // cabecera CMS simulada
+        data.append(Data(xml.utf8))
+        data.append(Data([0x00, 0xA0]))
+        let entitlements = try XCTUnwrap(CarPlayDiagnostics.entitlements(fromProvisioningProfile: data))
+        XCTAssertEqual(entitlements["com.apple.developer.carplay-maps"] as? Bool, true)
+    }
+}

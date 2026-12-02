@@ -104,3 +104,7 @@
 "Sin sesión iniciada" = "Not signed in";
 "Sin datos" = "No data";
 "La sesión se guarda cifrada solo en este iPhone (Llavero, sin iCloud) y se usa al conectar CarPlay, incluso con el iPhone bloqueado." = "Your session is stored encrypted only on this iPhone (Keychain, no iCloud) and is used when CarPlay connects, even while the iPhone is locked.";
+"Permiso de CarPlay" = "CarPlay Entitlement";
+"Sin permiso de CarPlay en esta firma" = "This build is signed without CarPlay";
+"Permiso de CarPlay no verificable" = "CarPlay entitlement can't be verified";
+"iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay. Las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "iOS only shows My Tube in the car if the app was signed with the CarPlay entitlement. Signing with a free Apple ID, Sideloadly or AltStore removes it.";

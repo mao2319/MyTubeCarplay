@@ -33,3 +33,23 @@ Para probar CarPlay en el Simulador: **I/O › External Displays › CarPlay**.
 
 ## Distribución
 Apple no aprueba en App Store apps de video ni WebViews en CarPlay, así que la parte de video es para uso personal (sideload). Ver [docs/PLAN.md §0](docs/PLAN.md).
+
+## ¿Por qué My Tube no aparece en CarPlay?
+
+iOS solo muestra en CarPlay las apps cuya **firma incluye un permiso de CarPlay** (`com.apple.developer.carplay-*`).
+Apple concede ese permiso a mano a cada cuenta de desarrollador; el código y el `Info.plist` no bastan.
+
+| Forma de instalar | ¿Aparece en CarPlay? |
+|---|---|
+| Apple ID gratuito (Xcode, Sideloadly, AltStore, SideStore) | ❌ El permiso se elimina al firmar |
+| Cuenta de pago **sin** permiso de CarPlay aprobado | ❌ Xcode falla o lo elimina |
+| Cuenta de pago **con** permiso aprobado ([solicitud](https://developer.apple.com/contact/carplay/)) y perfil de desarrollo que lo incluya | ✅ |
+| TrollStore (iOS 14.0 – 17.0), que respeta los permisos del archivo `.entitlements` | ✅ |
+| Jailbreak + ajuste para CarPlay | ✅ |
+
+En la app: **Configuración → CarPlay** indica si la compilación instalada trae el permiso.
+
+Notas:
+- Solo el permiso de **navegación** (`carplay-maps`) entrega la ventana donde se ve el video. Con **audio** (`carplay-audio`) solo funcionan la radio y las listas.
+- Si Apple aprueba un solo permiso, borra el otro de `project.yml`, o Xcode no podrá firmar.
+- Revisa también **Ajustes → General → CarPlay → (tu auto) → Personalizar**, por si la app está oculta.
