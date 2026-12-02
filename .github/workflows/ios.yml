@@ -101,13 +101,21 @@ jobs:
       - name: Elegir simulador
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j             | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))] | last | .udid')
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))] | last | .udid')
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Compilar para Simulador con firma local (incluye permisos CarPlay)
         run: |
           set -o pipefail
-          xcodebuild build             -project MyTube.xcodeproj             -scheme MyTube             -configuration Debug             -destination "id=${{ steps.sim.outputs.udid }}"             -derivedDataPath build/Sim             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=             | xcbeautify --renderer github-actions
+          xcodebuild build \
+            -project MyTube.xcodeproj \
+            -scheme MyTube \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/Sim \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            | xcbeautify --renderer github-actions
 
       - name: Instalar, activar CarPlay y capturar
         run: scripts/carplay-preview.sh "${{ steps.sim.outputs.udid }}" carplay-shots
