@@ -70,3 +70,12 @@ Sección **Juegos** en el iPhone y en CarPlay. Se juegan hablando, sin mirar la 
 - **Siri:** «Oye Siri, jugar ahorcado en My Tube». Si CarPlay está conectado, el juego se abre en el auto.
 - **Canciones:** Spotify dejó de dar `preview_url` a las apps nuevas desde el 27/11/2024. Por eso se usan el RSS público de Apple Music y la API de búsqueda de iTunes, que no piden clave.
 - **Comandos de voz:** «repetir» y «salir» funcionan en cualquier momento.
+
+## Karaoke
+
+1. Abre **Karaoke** o di «Oye Siri, karaoke en My Tube».
+2. La app pregunta «¿Qué canción quieres cantar?» y busca lo que digas en el catálogo de Apple Music (iTunes Search API).
+3. Te pide confirmar entre las 3 mejores coincidencias y pone la versión karaoke (pista instrumental con letra) en el reproductor.
+
+- **En el iPhone:** el botón 🎵 abre la canción en Apple Music, donde puedes activar **Apple Music Sing** si tienes suscripción. Apple no deja que otras apps activen Sing ni bajen la voz de sus canciones.
+- **En CarPlay:** con el auto en movimiento, la imagen se oculta y la música sigue.

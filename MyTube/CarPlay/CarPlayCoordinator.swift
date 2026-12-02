@@ -55,6 +55,17 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             .sink { [weak self] _ in self?.refreshRadioList() }
             .store(in: &cancellables)
 
+        // Karaoke elegido en el auto: la versión karaoke se abre en la pantalla del auto.
+        GameCenter.shared.$karaokeToPlay
+            .compactMap { $0 }
+            .filter { $0.origin == .car }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] pick in
+                GameCenter.shared.karaokeToPlay = nil
+                self?.open(pick.app, url: pick.videoURL, karaoke: true)
+            }
+            .store(in: &cancellables)
+
         DrivingMonitor.shared.$isDriving
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -100,7 +111,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         let scale = interfaceController?.carTraitCollection.displayScale ?? 2
         var buttons: [CPGridButton] = []
         if window != nil {
-            for app in catalog.enabledApps.prefix(6) { // máx. 8 botones: 6 apps + Radio + Juegos
+            for app in catalog.enabledApps.prefix(5) { // máx. 8 botones: 5 apps + Radio + Karaoke + Juegos
                 let image = CarIconRenderer.icon(for: app, scale: scale)
                 buttons.append(CPGridButton(titleVariants: [app.displayName], image: image) { [weak self] _ in
                     self?.open(app)
@@ -115,6 +126,12 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             self?.showRadio()
         })
         if window != nil {
+            let karaokeImage = CarIconRenderer.symbolIcon("music.mic",
+                                                          colors: GameKind.karaoke.colorHexes.map { UIColor(hexString: $0) },
+                                                          scale: scale)
+            buttons.append(CPGridButton(titleVariants: [String(localized: "Karaoke")], image: karaokeImage) { [weak self] _ in
+                self?.startGame(.karaoke)
+            })
             let gamesImage = CarIconRenderer.symbolIcon("gamecontroller.fill",
                                                         colors: [UIColor(hexString: "#34C759"), UIColor(hexString: "#0F8A6B")],
                                                         scale: scale)
@@ -138,12 +155,12 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
 
     // MARK: - Web a pantalla completa
 
-    func open(_ app: LinkedApp, url: URL? = nil) {
+    func open(_ app: LinkedApp, url: URL? = nil, karaoke: Bool = false) {
         guard let interfaceController, window != nil else { return }
         RadioPlayer.shared.pause()
         GameCenter.shared.stop()
         rootViewController.stopGame()
-        rootViewController.showWeb(app: app, url: url)
+        rootViewController.showWeb(app: app, url: url, audioOnlyWhileDriving: karaoke)
         configureWebButtons()
         interfaceController.popToRootTemplate(animated: true, completion: nil)
     }
@@ -215,7 +232,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
     private func showGames() {
         guard let interfaceController else { return }
         let scale = interfaceController.carTraitCollection.displayScale
-        let items: [CPListItem] = GameKind.allCases.map { kind in
+        let items: [CPListItem] = GameKind.games.map { kind in
             let image = CarIconRenderer.symbolIcon(kind.symbol, colors: kind.colorHexes.map { UIColor(hexString: $0) }, scale: scale)
             let item = CPListItem(text: kind.title, detailText: kind.subtitle, image: image)
             item.handler = { [weak self] _, completion in
@@ -239,7 +256,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             return
         }
         rootViewController.stopWeb()
-        let session = GameCenter.shared.start(kind)
+        let session = GameCenter.shared.start(kind, origin: .car)
         rootViewController.showGame(session)
         configureGameButtons()
         interfaceController.popToRootTemplate(animated: true, completion: nil)

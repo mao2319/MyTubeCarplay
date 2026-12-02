@@ -284,3 +284,28 @@ final class MusicPreviewTests: XCTestCase {
         XCTAssertEqual(songs.map(\.title), ["Uno"])
     }
 }
+
+final class KaraokeTests: XCTestCase {
+    func testExtractsFirstVideoID() {
+        let html = #"...{"thumbnail":{}},"videoId":"dQw4w9WgXcQ","title":{"runs":[]}...,"videoId":"zzzzzzzzzzz""#
+        XCTAssertEqual(KaraokeVideoFinder.videoID(inSearchHTML: html), "dQw4w9WgXcQ")
+        XCTAssertNil(KaraokeVideoFinder.videoID(inSearchHTML: "<html></html>"))
+    }
+
+    func testResultsURLFallback() {
+        let url = KaraokeVideoFinder.resultsURL(query: "Vivir mi vida karaoke")
+        XCTAssertEqual(url.host, "m.youtube.com")
+        XCTAssertTrue(url.absoluteString.contains("search_query=Vivir%20mi%20vida%20karaoke"))
+    }
+
+    func testParsesAppleMusicLink() {
+        let json = #"{"results":[{"kind":"song","trackId":7,"trackName":"Vivir Mi Vida","artistName":"Marc Anthony","previewUrl":"https://a.example/p.m4a","trackViewUrl":"https://music.apple.com/co/album/x?i=7"}]}"#
+        let song = MusicPreviewClient.parse(Data(json.utf8)).first
+        XCTAssertEqual(song?.appleMusicURL?.host, "music.apple.com")
+    }
+
+    func testKaraokeIsNotListedAsGame() {
+        XCTAssertFalse(GameKind.games.contains(.karaoke))
+        XCTAssertEqual(GameKind.games.count, 5)
+    }
+}

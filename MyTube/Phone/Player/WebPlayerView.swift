@@ -4,6 +4,8 @@ import WebKit
 /// Reproductor a pantalla completa en horizontal, con borde tornasol y botón para volver al Home.
 struct WebPlayerView: View {
     let app: LinkedApp
+    /// Karaoke: enlace a la canción en Apple Music (allí se puede activar Apple Music Sing).
+    var appleMusicURL: URL?
 
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var carPlay: CarPlayCoordinator
@@ -12,8 +14,9 @@ struct WebPlayerView: View {
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
 
-    init(app: LinkedApp, startURL: URL? = nil) {
+    init(app: LinkedApp, startURL: URL? = nil, appleMusicURL: URL? = nil) {
         self.app = app
+        self.appleMusicURL = appleMusicURL
         _session = StateObject(wrappedValue: WebSession(app: app, startURL: startURL))
     }
 
@@ -61,9 +64,15 @@ struct WebPlayerView: View {
             GlassButton(systemImage: "chevron.backward", label: "Atrás") { session.goBack() }
                 .disabled(!session.canGoBack)
             GlassButton(systemImage: "arrow.clockwise", label: "Recargar") { session.reload() }
+            if let appleMusicURL {
+                GlassButton(systemImage: "music.note", label: "Abrir en Apple Music") {
+                    session.pauseMedia()
+                    UIApplication.shared.open(appleMusicURL)
+                }
+            }
             if carPlay.isConnected {
                 GlassButton(systemImage: "car.fill", label: "Ver en CarPlay") {
-                    carPlay.open(app, url: session.currentURL)
+                    carPlay.open(app, url: session.currentURL, karaoke: appleMusicURL != nil)
                     session.pauseMedia()
                     dismiss()
                 }

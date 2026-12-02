@@ -7,6 +7,7 @@ struct HomeView: View {
     @EnvironmentObject private var directory: RadioDirectory
     @ObservedObject private var games = GameCenter.shared
     @State private var playingGame: GameSession?
+    @State private var karaoke: KaraokePick?
 
     @State private var openedApp: LinkedApp?
     @State private var showSettings = false
@@ -28,6 +29,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     appsSection
                     radioSection
+                    karaokeSection
                     gamesSection
                 }
                 .padding(.horizontal, 20)
@@ -57,7 +59,15 @@ struct HomeView: View {
             }
             .animation(.spring(duration: 0.35), value: radio.current?.id)
             .navigationDestination(isPresented: $showAdmin) { AdminGate { AdminAppsView() } }
-            .fullScreenCover(item: $playingGame) { session in GamePlayView(session: session) }
+            .fullScreenCover(item: $playingGame, onDismiss: playPendingKaraoke) { session in GamePlayView(session: session) }
+            .fullScreenCover(item: $karaoke) { pick in
+                WebPlayerView(app: pick.app, startURL: pick.videoURL, appleMusicURL: pick.appleMusicURL)
+            }
+            .onChange(of: games.karaokeToPlay) { _, pick in
+                // Canción elegida en el iPhone: se cierra el asistente y se abre el reproductor.
+                guard let pick, pick.origin == .phone else { return }
+                if playingGame != nil { playingGame = nil } else { playPendingKaraoke() }
+            }
             .onChange(of: games.pendingLaunch) { _, kind in launchPending(kind) }
             .onAppear { launchPending(games.pendingLaunch) }
         }
@@ -186,6 +196,46 @@ struct HomeView: View {
         }
     }
 
+    private func playPendingKaraoke() {
+        guard let pick = games.karaokeToPlay, pick.origin == .phone else { return }
+        games.karaokeToPlay = nil
+        karaoke = pick
+    }
+
+    private var karaokeSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Karaoke", systemImage: "music.mic")
+            Button { playingGame = games.start(.karaoke) } label: {
+                HStack(spacing: 14) {
+                    ZStack {
+                        GameKind.karaoke.gradient
+                        Image(systemName: "music.mic")
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("¿Qué quieres cantar?")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        Text("Dila en voz alta: busca en Apple Music y pone la versión karaoke")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer()
+                    Image(systemName: "mic.fill")
+                        .font(.title3)
+                        .foregroundStyle(.tint)
+                }
+                .padding(14)
+                .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .buttonStyle(PressableStyle())
+        }
+    }
+
     /// Juego pedido por Siri / Atajos.
     private func launchPending(_ kind: GameKind?) {
         guard let kind else { return }
@@ -200,7 +250,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Juegos", systemImage: "gamecontroller.fill")
             LazyVGrid(columns: gameColumns, spacing: 14) {
-                ForEach(GameKind.allCases) { kind in
+                ForEach(GameKind.games) { kind in
                     Button { playingGame = games.start(kind) } label: { GameCard(kind: kind) }
                         .buttonStyle(PressableStyle())
                 }

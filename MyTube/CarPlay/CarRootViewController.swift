@@ -13,6 +13,8 @@ final class CarRootViewController: UIViewController {
     private let cursor = UIView()
     private let drivingOverlay = UIHostingController(rootView: CarDrivingLockView())
     private var drivingLocked = false
+    /// Karaoke: en movimiento se oculta la imagen pero la música sigue.
+    private var audioOnlyWhileDriving = false
     private var layoutObserver: AnyCancellable?
     private var gameHost: UIHostingController<CarGameView>?
 
@@ -48,8 +50,10 @@ final class CarRootViewController: UIViewController {
         layoutWeb()
     }
 
-    func showWeb(app: LinkedApp, url: URL?) {
+    func showWeb(app: LinkedApp, url: URL?, audioOnlyWhileDriving: Bool = false) {
         stopWeb()
+        self.audioOnlyWhileDriving = audioOnlyWhileDriving
+        drivingOverlay.rootView = CarDrivingLockView(audioOnly: audioOnlyWhileDriving)
         let session = WebSession(app: app, startURL: url)
         self.session = session
         idleHost.view.isHidden = true
@@ -110,7 +114,7 @@ final class CarRootViewController: UIViewController {
         drivingLocked = locked
         guard session != nil else { return }
         if locked {
-            session?.pauseMedia()
+            if !audioOnlyWhileDriving { session?.pauseMedia() }
             drivingOverlay.view.backgroundColor = .clear
             embed(drivingOverlay.view)
             view.bringSubviewToFront(drivingOverlay.view)
@@ -179,15 +183,18 @@ struct CarIdleView: View {
 }
 
 struct CarDrivingLockView: View {
+    var audioOnly = false
+
     var body: some View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
             VStack(spacing: 10) {
                 Image(systemName: "car.side.fill").font(.system(size: 44))
-                Text("Video disponible solo con el vehículo detenido")
+                Text(audioOnly ? "Karaoke en modo audio mientras conduces" : "Video disponible solo con el vehículo detenido")
                     .font(.title3.weight(.semibold))
                     .multilineTextAlignment(.center)
-                Text("El audio continúa").font(.subheadline).opacity(0.7)
+                Text(audioOnly ? "La letra se ve en el iPhone de un pasajero" : "El audio continúa")
+                    .font(.subheadline).opacity(0.7)
             }
             .foregroundStyle(.white)
             .padding()

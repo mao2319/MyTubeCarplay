@@ -12,6 +12,7 @@ extension GameKind: AppEnum {
             .song: DisplayRepresentation(title: "Adivina la canción"),
             .trivia: DisplayRepresentation(title: "Trivia en familia"),
             .words: DisplayRepresentation(title: "Palabras encadenadas"),
+            .karaoke: DisplayRepresentation(title: "Karaoke"),
         ]
     }
 }
@@ -54,6 +55,18 @@ struct MyTubeShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Jugar",
             systemImageName: "gamecontroller.fill"
+        )
+        AppShortcut(
+            intent: PlayGameIntent(game: .karaoke),
+            phrases: [
+                "Karaoke en \(.applicationName)",
+                "Cantar en \(.applicationName)",
+                "Quiero cantar en \(.applicationName)",
+                "Karaoke in \(.applicationName)",
+                "Sing in \(.applicationName)",
+            ],
+            shortTitle: "Karaoke",
+            systemImageName: "music.mic"
         )
     }
 }

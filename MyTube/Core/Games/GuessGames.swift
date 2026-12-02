@@ -151,6 +151,7 @@ enum MusicPreviewClient {
         let title: String
         let artist: String
         let previewURL: URL
+        var appleMusicURL: URL? = nil
     }
 
     private struct Feed: Decodable {
@@ -165,6 +166,7 @@ enum MusicPreviewClient {
             let trackName: String?
             let artistName: String?
             let previewUrl: String?
+            let trackViewUrl: String?
             let kind: String?
         }
         let results: [Item]
@@ -203,6 +205,20 @@ enum MusicPreviewClient {
         return parse(data)
     }
 
+    /// Búsqueda en el catálogo de Apple Music (para el karaoke).
+    static func search(term: String, country: String, limit: Int = 10) async throws -> [Song] {
+        var components = URLComponents(string: "https://itunes.apple.com/search")!
+        components.queryItems = [
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+            URLQueryItem(name: "country", value: country.lowercased()),
+        ]
+        let (data, _) = try await URLSession.shared.data(from: components.url!)
+        return parse(data)
+    }
+
     static func parse(_ data: Data) -> [Song] {
         guard let response = try? JSONDecoder().decode(LookupResponse.self, from: data) else { return [] }
         var seen = Set<Int>()
@@ -211,7 +227,8 @@ enum MusicPreviewClient {
                   let id = item.trackId, let title = item.trackName, let artist = item.artistName,
                   let preview = item.previewUrl, let url = URL(string: preview),
                   seen.insert(id).inserted else { return nil }
-            return Song(id: id, title: title, artist: artist, previewURL: url)
+            return Song(id: id, title: title, artist: artist, previewURL: url,
+                        appleMusicURL: item.trackViewUrl.flatMap(URL.init(string:)))
         }
     }
 }
