@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HomeView: View {
     @EnvironmentObject private var catalog: AppCatalogStore
@@ -11,6 +12,9 @@ struct HomeView: View {
     @State private var creatingApp = false
     @State private var showAdmin = false
     @State private var confirmDelete: LinkedApp?
+    /// Orden temporal mientras el usuario arrastra un icono (nil = orden guardado).
+    @State private var dragOrder: [LinkedApp]?
+    @State private var draggingID: UUID?
 
     private let auth = AdminAuth.shared
 
@@ -28,6 +32,8 @@ struct HomeView: View {
                 .padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            // Soltar fuera de la cuadrícula también termina el arrastre.
+            .onDrop(of: [.text], isTargeted: nil) { _ in commitDrag(); return true }
             .navigationTitle("My Tube")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { manageMenu }
@@ -82,16 +88,39 @@ struct HomeView: View {
                 .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             } else {
                 LazyVGrid(columns: columns, spacing: 22) {
-                    ForEach(catalog.enabledApps) { app in
+                    ForEach(dragOrder ?? catalog.enabledApps) { app in
                         Button { openedApp = app } label: { AppTile(app: app) }
                             .buttonStyle(PressableStyle())
+                            .opacity(draggingID == app.id ? 0.35 : 1)
                             .contextMenu { tileMenu(for: app) } preview: {
                                 AppTile(app: app).padding(20).frame(width: 140)
                             }
+                            .onDrag {
+                                draggingID = app.id
+                                dragOrder = catalog.enabledApps
+                                return NSItemProvider(object: app.id.uuidString as NSString)
+                            } preview: {
+                                AppIconView(app: app, size: 72)
+                            }
+                            .onDrop(of: [.text], delegate: TileDropDelegate(
+                                target: app, order: $dragOrder, draggingID: $draggingID, commit: commitDrag))
                     }
                 }
-                .animation(.spring(duration: 0.35), value: catalog.enabledApps.map(\.id))
+                .onDrop(of: [.text], isTargeted: nil) { _ in commitDrag(); return true }
+                .animation(.spring(duration: 0.3), value: (dragOrder ?? catalog.enabledApps).map(\.id))
             }
+        }
+    }
+
+    /// Guarda el orden arrastrado (pide Face ID si la administración está bloqueada; si falla, se revierte).
+    private func commitDrag() {
+        guard let order = dragOrder else { return }
+        draggingID = nil
+        let ids = order.map(\.id)
+        guard ids != catalog.enabledApps.map(\.id) else { dragOrder = nil; return }
+        Task {
+            if (try? await auth.authenticate()) == true { catalog.reorderVisible(ids) }
+            withAnimation(.spring(duration: 0.3)) { dragOrder = nil }
         }
     }
 
@@ -161,6 +190,30 @@ struct HomeView: View {
             }
             .buttonStyle(PressableStyle())
         }
+    }
+}
+
+/// Reordena en vivo: al pasar el icono arrastrado sobre otro, ocupa su lugar.
+private struct TileDropDelegate: DropDelegate {
+    let target: LinkedApp
+    @Binding var order: [LinkedApp]?
+    @Binding var draggingID: UUID?
+    let commit: () -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let draggingID, draggingID != target.id, var current = order,
+              let from = current.firstIndex(where: { $0.id == draggingID }),
+              let to = current.firstIndex(where: { $0.id == target.id }) else { return }
+        current.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        withAnimation(.spring(duration: 0.3)) { order = current }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        commit()
+        return true
     }
 }
 

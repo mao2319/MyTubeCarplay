@@ -183,3 +183,16 @@ final class CatalogManagementTests: XCTestCase {
         XCTAssertEqual(store.hiddenApps.count, store.apps.filter { !$0.isEnabled }.count)
     }
 }
+
+@MainActor
+final class CatalogReorderTests: XCTestCase {
+    func testReorderVisibleKeepsHiddenSlots() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString).json")
+        let store = AppCatalogStore(fileURL: url)
+        let ids = store.apps.map(\.id)          // [YouTube ✓, TikTok ✗, Instagram ✗, X ✗]
+        store.setEnabled(true, for: ids[3])      // X visible
+        store.reorderVisible([ids[3], ids[0]])   // arrastrar X antes de YouTube
+        XCTAssertEqual(store.enabledApps.map(\.id), [ids[3], ids[0]])
+        XCTAssertEqual(store.apps[1].id, ids[1]) // TikTok (oculta) no se movió
+    }
+}

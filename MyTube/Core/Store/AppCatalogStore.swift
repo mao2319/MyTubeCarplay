@@ -74,6 +74,16 @@ final class AppCatalogStore: ObservableObject {
         return direction == .earlier ? position > 0 : position < visible.count - 1
     }
 
+    /// Aplica un nuevo orden a las apps visibles; las ocultas conservan su posición.
+    func reorderVisible(_ ids: [UUID]) {
+        let slots = apps.indices.filter { apps[$0].isEnabled }
+        let byID = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
+        let ordered = ids.compactMap { byID[$0] }.filter(\.isEnabled)
+        guard ordered.count == slots.count else { return }
+        for (slot, app) in zip(slots, ordered) { apps[slot] = app }
+        persist()
+    }
+
     var hiddenApps: [LinkedApp] { apps.filter { !$0.isEnabled } }
 
     func resetToDefaults() {
