@@ -68,7 +68,7 @@ final class LetsGoMapTests: XCTestCase {
 
         let reopened = MapStore(directory: dir)
         XCTAssertEqual(reopened.favorites.count, 1)
-        XCTAssertEqual(reopened.home?.name, "Hogar")
+        XCTAssertEqual(reopened.home?.name, String(localized: "Hogar"))
         XCTAssertEqual(reopened.wallet, Wallet(coins: 1, diamonds: 1))
         XCTAssertEqual(reopened.trips.first?.duration ?? 0, 600, accuracy: 2)
         XCTAssertFalse(reopened.shareLocation, "Compartir la posición debe estar apagado por defecto")
