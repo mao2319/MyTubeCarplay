@@ -4,7 +4,7 @@ import UIKit
 import FoundationModels
 #endif
 
-/// Palabras encadenadas contra My Tube.
+/// Palabras encadenadas contra Lets Go MyCar.
 /// Español: la palabra empieza con la última sílaba de la anterior. Inglés: con la última letra.
 /// Las palabras del jugador se validan con el diccionario del sistema (UITextChecker).
 /// Si el banco no tiene respuesta, intenta con Apple Intelligence (iOS 26+, si está disponible).

@@ -8,11 +8,19 @@ final class AppSettings: ObservableObject {
 
     @Published var iridescentBorder: Bool { didSet { defaults.set(iridescentBorder, forKey: Keys.iridescent) } }
     @Published var pauseWhileDriving: Bool { didSet { defaults.set(pauseWhileDriving, forKey: Keys.pauseDriving) } }
-    /// Cómo se muestra la web en la pantalla del vehículo (por defecto vertical, como en el iPhone).
-    /// Idioma de los juegos de voz. nil = el de la app (el del dispositivo).
+    /// Idioma del asistente y de los juegos de voz. nil = el de la app (el del dispositivo).
     @Published var gameLanguage: GameLanguage? {
         didSet { defaults.set(gameLanguage?.rawValue, forKey: Keys.gameLanguage) }
     }
+    /// Voz del asistente: mujer u hombre (se elige la más natural disponible para el idioma).
+    @Published var voiceGender: VoiceGender { didSet { defaults.set(voiceGender.rawValue, forKey: Keys.voiceGender) } }
+    /// Voz concreta elegida por idioma ("es" → identificador). Vacío = automática.
+    @Published var voiceIdentifiers: [String: String] { didSet { defaults.set(voiceIdentifiers, forKey: Keys.voiceIdentifiers) } }
+    /// Velocidad de la voz (0,8 – 1,2 × la normal).
+    @Published var voiceRate: Double { didSet { defaults.set(voiceRate, forKey: Keys.voiceRate) } }
+    /// Efectos de sonido de los juegos.
+    @Published var soundEffects: Bool { didSet { defaults.set(soundEffects, forKey: Keys.soundEffects) } }
+    /// Cómo se muestra la web en la pantalla del vehículo (por defecto vertical, como en el iPhone).
     @Published var carLayout: CarLayout { didSet { defaults.set(carLayout.rawValue, forKey: Keys.carLayout) } }
     @Published var equalizer: EqualizerSettings { didSet { save(equalizer, Keys.equalizer) } }
     /// nil = ubicación automática (por defecto). Si tiene valor, el usuario eligió otra ciudad/país.
@@ -25,6 +33,10 @@ final class AppSettings: ObservableObject {
         static let pauseDriving = "settings.pauseWhileDriving"
         static let carLayout = "settings.carLayout"
         static let gameLanguage = "settings.gameLanguage"
+        static let voiceGender = "settings.voiceGender"
+        static let voiceIdentifiers = "settings.voiceIdentifiers"
+        static let voiceRate = "settings.voiceRate"
+        static let soundEffects = "settings.soundEffects"
         static let equalizer = "settings.equalizer"
         static let radioPlace = "settings.manualRadioPlace"
     }
@@ -34,9 +46,27 @@ final class AppSettings: ObservableObject {
         iridescentBorder = defaults.object(forKey: Keys.iridescent) as? Bool ?? true
         pauseWhileDriving = defaults.object(forKey: Keys.pauseDriving) as? Bool ?? true
         gameLanguage = defaults.string(forKey: Keys.gameLanguage).flatMap(GameLanguage.init(rawValue:))
+        voiceGender = defaults.string(forKey: Keys.voiceGender).flatMap(VoiceGender.init(rawValue:)) ?? .female
+        voiceIdentifiers = defaults.dictionary(forKey: Keys.voiceIdentifiers) as? [String: String] ?? [:]
+        voiceRate = defaults.object(forKey: Keys.voiceRate) as? Double ?? 1.0
+        soundEffects = defaults.object(forKey: Keys.soundEffects) as? Bool ?? true
         carLayout = defaults.string(forKey: Keys.carLayout).flatMap(CarLayout.init(rawValue:)) ?? .vertical
         equalizer = Self.load(EqualizerSettings.self, Keys.equalizer, from: defaults) ?? EqualizerSettings()
         manualRadioPlace = Self.load(RadioPlace.self, Keys.radioPlace, from: defaults)
+    }
+
+    /// Valores iniciales (usado por "Eliminar todos mis datos").
+    func resetToDefaults() {
+        iridescentBorder = true
+        pauseWhileDriving = true
+        gameLanguage = nil
+        voiceGender = .female
+        voiceIdentifiers = [:]
+        voiceRate = 1
+        soundEffects = true
+        carLayout = .vertical
+        equalizer = EqualizerSettings()
+        manualRadioPlace = nil
     }
 
     private func save<T: Encodable>(_ value: T?, _ key: String) {

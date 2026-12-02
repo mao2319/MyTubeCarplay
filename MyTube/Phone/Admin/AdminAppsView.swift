@@ -54,7 +54,7 @@ final class AdminAuth {
             return true
         }
         let ok = try await context.evaluatePolicy(.deviceOwnerAuthentication,
-                                                  localizedReason: String(localized: "Administrar apps de My Tube"))
+                                                  localizedReason: String(localized: "Administrar apps de Lets Go MyCar"))
         if ok { unlockedUntil = Date().addingTimeInterval(window) }
         return ok
     }

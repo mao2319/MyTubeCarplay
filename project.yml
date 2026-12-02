@@ -25,7 +25,7 @@ targets:
     info:
       path: MyTube/Info.plist
       properties:
-        CFBundleDisplayName: My Tube
+        CFBundleDisplayName: Lets Go
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -41,11 +41,14 @@ targets:
               - UISceneClassName: CPTemplateApplicationScene
                 UISceneConfigurationName: CarPlay
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
-        NSLocationWhenInUseUsageDescription: My Tube usa tu ubicación para mostrar las estaciones de radio de tu ciudad.
-        NSMotionUsageDescription: My Tube detecta si el vehículo está en movimiento para pausar el video por seguridad.
-        NSFaceIDUsageDescription: Face ID protege el módulo de administración de My Tube.
-        NSMicrophoneUsageDescription: My Tube usa el micrófono para que juegues con la voz en el auto.
-        NSSpeechRecognitionUsageDescription: My Tube reconoce tu voz para entender tus respuestas en los juegos.
+        NSLocationWhenInUseUsageDescription: Lets Go MyCar usa tu ubicación para mostrar las estaciones de radio de tu ciudad.
+        NSMotionUsageDescription: Lets Go MyCar detecta si el vehículo está en movimiento para pausar el video por seguridad.
+        NSFaceIDUsageDescription: Face ID protege el módulo de administración de Lets Go MyCar.
+        NSMicrophoneUsageDescription: Lets Go MyCar usa el micrófono para que juegues con la voz en el auto.
+        NSSpeechRecognitionUsageDescription: Lets Go MyCar reconoce tu voz para entender tus respuestas en los juegos.
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationQueriesSchemes: [music]
+        KnowledgeBaseURL: https://capitalgames.vercel.app/api/letsgo/knowledge
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsForMedia: true
     settings:

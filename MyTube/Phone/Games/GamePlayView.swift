@@ -1,56 +1,53 @@
 import SwiftUI
 
-/// Pantalla de una partida en el iPhone. Se juega con la voz; las opciones y el campo de texto
-/// son alternativas para cuando no hay micrófono o hay ruido.
+/// Pantalla de una partida en el iPhone: escena inmersiva por juego, esfera tipo Siri y brillo en los
+/// bordes de la pantalla mientras el asistente escucha. Las opciones y el teclado son alternativas
+/// para cuando no hay micrófono o hay ruido.
 struct GamePlayView: View {
     @ObservedObject var session: GameSession
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
+    @State private var showKeyboard = false
     @FocusState private var typing: Bool
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 24) {
+        ZStack {
+            GameBackdrop(kind: session.kind)
+
+            VStack(spacing: 18) {
+                header
                 Spacer(minLength: 0)
                 GameStageView(session: session, voice: session.voice)
-                optionButtons
                 Spacer(minLength: 0)
-                if session.isFinished {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text("Listo").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                } else {
-                    answerField
-                }
+                optionButtons
+                bottomBar
             }
-            .padding(20)
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
-            .navigationTitle(session.kind.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Salir") {
-                        session.stop()
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        session.repeatPrompt()
-                    } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                    }
-                    .accessibilityLabel(Text("Repetir"))
-                    .disabled(session.isFinished)
-                }
-            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+
+            SiriEdgeGlow(voice: session.voice)
         }
+        .preferredColorScheme(.dark)
         .task { session.start() }
         .onDisappear { session.stop() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            GameIconView(kind: session.kind, size: 36)
+            Text(session.kind.title)
+                .font(.headline)
+                .lineLimit(1)
+            Spacer()
+            if !session.isFinished {
+                CircleButton(systemImage: "arrow.counterclockwise", label: "Repetir") { session.repeatPrompt() }
+            }
+            CircleButton(systemImage: "xmark", label: "Salir") {
+                session.stop()
+                dismiss()
+            }
+        }
+        .padding(.top, 8)
     }
 
     @ViewBuilder
@@ -59,38 +56,67 @@ struct GamePlayView: View {
             VStack(spacing: 10) {
                 ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
                     Button {
-                        session.voice.submit(index < GameText.optionLetters.count && option.hasPrefix("\(GameText.optionLetters[index]).")
-                                             ? GameText.optionLetters[index] : option)
+                        let letter = index < GameText.optionLetters.count ? GameText.optionLetters[index] : nil
+                        session.voice.submit(letter.map { option.hasPrefix("\($0).") } == true ? letter! : option)
                     } label: {
                         Text(option)
-                            .font(.body.weight(.medium))
+                            .font(.body.weight(.semibold))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 13)
                             .padding(.horizontal, 16)
-                            .background(.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.12)))
                     }
                     .buttonStyle(PressableStyle())
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(.spring(duration: 0.35), value: session.options)
         }
     }
 
-    private var answerField: some View {
-        HStack(spacing: 10) {
-            TextField("Escribe tu respuesta", text: $typed)
-                .textFieldStyle(.plain)
-                .padding(.vertical, 12)
-                .padding(.horizontal, 16)
-                .background(.background, in: Capsule())
-                .focused($typing)
-                .submitLabel(.send)
-                .onSubmit(send)
-            Button(action: send) {
-                Image(systemName: "arrow.up.circle.fill").font(.system(size: 34))
+    @ViewBuilder
+    private var bottomBar: some View {
+        if session.isFinished {
+            Button { dismiss() } label: {
+                Text("Listo").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
             }
-            .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
-            .accessibilityLabel(Text("Enviar"))
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(.white.opacity(0.2))
+        } else if showKeyboard {
+            HStack(spacing: 10) {
+                TextField("Escribe tu respuesta", text: $typed)
+                    .textFieldStyle(.plain)
+                    .padding(.vertical, 12)
+                    .padding(.horizontal, 16)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .focused($typing)
+                    .submitLabel(.send)
+                    .onSubmit(send)
+                Button(action: send) {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 34))
+                }
+                .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel(Text("Enviar"))
+            }
+            .onAppear { typing = true }
+        } else {
+            HStack {
+                Spacer()
+                Button {
+                    withAnimation(.snappy) { showKeyboard = true }
+                } label: {
+                    Label("Escribir", systemImage: "keyboard")
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
+                .foregroundStyle(.white.opacity(0.85))
+                Spacer()
+            }
         }
     }
 
@@ -102,88 +128,426 @@ struct GamePlayView: View {
     }
 }
 
-/// Contenido central de la partida, compartido por el iPhone y CarPlay.
+struct CircleButton: View {
+    let systemImage: String
+    let label: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .bold))
+                .frame(width: 36, height: 36)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .foregroundStyle(.white)
+        .accessibilityLabel(Text(label))
+    }
+}
+
+// MARK: - Fondo
+
+/// Fondo oscuro con manchas de color del juego que se mueven despacio.
+struct GameBackdrop: View {
+    let kind: GameKind
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            GeometryReader { geo in
+                ZStack {
+                    Color(hex: "#07070C")
+                    ForEach(Array(kind.colorHexes.enumerated()), id: \.offset) { index, hex in
+                        Circle()
+                            .fill(Color(hex: hex).opacity(0.55))
+                            .frame(width: geo.size.width * 0.9)
+                            .blur(radius: 90)
+                            .offset(x: cos(t / 7 + Double(index) * 2.4) * geo.size.width * 0.3,
+                                    y: sin(t / 9 + Double(index) * 1.7) * geo.size.height * 0.25)
+                    }
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: - Escena del juego (iPhone y CarPlay)
+
 struct GameStageView: View {
     @ObservedObject var session: GameSession
     @ObservedObject var voice: VoiceEngine
     var isCar = false
 
     var body: some View {
-        VStack(spacing: isCar ? 10 : 16) {
-            ZStack {
-                session.kind.gradient
-                Image(systemName: session.kind.symbol)
-                    .font(.system(size: isCar ? 22 : 30, weight: .semibold))
-                    .foregroundStyle(.white)
+        if isCar {
+            HStack(spacing: 24) {
+                GameVisualView(visual: session.visual, kind: session.kind, compact: true)
+                    .frame(maxWidth: 220, maxHeight: 220)
+                VStack(alignment: .leading, spacing: 8) {
+                    texts(alignment: .leading)
+                    if !session.options.isEmpty {
+                        VStack(alignment: .leading, spacing: 3) {
+                            ForEach(session.options, id: \.self) { Text($0).font(.headline) }
+                        }
+                    }
+                    SiriOrb(voice: voice, isFinished: session.isFinished, size: 44)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: isCar ? 48 : 68, height: isCar ? 48 : 68)
-            .clipShape(RoundedRectangle(cornerRadius: isCar ? 12 : 17, style: .continuous))
+        } else {
+            VStack(spacing: 16) {
+                GameVisualView(visual: session.visual, kind: session.kind, compact: false)
+                    .frame(maxHeight: 260)
+                texts(alignment: .center)
+                SiriOrb(voice: voice, isFinished: session.isFinished, size: 70)
+                    .padding(.top, 6)
+                TranscriptLine(voice: voice, language: session.language)
+            }
+        }
+    }
 
+    @ViewBuilder
+    private func texts(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 6) {
             Text(session.headline)
-                .font(.system(size: isCar ? 30 : 32, weight: .bold, design: .rounded))
-                .multilineTextAlignment(.center)
+                .font(.system(size: isCar ? 28 : 30, weight: .bold, design: .rounded))
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
                 .minimumScaleFactor(0.4)
                 .lineLimit(3)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: session.headline)
-
             if !session.detail.isEmpty {
                 Text(session.detail)
                     .font(isCar ? .title3 : .headline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(alignment == .center ? .center : .leading)
             }
             if !session.score.isEmpty {
                 Label(session.score, systemImage: "star.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.white.opacity(0.12), in: Capsule())
+                    .foregroundStyle(Color(hex: "#FFD60A"))
             }
-            if isCar, !session.options.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(session.options, id: \.self) { Text($0).font(.headline) }
-                }
-            }
-            VoiceStatusView(voice: voice, isFinished: session.isFinished, language: session.language)
         }
+        .foregroundStyle(.white)
     }
 }
 
-/// Indicador al estilo Siri: borde tornasol mientras escucha, ondas mientras habla.
-struct VoiceStatusView: View {
+/// Lo que el asistente está entendiendo, o una indicación.
+struct TranscriptLine: View {
     @ObservedObject var voice: VoiceEngine
-    let isFinished: Bool
     let language: GameLanguage
 
     var body: some View {
         Group {
-            if isFinished {
-                Label("Juego terminado", systemImage: "flag.checkered")
-                    .foregroundStyle(.secondary)
+            if voice.activity == .listening {
+                Text(voice.partialTranscript.isEmpty
+                     ? (voice.speechAvailable ? language.t("Te escucho…", "Listening…") : language.t("Toca o escribe tu respuesta", "Tap or type your answer"))
+                     : "“\(voice.partialTranscript)”")
             } else {
-                switch voice.activity {
-                case .listening:
-                    HStack(spacing: 10) {
-                        Image(systemName: "mic.fill")
-                            .symbolEffect(.pulse, options: .repeating)
-                        Text(voice.partialTranscript.isEmpty ? (voice.speechAvailable ? language.t("Te escucho…", "Listening…") : language.t("Toca o escribe tu respuesta", "Tap or type your answer")) : voice.partialTranscript)
-                            .lineLimit(2)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(IridescentBorder(cornerRadius: 30, lineWidth: 3).clipShape(Capsule()).allowsHitTesting(false))
-                case .speaking:
-                    Image(systemName: "speaker.wave.3.fill")
-                        .symbolEffect(.variableColor.iterative, options: .repeating)
-                        .font(.title2)
-                        .foregroundStyle(.secondary)
-                case .idle:
-                    ProgressView()
+                Text(" ")
+            }
+        }
+        .font(.callout.weight(.medium))
+        .foregroundStyle(.white.opacity(0.75))
+        .lineLimit(2)
+        .multilineTextAlignment(.center)
+        .animation(.easeOut(duration: 0.15), value: voice.partialTranscript)
+    }
+}
+
+// MARK: - Efecto Siri
+
+/// Esfera tipo Siri: colores que giran y laten con la voz al escuchar; ondas al hablar.
+struct SiriOrb: View {
+    @ObservedObject var voice: VoiceEngine
+    let isFinished: Bool
+    var size: CGFloat = 70
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || isFinished)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let listening = voice.activity == .listening
+            let speaking = voice.activity == .speaking
+            let pulse = listening ? CGFloat(voice.level) : (speaking ? CGFloat(0.25 + 0.2 * sin(t * 6)) : 0.05)
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle()
+                        .fill(AngularGradient(colors: IridescentBorder.palette + [IridescentBorder.palette[0]],
+                                              center: .center, angle: .degrees(t * (40 + Double(i) * 25) + Double(i) * 120)))
+                        .frame(width: size * (0.75 + 0.1 * CGFloat(i)), height: size * (0.75 + 0.1 * CGFloat(i)))
+                        .blur(radius: size * 0.12)
+                        .opacity(isFinished ? 0.25 : 0.85)
+                        .offset(x: cos(t * 1.3 + Double(i) * 2) * size * 0.06, y: sin(t * 1.1 + Double(i)) * size * 0.06)
+                }
+                Circle()
+                    .fill(.white.opacity(listening ? 0.35 : 0.18))
+                    .frame(width: size * 0.42, height: size * 0.42)
+                    .blur(radius: size * 0.08)
+            }
+            .frame(width: size * 1.4, height: size * 1.4)
+            .scaleEffect(1 + pulse * 0.45)
+            .animation(.spring(duration: 0.15), value: pulse)
+        }
+        .frame(width: size * 1.6, height: size * 1.6)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Brillo tornasol en los bordes de toda la pantalla mientras el asistente escucha (como Siri en iOS 18).
+struct SiriEdgeGlow: View {
+    @ObservedObject var voice: VoiceEngine
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let active = voice.activity == .listening
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active || reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let width = 6 + CGFloat(voice.level) * 14
+            ZStack {
+                ForEach(0..<2, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 54, style: .continuous)
+                        .strokeBorder(AngularGradient(colors: IridescentBorder.palette + [IridescentBorder.palette[0]],
+                                                      center: .center, angle: .degrees(t * 70 + Double(i) * 180)),
+                                      lineWidth: width * (i == 0 ? 1 : 2.4))
+                        .blur(radius: i == 0 ? 2 : 22)
+                        .opacity(i == 0 ? 0.95 : 0.7)
                 }
             }
         }
-        .font(.body.weight(.medium))
-        .frame(minHeight: 50)
-        .animation(.easeInOut(duration: 0.2), value: voice.activity)
+        .ignoresSafeArea()
+        .opacity(active ? 1 : 0)
+        .animation(.easeInOut(duration: 0.35), value: active)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Ilustraciones por juego
+
+struct GameVisualView: View {
+    let visual: GameVisual
+    let kind: GameKind
+    var compact = false
+
+    var body: some View {
+        Group {
+            switch visual {
+            case .none:
+                GameIconView(kind: kind, size: compact ? 110 : 140)
+                    .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
+            case .hangman(let misses, let maxMisses):
+                HangmanDrawing(misses: misses, maxMisses: maxMisses, lineWidth: compact ? 5 : 7, color: .white)
+                    .padding(8)
+                    .animation(.spring(duration: 0.4), value: misses)
+            case .wheel(let slices, let selected, let spin):
+                SpinningWheel(slices: slices, selected: selected, spin: spin)
+            case .countdown(let deadline, let total):
+                BombCountdown(deadline: deadline, total: total)
+            case .ladder(let level):
+                PrizeLadder(level: level, compact: compact)
+            case .duel(let player, let cpu):
+                DuelView(player: player, cpu: cpu)
+            case .emoji(let emoji):
+                Text(emoji)
+                    .font(.system(size: compact ? 110 : 150))
+                    .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+                    .id(emoji)
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+            case .crystal(let confidence):
+                CrystalBall(confidence: confidence)
+            case .clues(let clues):
+                ClueStack(clues: clues)
+            }
+        }
+        .animation(.spring(duration: 0.5, bounce: 0.35), value: visual)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Ruleta que gira varias vueltas y se detiene en la categoría elegida.
+struct SpinningWheel: View {
+    let slices: [WheelSlice]
+    let selected: Int
+    let spin: Int
+
+    var body: some View {
+        let count = max(slices.count, 1)
+        let step = 360.0 / Double(count)
+        // Ángulo para que el centro del sector elegido quede bajo el puntero (arriba).
+        let target = Double(spin) * 1440 - (Double(selected) * step + step / 2)
+        ZStack(alignment: .top) {
+            ZStack {
+                ForEach(Array(slices.enumerated()), id: \.offset) { index, slice in
+                    WheelSliceShape(index: index, count: count).fill(Color(hex: slice.colorHex))
+                    Image(systemName: slice.symbol)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(.white)
+                        .offset(y: -80)
+                        .rotationEffect(.degrees(Double(index) * step + step / 2))
+                }
+                Circle().strokeBorder(.white, lineWidth: 6)
+                Circle().fill(.white).frame(width: 54, height: 54)
+                Text("?").font(.system(size: 30, weight: .black, design: .rounded)).foregroundStyle(Color(hex: "#3A2FB8"))
+            }
+            .frame(width: 230, height: 230)
+            .rotationEffect(.degrees(target))
+            .animation(spin == 0 ? nil : .timingCurve(0.15, 0.85, 0.25, 1, duration: 2.6), value: spin)
+            .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
+
+            Image(systemName: "arrowtriangle.down.fill")
+                .font(.system(size: 30))
+                .foregroundStyle(.white)
+                .shadow(radius: 4)
+                .offset(y: -14)
+        }
+        .frame(width: 240, height: 250)
+    }
+}
+
+/// Bomba con cuenta regresiva circular que cambia de verde a rojo y tiembla al final.
+struct BombCountdown: View {
+    let deadline: Date
+    let total: Double
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+            let remaining = max(0, deadline.timeIntervalSince(timeline.date))
+            let fraction = total > 0 ? remaining / total : 0
+            let urgent = remaining < 3
+            ZStack {
+                Circle().stroke(.white.opacity(0.12), lineWidth: 14)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(Color(hue: 0.33 * fraction, saturation: 0.85, brightness: 1),
+                            style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 0) {
+                    Text("💣").font(.system(size: 64))
+                        .rotationEffect(.degrees(urgent ? sin(timeline.date.timeIntervalSinceReferenceDate * 40) * 8 : 0))
+                    Text("\(Int(remaining.rounded(.up)))")
+                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(urgent ? Color(hex: "#FF453A") : .white)
+                }
+            }
+            .frame(width: 190, height: 190)
+        }
+    }
+}
+
+/// Escalera de premios: muestra el nivel actual y los vecinos; niveles seguros en dorado.
+struct PrizeLadder: View {
+    let level: Int
+    var compact = false
+
+    var body: some View {
+        let range = max(0, level - 2)...min(MillionaireGame.prizes.count - 1, level + 2)
+        VStack(spacing: 6) {
+            ForEach(range.reversed(), id: \.self) { index in
+                let current = index == level
+                let safe = MillionaireGame.safeLevels.contains(index)
+                HStack {
+                    Text("\(index + 1)").font(.subheadline.weight(.bold)).monospacedDigit().frame(width: 28, alignment: .leading)
+                    Spacer()
+                    Text(MillionaireGame.prizes[index].formatted()).font(.headline.weight(current ? .heavy : .semibold)).monospacedDigit()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, current ? 11 : 7)
+                .foregroundStyle(current ? Color.black : (safe ? Color(hex: "#FFD60A") : .white.opacity(index < level ? 0.45 : 0.85)))
+                .background(
+                    Capsule().fill(current ? AnyShapeStyle(LinearGradient(colors: [Color(hex: "#FFE08A"), Color(hex: "#D4A017")], startPoint: .top, endPoint: .bottom))
+                                           : AnyShapeStyle(Color.white.opacity(0.08)))
+                )
+                .scaleEffect(current ? 1.05 : 1)
+            }
+        }
+        .frame(maxWidth: compact ? 220 : 300)
+        .animation(.spring(duration: 0.5), value: level)
+    }
+}
+
+/// Dos cartas enfrentadas: tu jugada contra la del asistente.
+struct DuelView: View {
+    let player: String?
+    let cpu: String?
+
+    var body: some View {
+        HStack(spacing: 18) {
+            card(player, label: "Tú")
+            Text("VS").font(.system(size: 24, weight: .black, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+            card(cpu, label: "Asistente")
+        }
+    }
+
+    private func card(_ emoji: String?, label: LocalizedStringKey) -> some View {
+        VStack(spacing: 8) {
+            Text(emoji ?? "❔")
+                .font(.system(size: 64))
+                .frame(width: 112, height: 112)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .rotation3DEffect(.degrees(emoji == nil ? 0 : 360), axis: (x: 0, y: 1, z: 0))
+                .animation(.spring(duration: 0.6), value: emoji)
+            Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+        }
+    }
+}
+
+/// Bola de cristal que brilla más mientras más seguro está el genio.
+struct CrystalBall: View {
+    let confidence: Double
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [.white.opacity(0.9), Color(hex: "#B98CFF"), Color(hex: "#3B0A75")],
+                                         center: .init(x: 0.4, y: 0.35), startRadius: 4, endRadius: 120))
+                    .frame(width: 190, height: 190)
+                    .shadow(color: Color(hex: "#B98CFF").opacity(0.4 + confidence * 0.6), radius: 20 + confidence * 40)
+                ForEach(0..<5, id: \.self) { i in
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 14 + CGFloat(i) * 3))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .offset(x: cos(t * 0.8 + Double(i) * 1.3) * 60, y: sin(t * 1.1 + Double(i)) * 50)
+                }
+                Text("\(Int(confidence * 100))%")
+                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color(hex: "#3B0A75"))
+                    .offset(y: 60)
+            }
+            .frame(width: 220, height: 220)
+        }
+    }
+}
+
+/// Pistas apiladas: la más reciente resaltada.
+struct ClueStack: View {
+    let clues: [String]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(Array(clues.enumerated()), id: \.offset) { index, clue in
+                let latest = index == clues.count - 1
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: latest ? "lightbulb.max.fill" : "lightbulb.fill")
+                        .foregroundStyle(latest ? Color(hex: "#FFD60A") : .white.opacity(0.5))
+                    Text(clue)
+                        .font(latest ? .body.weight(.semibold) : .subheadline)
+                        .foregroundStyle(.white.opacity(latest ? 1 : 0.7))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(12)
+                .background(.white.opacity(latest ? 0.14 : 0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.4), value: clues)
     }
 }

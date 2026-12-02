@@ -64,6 +64,20 @@ struct WebPlayerView: View {
             GlassButton(systemImage: "chevron.backward", label: "Atrás") { session.goBack() }
                 .disabled(!session.canGoBack)
             GlassButton(systemImage: "arrow.clockwise", label: "Recargar") { session.reload() }
+            GlassButton(systemImage: "gobackward.10", label: "Retroceder 10 segundos") { session.seek(by: -10) }
+            GlassButton(systemImage: "playpause.fill", label: "Reproducir o pausar") { session.togglePlayback() }
+            GlassButton(systemImage: "goforward.10", label: "Adelantar 10 segundos") { session.seek(by: 10) }
+            if let url = session.currentURL {
+                ShareLink(item: url) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .environment(\.colorScheme, .dark)
+                }
+                .accessibilityLabel(Text("Compartir"))
+            }
             if let appleMusicURL {
                 GlassButton(systemImage: "music.note", label: "Abrir en Apple Music") {
                     session.pauseMedia()

@@ -1,5 +1,5 @@
-"NSLocationWhenInUseUsageDescription" = "My Tube uses your location to show radio stations in your city.";
-"NSMotionUsageDescription" = "My Tube detects whether the vehicle is moving to pause video for safety.";
-"NSFaceIDUsageDescription" = "Face ID protects the My Tube administration module.";
-"NSMicrophoneUsageDescription" = "My Tube uses the microphone so you can play games with your voice in the car.";
-"NSSpeechRecognitionUsageDescription" = "My Tube recognizes your voice to understand your answers in games.";
+"NSLocationWhenInUseUsageDescription" = "Lets Go MyCar uses your location to show radio stations in your city.";
+"NSMotionUsageDescription" = "Lets Go MyCar detects whether the vehicle is moving to pause video for safety.";
+"NSFaceIDUsageDescription" = "Face ID protects the Lets Go MyCar administration module.";
+"NSMicrophoneUsageDescription" = "Lets Go MyCar uses the microphone so you can play games with your voice in the car.";
+"NSSpeechRecognitionUsageDescription" = "Lets Go MyCar recognizes your voice to understand your answers in games.";

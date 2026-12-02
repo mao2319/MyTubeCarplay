@@ -306,6 +306,7 @@ final class KaraokeTests: XCTestCase {
 
     func testKaraokeIsNotListedAsGame() {
         XCTAssertFalse(GameKind.games.contains(.karaoke))
-        XCTAssertEqual(GameKind.games.count, 5)
+        XCTAssertFalse(GameKind.games.contains(.assistant))
+        XCTAssertEqual(GameKind.games.count, 12)
     }
 }

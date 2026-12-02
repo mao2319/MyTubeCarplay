@@ -6,6 +6,10 @@ struct HomeView: View {
     @EnvironmentObject private var radio: RadioPlayer
     @EnvironmentObject private var directory: RadioDirectory
     @ObservedObject private var games = GameCenter.shared
+    @ObservedObject private var router = LaunchRouter.shared
+    @ObservedObject private var store = PurchaseStore.shared
+    @State private var showRadio = false
+    @State private var showPaywall = false
     @State private var playingGame: GameSession?
     @State private var karaoke: KaraokePick?
 
@@ -39,8 +43,16 @@ struct HomeView: View {
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
             // Soltar fuera de la cuadrícula también termina el arrastre.
             .onDrop(of: [.text], isTargeted: nil) { _ in commitDrag(); return true }
-            .navigationTitle("My Tube")
+            .navigationTitle("Lets Go MyCar")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { start(.assistant) } label: {
+                        Label("Lets Go", systemImage: "waveform")
+                            .labelStyle(.titleAndIcon)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .accessibilityLabel(Text("Asistente Lets Go"))
+                }
                 ToolbarItem(placement: .topBarTrailing) { manageMenu }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
@@ -59,7 +71,8 @@ struct HomeView: View {
             }
             .animation(.spring(duration: 0.35), value: radio.current?.id)
             .navigationDestination(isPresented: $showAdmin) { AdminGate { AdminAppsView() } }
-            .fullScreenCover(item: $playingGame, onDismiss: playPendingKaraoke) { session in GamePlayView(session: session) }
+            .navigationDestination(isPresented: $showRadio) { RadioView() }
+            .fullScreenCover(item: $playingGame, onDismiss: afterGame) { session in GamePlayView(session: session) }
             .fullScreenCover(item: $karaoke) { pick in
                 WebPlayerView(app: pick.app, startURL: pick.videoURL, appleMusicURL: pick.appleMusicURL)
             }
@@ -68,8 +81,15 @@ struct HomeView: View {
                 guard let pick, pick.origin == .phone else { return }
                 if playingGame != nil { playingGame = nil } else { playPendingKaraoke() }
             }
-            .onChange(of: games.pendingLaunch) { _, kind in launchPending(kind) }
-            .onAppear { launchPending(games.pendingLaunch) }
+            .onChange(of: router.pendingPhone) { _, target in
+                // Pedido por el asistente o Siri: si hay un juego abierto, primero se cierra.
+                guard target != nil else { return }
+                if playingGame != nil { playingGame = nil } else { openPending() }
+            }
+            .onAppear {
+                openPending()
+                offerTrialOnce()
+            }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
@@ -81,9 +101,10 @@ struct HomeView: View {
                 auth.perform { withAnimation { catalog.delete(id: app.id) } }
             }
         } message: { _ in
-            Text("Se quitará de My Tube en el iPhone y en CarPlay.")
+            Text("Se quitará de Lets Go MyCar en el iPhone y en CarPlay.")
         }
         .fullScreenCover(item: $openedApp) { app in WebPlayerView(app: app) }
+        .sheet(isPresented: $showPaywall) { PaywallView() }
         .onAppear { OrientationController.lock(.portrait) }
     }
 
@@ -105,7 +126,7 @@ struct HomeView: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 22) {
                     ForEach(dragOrder ?? catalog.enabledApps) { app in
-                        Button { openedApp = app } label: { AppTile(app: app) }
+                        Button { if store.canUse(app: app) { openedApp = app } else { showPaywall = true } } label: { AppTile(app: app) }
                             .buttonStyle(PressableStyle())
                             .opacity(draggingID == app.id ? 0.35 : 1)
                             .contextMenu { tileMenu(for: app) } preview: {
@@ -170,7 +191,7 @@ struct HomeView: View {
     /// Menú contextual (mantener presionado) de cada app del Home.
     @ViewBuilder
     private func tileMenu(for app: LinkedApp) -> some View {
-        Button { openedApp = app } label: { Label("Abrir", systemImage: "play.fill") }
+        Button { if store.canUse(app: app) { openedApp = app } else { showPaywall = true } } label: { Label("Abrir", systemImage: "play.fill") }
         Button { auth.perform { editingApp = app } } label: { Label("Editar", systemImage: "pencil") }
         if catalog.canMove(id: app.id, .earlier) || catalog.canMove(id: app.id, .later) {
             Section {
@@ -205,16 +226,9 @@ struct HomeView: View {
     private var karaokeSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Karaoke", systemImage: "music.mic")
-            Button { playingGame = games.start(.karaoke) } label: {
+            Button { start(.karaoke) } label: {
                 HStack(spacing: 14) {
-                    ZStack {
-                        GameKind.karaoke.gradient
-                        Image(systemName: "music.mic")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .frame(width: 56, height: 56)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    GameIconView(kind: .karaoke, size: 56)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("¿Qué quieres cantar?")
                             .font(.headline)
@@ -236,10 +250,48 @@ struct HomeView: View {
         }
     }
 
-    /// Juego pedido por Siri / Atajos.
-    private func launchPending(_ kind: GameKind?) {
-        guard let kind else { return }
-        games.pendingLaunch = nil
+    /// Al cerrar un juego: abre lo que haya quedado pendiente (karaoke o destino pedido por voz).
+    private func afterGame() {
+        playPendingKaraoke()
+        openPending()
+    }
+
+    /// Abre un destino pedido por el asistente "Lets Go", Siri o Atajos.
+    private func openPending() {
+        guard let target = router.pendingPhone else { return }
+        router.pendingPhone = nil
+        switch target {
+        case .app(let id):
+            if let app = catalog.apps.first(where: { $0.id == id }) {
+                if store.canUse(app: app) { openedApp = app } else { showPaywall = true }
+            }
+        case .radio:
+            showRadio = true
+        case .karaoke:
+            start(.karaoke)
+        case .game(let kind):
+            start(kind)
+        }
+    }
+
+    /// La primera vez se ofrece la prueba de 30 días (no aplica a compilaciones de desarrollo).
+    private func offerTrialOnce() {
+        let key = "onboarding.trialOffered"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        Task {
+            await store.refresh()
+            guard store.access == .free, !store.trialUsed else { return }
+            UserDefaults.standard.set(true, forKey: key)
+            showPaywall = true
+        }
+    }
+
+    /// Inicia un juego si el plan lo permite; si no, muestra el plan de pago.
+    private func start(_ kind: GameKind) {
+        guard store.canPlay(kind) else {
+            showPaywall = true
+            return
+        }
         openedApp = nil
         playingGame = games.start(kind)
     }
@@ -251,11 +303,11 @@ struct HomeView: View {
             SectionHeader(title: "Juegos", systemImage: "gamecontroller.fill")
             LazyVGrid(columns: gameColumns, spacing: 14) {
                 ForEach(GameKind.games) { kind in
-                    Button { playingGame = games.start(kind) } label: { GameCard(kind: kind) }
+                    Button { start(kind) } label: { GameCard(kind: kind, locked: !store.canPlay(kind)) }
                         .buttonStyle(PressableStyle())
                 }
             }
-            Text("Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, jugar ahorcado en My Tube».")
+            Text("Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, Lets Go abre ahorcado».")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -300,17 +352,21 @@ private struct TileDropDelegate: DropDelegate {
 
 struct GameCard: View {
     let kind: GameKind
+    var locked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ZStack {
-                kind.gradient
-                Image(systemName: kind.symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
+            HStack(alignment: .top) {
+                GameIconView(kind: kind, size: 52)
+                Spacer()
+                if locked {
+                    Image(systemName: "lock.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .padding(6)
+                        .background(Color.secondary.opacity(0.15), in: Circle())
+                }
             }
-            .frame(width: 44, height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind.title)
                     .font(.subheadline.weight(.semibold))

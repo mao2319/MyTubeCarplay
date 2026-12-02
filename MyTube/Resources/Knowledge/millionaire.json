@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "questions": [
+    {"t":1,"es":"¿Qué animal es conocido como el rey de la selva?","en":"Which animal is known as the king of the jungle?","oes":["León","Tigre","Elefante","Jirafa"],"oen":["Lion","Tiger","Elephant","Giraffe"],"a":0},
+    {"t":1,"es":"¿Cuántos meses tiene un año?","en":"How many months are in a year?","oes":["Doce","Diez","Once","Trece"],"oen":["Twelve","Ten","Eleven","Thirteen"],"a":0},
+    {"t":1,"es":"¿De qué color es un banano maduro?","en":"What color is a ripe banana?","oes":["Amarillo","Rojo","Azul","Morado"],"oen":["Yellow","Red","Blue","Purple"],"a":0},
+    {"t":1,"es":"¿Qué usamos para cortar papel?","en":"What do we use to cut paper?","oes":["Tijeras","Cuchara","Peine","Martillo"],"oen":["Scissors","Spoon","Comb","Hammer"],"a":0},
+    {"t":1,"es":"¿En qué planeta vivimos?","en":"Which planet do we live on?","oes":["La Tierra","Marte","Venus","Júpiter"],"oen":["Earth","Mars","Venus","Jupiter"],"a":0},
+    {"t":1,"es":"¿Cuántas horas tiene un día?","en":"How many hours are in a day?","oes":["24","12","20","36"],"oen":["24","12","20","36"],"a":0},
+    {"t":1,"es":"¿Qué nos dan las vacas?","en":"What do cows give us?","oes":["Leche","Jugo","Agua de coco","Café"],"oen":["Milk","Juice","Coconut water","Coffee"],"a":0},
+    {"t":1,"es":"¿Qué número viene después del 99?","en":"Which number comes after 99?","oes":["100","101","90","110"],"oen":["100","101","90","110"],"a":0},
+    {"t":1,"es":"¿Qué animal tiene trompa?","en":"Which animal has a trunk?","oes":["Elefante","Caballo","Perro","Gato"],"oen":["Elephant","Horse","Dog","Cat"],"a":0},
+    {"t":1,"es":"¿Qué color sale al mezclar rojo y blanco?","en":"What color do you get by mixing red and white?","oes":["Rosado","Verde","Negro","Azul"],"oen":["Pink","Green","Black","Blue"],"a":0},
+    {"t":1,"es":"¿Cuál es el satélite natural de la Tierra?","en":"What is Earth's natural satellite?","oes":["La Luna","El Sol","Marte","Saturno"],"oen":["The Moon","The Sun","Mars","Saturn"],"a":0},
+    {"t":1,"es":"¿Qué figura tiene tres lados?","en":"Which shape has three sides?","oes":["Triángulo","Cuadrado","Círculo","Rectángulo"],"oen":["Triangle","Square","Circle","Rectangle"],"a":0},
+
+    {"t":2,"es":"¿Cuál es el metal más abundante en la corteza terrestre?","en":"What is the most abundant metal in Earth's crust?","oes":["Aluminio","Hierro","Cobre","Oro"],"oen":["Aluminum","Iron","Copper","Gold"],"a":0},
+    {"t":2,"es":"¿Cuántos jugadores tiene un equipo de voleibol en la cancha?","en":"How many players does a volleyball team have on the court?","oes":["Seis","Cinco","Siete","Ocho"],"oen":["Six","Five","Seven","Eight"],"a":0},
+    {"t":2,"es":"¿Cuál es la capital de Japón?","en":"What is the capital of Japan?","oes":["Tokio","Osaka","Kioto","Seúl"],"oen":["Tokyo","Osaka","Kyoto","Seoul"],"a":0},
+    {"t":2,"es":"¿Qué órganos filtran la sangre y producen la orina?","en":"Which organs filter blood and make urine?","oes":["Los riñones","El hígado","El corazón","Los pulmones"],"oen":["The kidneys","The liver","The heart","The lungs"],"a":0},
+    {"t":2,"es":"¿Cuál es el pez más rápido del mar?","en":"What is the fastest fish in the sea?","oes":["Pez vela","Tiburón blanco","Atún","Barracuda"],"oen":["Sailfish","Great white shark","Tuna","Barracuda"],"a":0},
+    {"t":2,"es":"¿En qué país nacieron los Juegos Olímpicos?","en":"In which country did the Olympic Games begin?","oes":["Grecia","Italia","Francia","Egipto"],"oen":["Greece","Italy","France","Egypt"],"a":0},
+    {"t":2,"es":"¿Cuántos grados tiene un ángulo recto?","en":"How many degrees are in a right angle?","oes":["90","45","180","360"],"oen":["90","45","180","360"],"a":0},
+    {"t":2,"es":"¿Quién formuló las leyes del movimiento y la gravitación universal?","en":"Who formulated the laws of motion and universal gravitation?","oes":["Isaac Newton","Galileo Galilei","Albert Einstein","Johannes Kepler"],"oen":["Isaac Newton","Galileo Galilei","Albert Einstein","Johannes Kepler"],"a":0},
+    {"t":2,"es":"¿Qué idioma se habla oficialmente en Austria?","en":"What is the official language of Austria?","oes":["Alemán","Francés","Italiano","Inglés"],"oen":["German","French","Italian","English"],"a":0},
+    {"t":2,"es":"¿Cuál es el océano más pequeño?","en":"Which is the smallest ocean?","oes":["Ártico","Índico","Atlántico","Pacífico"],"oen":["Arctic","Indian","Atlantic","Pacific"],"a":0},
+    {"t":2,"es":"¿Qué instrumento mide la temperatura?","en":"Which instrument measures temperature?","oes":["Termómetro","Barómetro","Anemómetro","Higrómetro"],"oen":["Thermometer","Barometer","Anemometer","Hygrometer"],"a":0},
+    {"t":2,"es":"¿Qué planeta es el más caliente del sistema solar?","en":"Which is the hottest planet in the solar system?","oes":["Venus","Mercurio","Marte","Júpiter"],"oen":["Venus","Mercury","Mars","Jupiter"],"a":0},
+
+    {"t":3,"es":"¿Qué país tiene más pirámides en el mundo?","en":"Which country has the most pyramids in the world?","oes":["Sudán","Egipto","México","Perú"],"oen":["Sudan","Egypt","Mexico","Peru"],"a":0},
+    {"t":3,"es":"¿Qué planeta tiene el día más largo?","en":"Which planet has the longest day?","oes":["Venus","Mercurio","Júpiter","Marte"],"oen":["Venus","Mercury","Jupiter","Mars"],"a":0},
+    {"t":3,"es":"¿Cuántos elementos tiene hoy la tabla periódica?","en":"How many elements does the periodic table have today?","oes":["118","108","112","124"],"oen":["118","108","112","124"],"a":0},
+    {"t":3,"es":"¿En qué país se inventó el papel?","en":"In which country was paper invented?","oes":["China","Egipto","India","Grecia"],"oen":["China","Egypt","India","Greece"],"a":0},
+    {"t":3,"es":"¿En qué año cayó Constantinopla?","en":"In what year did Constantinople fall?","oes":["1453","1492","1066","1517"],"oen":["1453","1492","1066","1517"],"a":0},
+    {"t":3,"es":"¿Cuál es el único mamífero capaz de volar de verdad?","en":"Which is the only mammal capable of true flight?","oes":["El murciélago","La ardilla voladora","El colugo","El petauro"],"oen":["The bat","The flying squirrel","The colugo","The sugar glider"],"a":0},
+    {"t":3,"es":"¿Qué parte del cerebro coordina el equilibrio?","en":"Which part of the brain coordinates balance?","oes":["El cerebelo","El hipotálamo","El bulbo raquídeo","El lóbulo frontal"],"oen":["The cerebellum","The hypothalamus","The medulla","The frontal lobe"],"a":0},
+    {"t":3,"es":"¿Qué río atraviesa más países?","en":"Which river flows through the most countries?","oes":["Danubio","Nilo","Rin","Amazonas"],"oen":["Danube","Nile","Rhine","Amazon"],"a":0},
+    {"t":3,"es":"¿Quién escribió En busca del tiempo perdido?","en":"Who wrote In Search of Lost Time?","oes":["Marcel Proust","Gustave Flaubert","Émile Zola","Albert Camus"],"oen":["Marcel Proust","Gustave Flaubert","Émile Zola","Albert Camus"],"a":0},
+    {"t":3,"es":"¿Qué gas da el color rojo anaranjado a los letreros clásicos de neón?","en":"Which gas gives classic neon signs their red-orange glow?","oes":["Neón","Argón","Helio","Xenón"],"oen":["Neon","Argon","Helium","Xenon"],"a":0},
+    {"t":3,"es":"¿Cuántos años duró la Guerra de los Cien Años?","en":"How many years did the Hundred Years' War last?","oes":["116","100","99","120"],"oen":["116","100","99","120"],"a":0},
+    {"t":3,"es":"¿Qué vitamina se conoce como ácido ascórbico?","en":"Which vitamin is known as ascorbic acid?","oes":["Vitamina C","Vitamina B12","Vitamina D","Vitamina K"],"oen":["Vitamin C","Vitamin B12","Vitamin D","Vitamin K"],"a":0}
+  ]
+}

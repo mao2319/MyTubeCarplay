@@ -102,7 +102,10 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
     }
 
     private func makeHomeTemplate() -> CPGridTemplate {
-        let grid = CPGridTemplate(title: "My Tube", gridButtons: homeButtons())
+        let grid = CPGridTemplate(title: "Lets Go MyCar", gridButtons: homeButtons())
+        grid.trailingNavigationBarButtons = [CPBarButton(title: String(localized: "Lets Go")) { [weak self] _ in
+            self?.startGame(.assistant)
+        }]
         gridTemplate = grid
         return grid
     }
@@ -126,9 +129,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             self?.showRadio()
         })
         if window != nil {
-            let karaokeImage = CarIconRenderer.symbolIcon("music.mic",
-                                                          colors: GameKind.karaoke.colorHexes.map { UIColor(hexString: $0) },
-                                                          scale: scale)
+            let karaokeImage = GameIconView.image(for: .karaoke, size: 60, scale: scale)
             buttons.append(CPGridButton(titleVariants: [String(localized: "Karaoke")], image: karaokeImage) { [weak self] _ in
                 self?.startGame(.karaoke)
             })
@@ -157,6 +158,10 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
 
     func open(_ app: LinkedApp, url: URL? = nil, karaoke: Bool = false) {
         guard let interfaceController, window != nil else { return }
+        guard karaoke || PurchaseStore.shared.canUse(app: app) else {
+            showPremiumAlert()
+            return
+        }
         RadioPlayer.shared.pause()
         GameCenter.shared.stop()
         rootViewController.stopGame()
@@ -193,9 +198,31 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
 
     private func configureIdleButtons() {
         let apps = CPBarButton(title: String(localized: "Apps")) { [weak self] _ in self?.showHome(animated: true) }
+        let letsGo = CPBarButton(title: String(localized: "Lets Go")) { [weak self] _ in self?.startGame(.assistant) }
         mapTemplate.leadingNavigationBarButtons = [apps]
-        mapTemplate.trailingNavigationBarButtons = []
-        mapTemplate.mapButtons = []
+        mapTemplate.trailingNavigationBarButtons = [letsGo]
+        let mic = CPMapButton { [weak self] _ in self?.startGame(.assistant) }
+        mic.image = UIImage(systemName: "waveform")
+        mapTemplate.mapButtons = [mic]
+    }
+
+    /// Abre un destino pedido por voz, Siri o Atajos en la pantalla del auto.
+    func launch(_ target: LaunchTarget) {
+        switch target {
+        case .app(let id):
+            guard let app = catalog.apps.first(where: { $0.id == id }) else { return }
+            open(app)
+        case .radio:
+            GameCenter.shared.stop()
+            rootViewController.stopGame()
+            configureIdleButtons()
+            showHome(animated: false)
+            showRadio()
+        case .karaoke:
+            startGame(.karaoke)
+        case .game(let kind):
+            startGame(kind)
+        }
     }
 
     // MARK: - CPMapTemplateDelegate (desplazar la página con gestos/perilla)
@@ -232,9 +259,12 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
     private func showGames() {
         guard let interfaceController else { return }
         let scale = interfaceController.carTraitCollection.displayScale
+        let store = PurchaseStore.shared
         let items: [CPListItem] = GameKind.games.map { kind in
-            let image = CarIconRenderer.symbolIcon(kind.symbol, colors: kind.colorHexes.map { UIColor(hexString: $0) }, scale: scale)
-            let item = CPListItem(text: kind.title, detailText: kind.subtitle, image: image)
+            let image = GameIconView.image(for: kind, size: 60, scale: scale)
+            let locked = !store.canPlay(kind)
+            let item = CPListItem(text: kind.title, detailText: locked ? String(localized: "Premium · Desbloquéalo en el iPhone") : kind.subtitle,
+                                  image: image, accessoryImage: locked ? UIImage(systemName: "lock.fill") : nil, accessoryType: .none)
             item.handler = { [weak self] _, completion in
                 Task { @MainActor in
                     self?.startGame(kind)
@@ -252,7 +282,11 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
     /// Abre un juego en la pantalla del auto (también lo usa Siri).
     func startGame(_ kind: GameKind) {
         guard let interfaceController, window != nil else {
-            GameCenter.shared.pendingLaunch = kind
+            LaunchRouter.shared.pendingPhone = kind == .karaoke ? .karaoke : .game(kind)
+            return
+        }
+        guard PurchaseStore.shared.canPlay(kind) else {
+            showPremiumAlert()
             return
         }
         rootViewController.stopWeb()
@@ -275,6 +309,16 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         mapTemplate.leadingNavigationBarButtons = [exit]
         mapTemplate.trailingNavigationBarButtons = [again]
         mapTemplate.mapButtons = []
+    }
+
+    /// Aviso de función Premium (las compras se hacen en el iPhone, no en el auto).
+    private func showPremiumAlert() {
+        let ok = CPAlertAction(title: String(localized: "Entendido"), style: .default) { [weak self] _ in
+            self?.interfaceController?.dismissTemplate(animated: true, completion: nil)
+        }
+        let alert = CPAlertTemplate(titleVariants: [String(localized: "Función Premium. Desbloquéala en Lets Go MyCar en tu iPhone.")],
+                                    actions: [ok])
+        interfaceController?.presentTemplate(alert, animated: true, completion: nil)
     }
 
     // MARK: - Radio

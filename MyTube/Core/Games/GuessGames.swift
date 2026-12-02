@@ -32,6 +32,8 @@ struct RadioGuessGame: VoiceGame {
             s.headline = s.t("Ronda \(round) de \(Self.rounds)", "Round \(round) of \(Self.rounds)")
             s.detail = s.t("Escucha…", "Listen…")
             s.options = []
+            s.visual = .emoji("📻")
+            try await s.sfx(.whoosh)
             player.play(station)
             try await Self.waitUntilPlaying(player)
             try await Task.sleep(for: .seconds(Self.listenSeconds))
@@ -44,11 +46,12 @@ struct RadioGuessGame: VoiceGame {
             let index = answer.flatMap { GameText.option(from: $0, options: labels, language: s.language) }
             played += 1
             let reveal = "\(station.name), \(countryName(correct))"
+            s.visual = .emoji(Self.flag(correct))
             if let index, choices[index] == correct {
                 points += 1
-                try await s.say(s.t("¡Correcto! Era \(reveal).", "Correct! It was \(reveal)."))
+                try await s.cheer(s.t("Era \(reveal).", "It was \(reveal)."))
             } else {
-                try await s.say(s.t("No. Era \(reveal).", "No. It was \(reveal)."))
+                try await s.groan(s.t("Era \(reveal).", "It was \(reveal)."))
             }
             s.options = []
             s.score = s.t("Puntos: \(points)/\(played)", "Score: \(points)/\(played)")
@@ -56,6 +59,10 @@ struct RadioGuessGame: VoiceGame {
         s.headline = s.t("\(points) de \(played)", "\(points) of \(played)")
         s.detail = ""
         try await s.say(s.t("Fin del juego. Acertaste \(points) de \(played).", "Game over. You got \(points) out of \(played)."))
+    }
+
+    static func flag(_ code: String) -> String {
+        code.uppercased().unicodeScalars.compactMap { UnicodeScalar(127_397 + $0.value) }.map(String.init).joined()
     }
 
     static func pickStation(countryCode: String) async -> RadioStation? {
@@ -108,6 +115,8 @@ struct SongGuessGame: VoiceGame {
             s.headline = s.t("Ronda \(round) de \(Self.rounds)", "Round \(round) of \(Self.rounds)")
             s.detail = s.t("Escucha…", "Listen…")
             s.options = []
+            s.visual = .emoji("🎧")
+            try await s.sfx(.whoosh)
             player.replaceCurrentItem(with: AVPlayerItem(url: song.previewURL))
             player.play()
             try await Task.sleep(for: .seconds(Self.listenSeconds))
@@ -125,11 +134,12 @@ struct SongGuessGame: VoiceGame {
             }
             played += 1
             let reveal = s.t("\(GameText.clean(song.title)), de \(song.artist)", "\(GameText.clean(song.title)) by \(song.artist)")
+            s.visual = .emoji("🎵")
             if let index, choices[index].id == song.id {
                 points += 1
-                try await s.say(s.t("¡Sí! Es \(reveal).", "Yes! It's \(reveal)."))
+                try await s.cheer(s.t("Es \(reveal).", "It's \(reveal)."))
             } else {
-                try await s.say(s.t("No. Era \(reveal).", "No. It was \(reveal)."))
+                try await s.groan(s.t("Era \(reveal).", "It was \(reveal)."))
             }
             s.options = []
             s.score = s.t("Puntos: \(points)/\(played)", "Score: \(points)/\(played)")
@@ -231,4 +241,110 @@ enum MusicPreviewClient {
                         appleMusicURL: item.trackViewUrl.flatMap(URL.init(string:)))
         }
     }
+}
+
+/// Film Quiz: suena un fragmento de la banda sonora (avance de 30 s de Apple Music) y hay que
+/// adivinar la película. Las películas y el orden cambian en cada partida.
+struct FilmQuizGame: VoiceGame {
+    static let rounds = 6
+    static let listenSeconds = 14.0
+
+    func play(_ s: GameSession) async throws {
+        let lang = s.language
+        s.visual = .emoji("🎬")
+        try await s.say(s.pick(
+            ["¡Luces, cámara, música! Escucha la banda sonora y dime de qué película es.",
+             "Film Quiz: suena un fragmento de una banda sonora famosa. ¿Sabes de qué película es?"],
+            ["Lights, camera, music! Listen to the soundtrack and tell me the movie.",
+             "Film Quiz: a famous soundtrack plays. Can you name the movie?"]))
+
+        let player = AVPlayer()
+        defer { player.pause() }
+        let country = Locale.current.region?.identifier ?? "US"
+        var points = 0
+        var played = 0
+        let library = FilmBank.all
+        var films = library.shuffled()
+        while played < Self.rounds, let film = films.popLast() {
+            guard let clip = try? await MusicPreviewClient.search(term: film.searchTerm, country: country, limit: 3).first else { continue }
+            let decoys = library.filter { $0.title(lang) != film.title(lang) }.shuffled().prefix(2)
+            let choices = ([film] + decoys).shuffled()
+            let labels = choices.map { $0.title(lang) }
+
+            played += 1
+            s.visual = .emoji("🎞️")
+            s.headline = s.t("Escena \(played) de \(Self.rounds)", "Scene \(played) of \(Self.rounds)")
+            s.detail = s.t("Escucha…", "Listen…")
+            s.options = []
+            try await s.sfx(.whoosh)
+            player.replaceCurrentItem(with: AVPlayerItem(url: clip.previewURL))
+            player.play()
+            try await Task.sleep(for: .seconds(Self.listenSeconds))
+            player.pause()
+
+            s.detail = s.t("¿Qué película es?", "Which movie is it?")
+            let answer = try await s.ask(s.t("¿Qué película es? ", "Which movie is it? ") + s.present(options: labels), timeout: 10)
+            let index = answer.flatMap { GameText.option(from: $0, options: labels, language: lang) }
+            s.visual = .emoji(film.emoji)
+            if let index, choices[index].title(lang) == film.title(lang) {
+                points += 1
+                try await s.cheer(s.t("Es \(film.title(lang)).", "It's \(film.title(lang))."))
+            } else {
+                try await s.groan(s.t("Era \(film.title(lang)).", "It was \(film.title(lang))."))
+            }
+            s.options = []
+            s.score = s.t("Puntos: \(points)/\(played)", "Score: \(points)/\(played)")
+        }
+        s.visual = .emoji(points >= played / 2 ? "🏆" : "🍿")
+        s.headline = s.t("\(points) de \(played)", "\(points) of \(played)")
+        s.detail = ""
+        try await s.sfx(.fanfare)
+        try await s.say(s.t("¡Corten! Reconociste \(points) de \(played) películas.", "Cut! You recognized \(points) of \(played) movies."))
+    }
+}
+
+struct Film {
+    let es: String
+    let en: String
+    let searchTerm: String
+    let emoji: String
+
+    func title(_ language: GameLanguage) -> String { language == .es ? es : en }
+}
+
+enum FilmBank {
+    /// Banco del código + archivo `films.json` (sin duplicados).
+    static var all: [Film] {
+        var seen = Set<String>()
+        return (films + KnowledgeBase.films).filter { seen.insert(GameText.normalize($0.en)).inserted }
+    }
+
+    static let films: [Film] = [
+        Film(es: "Star Wars", en: "Star Wars", searchTerm: "Star Wars Main Title John Williams", emoji: "⭐️"),
+        Film(es: "Parque Jurásico", en: "Jurassic Park", searchTerm: "Jurassic Park Theme John Williams", emoji: "🦖"),
+        Film(es: "Harry Potter", en: "Harry Potter", searchTerm: "Hedwig's Theme John Williams", emoji: "🪄"),
+        Film(es: "Titanic", en: "Titanic", searchTerm: "My Heart Will Go On Celine Dion", emoji: "🚢"),
+        Film(es: "Rocky", en: "Rocky", searchTerm: "Gonna Fly Now Bill Conti", emoji: "🥊"),
+        Film(es: "Piratas del Caribe", en: "Pirates of the Caribbean", searchTerm: "He's a Pirate Klaus Badelt", emoji: "🏴‍☠️"),
+        Film(es: "El rey león", en: "The Lion King", searchTerm: "Circle of Life Lion King", emoji: "🦁"),
+        Film(es: "Frozen", en: "Frozen", searchTerm: "Let It Go Idina Menzel", emoji: "❄️"),
+        Film(es: "Top Gun", en: "Top Gun", searchTerm: "Danger Zone Kenny Loggins", emoji: "✈️"),
+        Film(es: "Los cazafantasmas", en: "Ghostbusters", searchTerm: "Ghostbusters Ray Parker Jr", emoji: "👻"),
+        Film(es: "Misión imposible", en: "Mission: Impossible", searchTerm: "Mission Impossible Theme Lalo Schifrin", emoji: "🕶️"),
+        Film(es: "Volver al futuro", en: "Back to the Future", searchTerm: "Back to the Future Alan Silvestri", emoji: "⏰"),
+        Film(es: "Indiana Jones", en: "Indiana Jones", searchTerm: "Raiders March John Williams", emoji: "🤠"),
+        Film(es: "Tiburón", en: "Jaws", searchTerm: "Jaws Main Title John Williams", emoji: "🦈"),
+        Film(es: "Toy Story", en: "Toy Story", searchTerm: "You've Got a Friend in Me Randy Newman", emoji: "🤠"),
+        Film(es: "Encanto", en: "Encanto", searchTerm: "We Don't Talk About Bruno Encanto", emoji: "🦋"),
+        Film(es: "Coco", en: "Coco", searchTerm: "Remember Me Coco soundtrack", emoji: "💀"),
+        Film(es: "La pantera rosa", en: "The Pink Panther", searchTerm: "The Pink Panther Theme Henry Mancini", emoji: "🐾"),
+        Film(es: "Interestelar", en: "Interstellar", searchTerm: "Cornfield Chase Hans Zimmer", emoji: "🪐"),
+        Film(es: "Gladiador", en: "Gladiator", searchTerm: "Now We Are Free Gladiator Hans Zimmer", emoji: "🗡️"),
+        Film(es: "Shrek", en: "Shrek", searchTerm: "All Star Smash Mouth", emoji: "🧅"),
+        Film(es: "Fiebre de sábado por la noche", en: "Saturday Night Fever", searchTerm: "Stayin' Alive Bee Gees", emoji: "🪩"),
+        Film(es: "Grease", en: "Grease", searchTerm: "You're the One That I Want Grease", emoji: "🎸"),
+        Film(es: "Barbie", en: "Barbie", searchTerm: "Dance the Night Dua Lipa", emoji: "💖"),
+        Film(es: "El padrino", en: "The Godfather", searchTerm: "The Godfather Love Theme Nino Rota", emoji: "🌹"),
+        Film(es: "Superman", en: "Superman", searchTerm: "Superman March John Williams", emoji: "🦸"),
+    ]
 }

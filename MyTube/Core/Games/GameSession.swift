@@ -1,56 +1,90 @@
 import Foundation
 import SwiftUI
 
-/// Juegos disponibles en la sección Juegos (iPhone y CarPlay).
+/// Juegos y experiencias de voz (iPhone y CarPlay).
 enum GameKind: String, CaseIterable, Identifiable, Sendable {
-    case hangman, radio, song, trivia, words, karaoke
-
-    /// Juegos de la sección Juegos (el karaoke tiene su propia sección).
-    static var games: [GameKind] { allCases.filter { $0 != .karaoke } }
+    case trivia, millionaire, genie, hangman, song, film, radio, animals, ispy, boom, rps, words
+    case karaoke, assistant
 
     var id: String { rawValue }
 
+    /// Juegos de la sección Juegos (karaoke y el asistente tienen su propio acceso).
+    static var games: [GameKind] { allCases.filter { $0 != .karaoke && $0 != .assistant } }
+
     var title: String {
         switch self {
-        case .hangman: String(localized: "Ahorcado")
-        case .radio: String(localized: "Adivina la radio")
-        case .song: String(localized: "Adivina la canción")
         case .trivia: String(localized: "Trivia en familia")
+        case .millionaire: String(localized: "Camino al millón")
+        case .genie: String(localized: "Genio adivino")
+        case .hangman: String(localized: "Ahorcado")
+        case .song: String(localized: "Adivina la canción")
+        case .film: String(localized: "Film Quiz")
+        case .radio: String(localized: "Adivina la radio")
+        case .animals: String(localized: "Detective de animales")
+        case .ispy: String(localized: "Veo veo")
+        case .boom: String(localized: "Boom")
+        case .rps: String(localized: "Piedra, papel o tijera")
         case .words: String(localized: "Palabras encadenadas")
         case .karaoke: String(localized: "Karaoke")
+        case .assistant: String(localized: "Lets Go")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .hangman: String(localized: "Di letras hasta descubrir la palabra")
-        case .radio: String(localized: "¿De qué país es la emisora?")
+        case .trivia: String(localized: "Gira la ruleta y responde")
+        case .millionaire: String(localized: "15 preguntas y 3 comodines")
+        case .genie: String(localized: "Piensa en un personaje y lo adivino")
+        case .hangman: String(localized: "Di letras antes de que se complete el dibujo")
         case .song: String(localized: "15 segundos para reconocerla")
-        case .trivia: String(localized: "Preguntas para todo el auto")
-        case .words: String(localized: "Encadena palabras contra My Tube")
+        case .film: String(localized: "Adivina la película por su música")
+        case .radio: String(localized: "¿De qué país es la emisora?")
+        case .animals: String(localized: "Pistas, sonidos y 10 animales")
+        case .ispy: String(localized: "Una cosita que empieza con…")
+        case .boom: String(localized: "Cálculo mental a contrarreloj")
+        case .rps: String(localized: "Al mejor de 5 contra el asistente")
+        case .words: String(localized: "Encadena palabras contra el asistente")
         case .karaoke: String(localized: "Canta cualquier canción de Apple Music")
+        case .assistant: String(localized: "Abre apps y juegos con tu voz")
         }
     }
 
-    var symbol: String {
+    /// Nombres alternativos para abrir el juego por voz.
+    var aliases: [String] {
         switch self {
-        case .hangman: "textformat.abc"
-        case .radio: "globe.americas.fill"
-        case .song: "music.note"
-        case .trivia: "questionmark.bubble.fill"
-        case .words: "link"
-        case .karaoke: "music.mic"
+        case .trivia: ["trivia", "preguntados", "preguntas", "ruleta", "quiz"]
+        case .millionaire: ["millonario", "millon", "camino al millon", "millionaire", "million"]
+        case .genie: ["genio", "adivino", "akinator", "adivina el personaje", "personaje", "genie", "mind genie"]
+        case .hangman: ["ahorcado", "el ahorcado", "hangman"]
+        case .song: ["adivina la cancion", "cancion", "canciones", "guess the song", "song"]
+        case .film: ["film quiz", "peliculas", "pelicula", "bandas sonoras", "movie", "movies", "film"]
+        case .radio: ["adivina la radio", "guess the radio"]
+        case .animals: ["detective de animales", "animales", "animal detective", "animals"]
+        case .ispy: ["veo veo", "i spy", "ispy"]
+        case .boom: ["boom", "bum", "calculo", "matematicas", "tablas", "math"]
+        case .rps: ["piedra papel o tijera", "piedra papel tijera", "piedra", "rock paper scissors", "rock paper"]
+        case .words: ["palabras encadenadas", "encadenadas", "word chain", "words"]
+        case .karaoke: ["karaoke", "cantar", "sing"]
+        case .assistant: []
         }
     }
 
     var colorHexes: [String] {
         switch self {
-        case .hangman: ["#5B6CFF", "#3A2FB8"]
-        case .radio: ["#FF7A45", "#C2187A"]
+        case .trivia: ["#7B5CFF", "#3A2FB8"]
+        case .millionaire: ["#1B2A6B", "#0A0F2E"]
+        case .genie: ["#8E2DE2", "#4A00E0"]
+        case .hangman: ["#5B6CFF", "#2B2F8F"]
         case .song: ["#FF4FA3", "#B05CFF"]
-        case .trivia: ["#34C759", "#0F8A6B"]
-        case .words: ["#3FD0FF", "#1E6FD9"]
+        case .film: ["#2C2C2E", "#000000"]
+        case .radio: ["#FF7A45", "#C2187A"]
+        case .animals: ["#34C759", "#0F7A4E"]
+        case .ispy: ["#3FD0FF", "#1E6FD9"]
+        case .boom: ["#FF453A", "#FF9F0A"]
+        case .rps: ["#FFB340", "#FF6A00"]
+        case .words: ["#00C7BE", "#0A7D8C"]
         case .karaoke: ["#FF3B6B", "#FF9F0A"]
+        case .assistant: ["#F23D5C", "#7B2FF7"]
         }
     }
 
@@ -61,12 +95,20 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
     @MainActor
     func makeGame() -> any VoiceGame {
         switch self {
-        case .hangman: return HangmanGame()
-        case .radio: return RadioGuessGame()
-        case .song: return SongGuessGame()
         case .trivia: return TriviaGame()
+        case .millionaire: return MillionaireGame()
+        case .genie: return GenieGame()
+        case .hangman: return HangmanGame()
+        case .song: return SongGuessGame()
+        case .film: return FilmQuizGame()
+        case .radio: return RadioGuessGame()
+        case .animals: return AnimalDetectiveGame()
+        case .ispy: return ISpyGame()
+        case .boom: return BoomGame()
+        case .rps: return RockPaperScissorsGame()
         case .words: return WordChainGame()
         case .karaoke: return KaraokeGame()
+        case .assistant: return AssistantGame()
         }
     }
 }
@@ -77,13 +119,39 @@ protocol VoiceGame {
     func play(_ session: GameSession) async throws
 }
 
+/// Ilustración en vivo de cada juego (iPhone y CarPlay).
+enum GameVisual: Equatable {
+    case none
+    case hangman(misses: Int, maxMisses: Int)
+    /// Ruleta de categorías: `spin` cambia en cada giro para animar; `selected` es donde se detiene.
+    case wheel(slices: [WheelSlice], selected: Int, spin: Int)
+    /// Cuenta regresiva hasta `deadline`.
+    case countdown(deadline: Date, total: Double)
+    /// Escalera de premios: nivel actual (0…14) y niveles seguros.
+    case ladder(level: Int)
+    /// Dos jugadas enfrentadas (piedra, papel o tijera).
+    case duel(player: String?, cpu: String?)
+    /// Emoji grande (animales, pistas, resultados).
+    case emoji(String)
+    /// Bola de cristal con la confianza del genio (0…1).
+    case crystal(confidence: Double)
+    /// Pistas reveladas.
+    case clues([String])
+}
+
+struct WheelSlice: Equatable, Hashable {
+    let name: String
+    let symbol: String
+    let colorHex: String
+}
+
 /// Estado de una partida, compartido por la pantalla del iPhone y la de CarPlay.
 @MainActor
 final class GameSession: ObservableObject, Identifiable {
     let id = UUID()
     let kind: GameKind
     let language: GameLanguage
-    /// Dónde se inició (para abrir el karaoke en la misma pantalla).
+    /// Dónde se inició (para abrir el karaoke o una app en la misma pantalla).
     let origin: KaraokePick.Origin
     let voice = VoiceEngine()
 
@@ -91,6 +159,7 @@ final class GameSession: ObservableObject, Identifiable {
     @Published var detail = ""
     @Published var options: [String] = []
     @Published var score = ""
+    @Published var visual: GameVisual = .none
     @Published private(set) var isFinished = false
     /// Canción elegida en el karaoke: el reproductor (iPhone o CarPlay) la abre.
     @Published var karaokePick: KaraokePick? {
@@ -131,16 +200,44 @@ final class GameSession: ObservableObject, Identifiable {
         isFinished = true
         options = []
         voice.stop()
+        SoundFX.shared.stop()
     }
 
     // MARK: - API para los juegos
 
     func t(_ es: String, _ en: String) -> String { language.t(es, en) }
 
+    /// Frase al azar para que el asistente no suene repetitivo.
+    func pick(_ es: [String], _ en: [String]) -> String {
+        (language == .es ? es : en).randomElement() ?? ""
+    }
+
     func say(_ text: String) async throws {
         try Task.checkCancellation()
         await voice.speak(text)
         try Task.checkCancellation()
+    }
+
+    func sfx(_ effect: SoundFX.Effect) async throws {
+        try Task.checkCancellation()
+        await SoundFX.shared.play(effect)
+        try Task.checkCancellation()
+    }
+
+    /// Celebra un acierto con sonido y una frase variada.
+    func cheer(_ extra: String = "") async throws {
+        try await sfx(.correct)
+        let base = pick(["¡Correcto!", "¡Eso es!", "¡Muy bien!", "¡Exacto!", "¡Bravo!", "¡Lo tienes!"],
+                        ["Correct!", "That's it!", "Nice!", "Exactly!", "Well done!", "You got it!"])
+        try await say(extra.isEmpty ? base : "\(base) \(extra)")
+    }
+
+    /// Lamenta un error con sonido y una frase variada.
+    func groan(_ extra: String = "") async throws {
+        try await sfx(.wrong)
+        let base = pick(["¡Uy, no!", "Casi…", "Esa no era.", "¡Nooo!", "Incorrecto."],
+                        ["Oops, no!", "So close…", "Not that one.", "Nope!", "Incorrect."])
+        try await say(extra.isEmpty ? base : "\(base) \(extra)")
     }
 
     /// Dice la pregunta y escucha. Entiende "repetir" y "salir" en cualquier momento.
@@ -162,6 +259,12 @@ final class GameSession: ObservableObject, Identifiable {
         }
     }
 
+    /// Pregunta de sí o no. Devuelve nil si no se entendió.
+    func confirm(_ prompt: String, timeout: TimeInterval = 7) async throws -> Bool? {
+        guard let answer = try await ask(prompt, timeout: timeout) else { return nil }
+        return GameText.yesNo(from: answer, language: language)
+    }
+
     /// Botón "Repetir" en pantalla (iPhone o CarPlay).
     func repeatPrompt() {
         voice.submit(t("repetir", "repeat"))
@@ -174,13 +277,13 @@ final class GameSession: ObservableObject, Identifiable {
     }
 
     private var quitWords: Set<String> {
-        language == .es ? ["salir", "terminar", "termina", "parar", "para", "basta", "fin", "adios"]
+        language == .es ? ["salir", "terminar", "termina", "parar", "basta", "fin", "adios", "salir del juego"]
                         : ["quit", "stop", "exit", "end game", "goodbye", "bye"]
     }
 
     private var repeatWords: Set<String> {
-        language == .es ? ["repetir", "repite", "otra vez", "como", "que", "no escuche"]
-                        : ["repeat", "again", "say again", "what", "pardon", "sorry"]
+        language == .es ? ["repetir", "repite", "otra vez", "como", "que", "no escuche", "repite la pregunta"]
+                        : ["repeat", "again", "say again", "what", "pardon", "sorry", "repeat the question"]
     }
 }
 
@@ -190,8 +293,6 @@ final class GameCenter: ObservableObject {
     static let shared = GameCenter()
 
     @Published private(set) var active: GameSession?
-    /// Juego pedido por Siri / Atajos para abrir en el iPhone.
-    @Published var pendingLaunch: GameKind?
     /// Canción de karaoke lista para reproducir.
     @Published var karaokeToPlay: KaraokePick?
 

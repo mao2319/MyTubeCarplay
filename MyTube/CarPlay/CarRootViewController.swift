@@ -150,10 +150,11 @@ struct CarGameView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: "#1C1C1E"), .black], startPoint: .top, endPoint: .bottom)
+            GameBackdrop(kind: session.kind)
             GameStageView(session: session, voice: session.voice, isCar: true)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 14)
+            SiriEdgeGlow(voice: session.voice)
         }
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
@@ -170,7 +171,7 @@ struct CarIdleView: View {
                     .font(.system(size: 56, weight: .semibold))
                     .foregroundStyle(LinearGradient(colors: [Color(hex: "#FF7A45"), Color(hex: "#C2187A")],
                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                Text("My Tube")
+                Text("Lets Go MyCar")
                     .font(.largeTitle.weight(.bold))
                     .foregroundStyle(.white)
                 Text("Toca Apps para elegir")

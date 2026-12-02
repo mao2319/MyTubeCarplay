@@ -108,3 +108,45 @@ enum GameText {
 
     static let optionLetters = ["A", "B", "C", "D"]
 }
+
+// MARK: - Sí / no y respuestas graduadas
+
+extension GameText {
+    /// Respuesta del jugador al Genio: 1 = sí, 0,75 = probablemente, 0,5 = no sé, 0,25 = probablemente no, 0 = no.
+    enum Graded: Double, Equatable {
+        case yes = 1, probably = 0.75, unknown = 0.5, probablyNot = 0.25, no = 0
+    }
+
+    static func yesNo(from raw: String, language: GameLanguage) -> Bool? {
+        switch graded(from: raw, language: language) {
+        case .yes, .probably: return true
+        case .no, .probablyNot: return false
+        default: return nil
+        }
+    }
+
+    static func graded(from raw: String, language: GameLanguage) -> Graded? {
+        let text = normalize(raw)
+        let table: [(Graded, [String])] = language == .es
+            ? [(.probablyNot, ["probablemente no", "creo que no", "tal vez no", "quizas no", "no creo", "casi no"]),
+               (.probably, ["probablemente", "creo que si", "tal vez", "quizas", "puede ser", "casi", "mas o menos"]),
+               (.unknown, ["no se", "ni idea", "no estoy seguro", "no lo se", "no sabria"]),
+               (.yes, ["si", "claro", "por supuesto", "correcto", "exacto", "afirmativo", "obvio", "sip", "aja", "dale", "listo", "vale", "ok"]),
+               (.no, ["no", "nop", "para nada", "negativo", "nunca", "nel"])]
+            : [(.probablyNot, ["probably not", "i don t think so", "maybe not", "not really"]),
+               (.probably, ["probably", "i think so", "maybe", "kind of", "sort of", "perhaps"]),
+               (.unknown, ["i don t know", "don t know", "no idea", "not sure", "dunno"]),
+               (.yes, ["yes", "yeah", "yep", "sure", "of course", "correct", "right", "absolutely", "ok", "okay"]),
+               (.no, ["no", "nope", "nah", "not at all", "never"])]
+        // Primero frases exactas, luego frases contenidas (las compuestas van antes que "si"/"no").
+        for (value, phrases) in table where phrases.contains(text) { return value }
+        for (value, phrases) in table {
+            for phrase in phrases where phrase.count > 2 && (text.hasPrefix(phrase + " ") || text.hasSuffix(" " + phrase) || text.contains(" \(phrase) ")) {
+                return value
+            }
+        }
+        if text.hasPrefix(language == .es ? "si " : "yes ") { return .yes }
+        if text.hasPrefix("no ") { return .no }
+        return nil
+    }
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "things": [
+    {"e":"💡","es":["farola","poste de luz","alumbrado"],"en":["streetlight","lamp post"],"c":["gris","gray"],"p":["a los lados de la calle","along the street"],"u":["iluminar la calle de noche","light the street at night"]},
+    {"e":"🪧","es":["valla","cartel","aviso","valla publicitaria"],"en":["billboard","sign"],"c":["de muchos colores","colorful"],"p":["junto a la carretera","by the highway"],"u":["mostrar anuncios","show ads"]},
+    {"e":"🌴","es":["palmera","palma"],"en":["palm tree","palm"],"c":["verde","green"],"p":["en lugares cálidos y playas","in warm places and beaches"],"u":["dar cocos y sombra","give coconuts and shade"]},
+    {"e":"🚪","es":["puerta"],"en":["door"],"c":["del color del auto","the color of the car"],"p":["a los lados del auto","on the sides of the car"],"u":["entrar y salir","get in and out"]},
+    {"e":"🔑","es":["llave","llaves"],"en":["key","keys"],"c":["plateado","silver"],"p":["cerca del conductor","near the driver"],"u":["abrir y encender el auto","unlock and start the car"]},
+    {"e":"📱","es":["celular","telefono","movil"],"en":["phone","cell phone","mobile"],"c":["negro","black"],"p":["en la mano o en el soporte","in a hand or on the mount"],"u":["llamar y ver mapas","call and see maps"]},
+    {"e":"🍼","es":["botella","botella de agua"],"en":["bottle","water bottle"],"c":["transparente","clear"],"p":["en el portavasos","in the cup holder"],"u":["tomar agua","drink water"]},
+    {"e":"🕶️","es":["gafas","lentes","gafas de sol"],"en":["sunglasses","glasses"],"c":["negro","black"],"p":["en la cara de alguien","on someone's face"],"u":["proteger los ojos del sol","protect eyes from the sun"]},
+    {"e":"🚧","es":["cono","conos"],"en":["traffic cone","cone"],"c":["naranja","orange"],"p":["en las obras de la vía","at road works"],"u":["avisar de un peligro","warn about danger"]},
+    {"e":"🌈","es":["arcoiris"],"en":["rainbow"],"c":["de siete colores","seven colors"],"p":["en el cielo después de llover","in the sky after rain"],"u":["alegrarnos el viaje","brighten the trip"]},
+    {"e":"⭐️","es":["estrella","estrellas"],"en":["star","stars"],"c":["blanco brillante","bright white"],"p":["en el cielo de noche","in the night sky"],"u":["brillar a lo lejos","shine far away"]},
+    {"e":"🏠","es":["casa","casas"],"en":["house","houses"],"c":["de muchos colores","many colors"],"p":["en los pueblos","in towns"],"u":["vivir","live in"]},
+    {"e":"🏢","es":["edificio","edificios"],"en":["building","buildings"],"c":["gris","gray"],"p":["en la ciudad","in the city"],"u":["vivir o trabajar en lo alto","live or work up high"]},
+    {"e":"🐕","es":["perro","perros"],"en":["dog","dogs"],"c":["café","brown"],"p":["en la calle o en un parque","on the street or in a park"],"u":["acompañar a las personas","keep people company"]},
+    {"e":"🛣️","es":["carretera","autopista","via"],"en":["road","highway"],"c":["gris","gray"],"p":["debajo de las llantas","under the tires"],"u":["llegar a nuestro destino","get where we're going"]},
+    {"e":"🧭","es":["brujula","gps","mapa"],"en":["map","gps","compass"],"c":["de colores","colorful"],"p":["en la pantalla del auto","on the car screen"],"u":["no perdernos","not get lost"]}
+  ]
+}

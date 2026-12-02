@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "films": [
+    {"es":"E.T., el extraterrestre","en":"E.T. the Extra-Terrestrial","q":"E.T. Flying Theme John Williams","e":"🚲"},
+    {"es":"Mamma Mia!","en":"Mamma Mia!","q":"Dancing Queen ABBA","e":"💃"},
+    {"es":"Mujer bonita","en":"Pretty Woman","q":"Oh Pretty Woman Roy Orbison","e":"👠"},
+    {"es":"Ghost: la sombra del amor","en":"Ghost","q":"Unchained Melody Righteous Brothers","e":"🏺"},
+    {"es":"Rocky III","en":"Rocky III","q":"Eye of the Tiger Survivor","e":"🐯"},
+    {"es":"Dirty Dancing","en":"Dirty Dancing","q":"The Time of My Life Bill Medley Jennifer Warnes","e":"🕺"},
+    {"es":"Footloose","en":"Footloose","q":"Footloose Kenny Loggins","e":"👟"},
+    {"es":"El guardaespaldas","en":"The Bodyguard","q":"I Will Always Love You Whitney Houston","e":"🎤"},
+    {"es":"Armageddon","en":"Armageddon","q":"I Don't Want to Miss a Thing Aerosmith","e":"☄️"},
+    {"es":"Up: una aventura de altura","en":"Up","q":"Married Life Michael Giacchino","e":"🎈"},
+    {"es":"Moana","en":"Moana","q":"How Far I'll Go Auli'i Cravalho","e":"🌊"},
+    {"es":"La La Land","en":"La La Land","q":"City of Stars La La Land","e":"🌃"},
+    {"es":"El gran showman","en":"The Greatest Showman","q":"This Is Me Keala Settle","e":"🎪"},
+    {"es":"Aladdín","en":"Aladdin","q":"A Whole New World Aladdin","e":"🧞"},
+    {"es":"La sirenita","en":"The Little Mermaid","q":"Under the Sea Little Mermaid","e":"🧜‍♀️"},
+    {"es":"La bella y la bestia","en":"Beauty and the Beast","q":"Beauty and the Beast Celine Dion Peabo Bryson","e":"🌹"},
+    {"es":"Mi villano favorito 2","en":"Despicable Me 2","q":"Happy Pharrell Williams","e":"🍌"},
+    {"es":"Spider-Man: un nuevo universo","en":"Spider-Man: Into the Spider-Verse","q":"Sunflower Post Malone Swae Lee","e":"🕷️"},
+    {"es":"Pulp Fiction","en":"Pulp Fiction","q":"Misirlou Dick Dale","e":"🍔"},
+    {"es":"El rey león","en":"The Lion King","q":"Hakuna Matata Lion King","e":"🐗"},
+    {"es":"Guardianes de la galaxia","en":"Guardians of the Galaxy","q":"Hooked on a Feeling Blue Swede","e":"🚀"},
+    {"es":"Los Picapiedra","en":"The Flintstones","q":"Meet the Flintstones B-52s","e":"🦴"}
+  ]
+}

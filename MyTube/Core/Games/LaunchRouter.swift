@@ -1,0 +1,112 @@
+import Foundation
+
+/// Lo que se puede abrir por voz ("Lets Go, abre YouTube"), Siri o Atajos.
+enum LaunchTarget: Equatable, Hashable {
+    case app(UUID)
+    case radio
+    case karaoke
+    case game(GameKind)
+
+    @MainActor
+    var title: String {
+        switch self {
+        case .app(let id): AppCatalogStore.shared.apps.first { $0.id == id }?.displayName ?? "App"
+        case .radio: String(localized: "Radio en vivo")
+        case .karaoke: GameKind.karaoke.title
+        case .game(let kind): kind.title
+        }
+    }
+
+    /// Identificador estable para Siri / Atajos.
+    var identifier: String {
+        switch self {
+        case .app(let id): "app:\(id.uuidString)"
+        case .radio: "radio"
+        case .karaoke: "karaoke"
+        case .game(let kind): "game:\(kind.rawValue)"
+        }
+    }
+
+    init?(identifier: String) {
+        if identifier == "radio" { self = .radio; return }
+        if identifier == "karaoke" { self = .karaoke; return }
+        if identifier.hasPrefix("app:"), let id = UUID(uuidString: String(identifier.dropFirst(4))) { self = .app(id); return }
+        if identifier.hasPrefix("game:"), let kind = GameKind(rawValue: String(identifier.dropFirst(5))) { self = .game(kind); return }
+        return nil
+    }
+
+    /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
+    @MainActor
+    static var all: [LaunchTarget] {
+        AppCatalogStore.shared.enabledApps.map { .app($0.id) } + [.radio, .karaoke] + GameKind.games.map { .game($0) }
+    }
+}
+
+/// Envía el destino a la pantalla correcta: CarPlay si está conectado (o si se pidió desde el auto), si no el iPhone.
+@MainActor
+final class LaunchRouter: ObservableObject {
+    static let shared = LaunchRouter()
+
+    /// Destino pendiente para el iPhone (lo abre el Home).
+    @Published var pendingPhone: LaunchTarget?
+
+    func route(_ target: LaunchTarget, origin: KaraokePick.Origin? = nil) {
+        let car = CarPlayCoordinator.shared
+        let toCar = origin == .car || (origin == nil && car.isConnected)
+        if toCar && car.isConnected {
+            car.launch(target)
+        } else {
+            pendingPhone = target
+        }
+    }
+}
+
+/// Interpreta órdenes de voz en español o inglés.
+enum LaunchCommand {
+    static let fillers: [String] = [
+        "lets go", "let s go", "lets", "oye", "hey", "por favor", "please",
+        "abre el juego", "abrir el juego", "abre la app", "abrir la app", "abreme", "abre", "abrir", "pon", "poner", "ponme",
+        "quiero jugar", "quiero escuchar", "quiero ver", "quiero", "jugar al", "jugar a", "jugar", "juega", "juego de", "juego",
+        "open the game", "open the app", "open", "play the game", "play", "start", "launch", "i want to", "game", "the", "el", "la", "al", "a",
+    ]
+
+    /// Normaliza y quita muletillas ("abre", "el", "play"…).
+    static func strip(_ raw: String) -> String {
+        var text = " " + GameText.normalize(raw) + " "
+        for filler in fillers.sorted(by: { $0.count > $1.count }) {
+            while text.contains(" \(filler) ") {
+                text = text.replacingOccurrences(of: " \(filler) ", with: " ")
+            }
+        }
+        return text.trimmingCharacters(in: .whitespaces)
+    }
+
+    static func parse(_ raw: String, apps: [LinkedApp]) -> LaunchTarget? {
+        let query = strip(raw)
+        guard !query.isEmpty else { return nil }
+
+        var candidates: [(LaunchTarget, [String])] = []
+        for app in apps {
+            let host = app.host.replacingOccurrences(of: "www.", with: "").replacingOccurrences(of: "m.", with: "")
+            let base = host.split(separator: ".").first.map(String.init) ?? host
+            candidates.append((.app(app.id), [app.displayName, base] + Array(app.names.values)))
+        }
+        candidates.append((.radio, ["radio", "radio en vivo", "emisoras", "estaciones", "live radio", "stations"]))
+        candidates.append((.karaoke, GameKind.karaoke.aliases + [GameKind.karaoke.title]))
+        for kind in GameKind.games {
+            candidates.append((.game(kind), kind.aliases + [kind.title]))
+        }
+
+        // Coincidencia exacta primero, luego la más larga contenida en la frase.
+        var best: (LaunchTarget, Int)?
+        for (target, names) in candidates {
+            for name in names.map(strip) where !name.isEmpty {
+                if query == name { return target }
+                if (" " + query + " ").contains(" " + name + " ") || (name.count >= 4 && query.contains(name)) {
+                    if name.count > (best?.1 ?? 0) { best = (target, name.count) }
+                }
+            }
+        }
+        return best?.0
+    }
+}

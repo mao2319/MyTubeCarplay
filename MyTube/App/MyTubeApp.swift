@@ -8,7 +8,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         AudioSessionManager.configure()
+        Task { @MainActor in
+            _ = PurchaseStore.shared
+            await KnowledgeSync.shared.syncIfNeeded()
+            MyTubeShortcuts.updateAppShortcutParameters()
+        }
         return true
+    }
+
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in NotificationManager.shared.didRegister(token: deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        // Sin la capacidad de notificaciones push (cuenta gratuita o sideload) el registro falla: se ignora.
     }
 
     func application(_ application: UIApplication,

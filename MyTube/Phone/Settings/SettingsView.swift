@@ -1,13 +1,23 @@
+import AVFoundation
+import StoreKit
 import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var directory: RadioDirectory
+    @ObservedObject private var store = PurchaseStore.shared
+    @ObservedObject private var knowledge = KnowledgeSync.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
+    @State private var showPaywall = false
+    @State private var manageSubscriptions = false
+    @State private var showRedeem = false
 
     var body: some View {
         NavigationStack {
             Form {
+                premiumSection
+
                 Section {
                     NavigationLink {
                         AdminGate { AdminAppsView() }
@@ -25,16 +35,25 @@ struct SettingsView: View {
                     Text("Protegido con Face ID o el código del iPhone.")
                 }
 
+                assistantSection
+
                 Section("Sonido") {
                     NavigationLink {
-                        EqualizerView()
+                        if store.canUseEqualizer { EqualizerView() } else { PaywallView() }
                     } label: {
                         HStack {
                             SettingsRow(title: "Ecualizador", systemImage: "slider.vertical.3", tint: .pink)
                             Spacer()
-                            Text(settings.equalizer.isEnabled ? currentPresetName : String(localized: "Desactivado"))
-                                .foregroundStyle(.secondary)
+                            if store.canUseEqualizer {
+                                Text(settings.equalizer.isEnabled ? currentPresetName : String(localized: "Desactivado"))
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                            }
                         }
+                    }
+                    Toggle(isOn: $settings.soundEffects) {
+                        SettingsRow(title: "Efectos de sonido en juegos", systemImage: "speaker.wave.2.fill", tint: .orange)
                     }
                 }
 
@@ -54,21 +73,6 @@ struct SettingsView: View {
                     Text("Apariencia")
                 } footer: {
                     Text("Efecto de luz animada, como el de Siri, alrededor del video.")
-                }
-
-                Section {
-                    Picker(selection: $settings.gameLanguage) {
-                        Text("Automático (\(GameLanguage.device.displayName))").tag(GameLanguage?.none)
-                        ForEach(GameLanguage.allCases) { language in
-                            Text(language.displayName).tag(GameLanguage?.some(language))
-                        }
-                    } label: {
-                        SettingsRow(title: "Idioma de los juegos", systemImage: "character.bubble.fill", tint: .green)
-                    }
-                } header: {
-                    Text("Juegos")
-                } footer: {
-                    Text("Voz, reconocimiento y preguntas de los juegos. Por defecto, el idioma del iPhone.")
                 }
 
                 Section("Radio") {
@@ -107,11 +111,47 @@ struct SettingsView: View {
                 } header: {
                     Text("CarPlay")
                 } footer: {
-                    Text("Vertical muestra la web como en el iPhone, en una columna centrada. Automática usa toda la pantalla y sigue su orientación si rota. iOS solo muestra My Tube en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan.")
+                    Text("Vertical muestra la web como en el iPhone, en una columna centrada. Automática usa toda la pantalla y sigue su orientación si rota. iOS solo muestra la app en el auto si se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan.")
+                }
+
+                Section {
+                    NavigationLink { PrivacyDataView() } label: {
+                        SettingsRow(title: "Privacidad y datos", systemImage: "hand.raised.fill", tint: .blue)
+                    }
+                } header: {
+                    Text("Privacidad")
+                } footer: {
+                    Text("Política de privacidad, términos, permisos, notificaciones y eliminar tus datos.")
                 }
 
                 Section {
                     LabeledContent("Versión", value: Bundle.main.versionString)
+                    Button {
+                        Task { await knowledge.sync() }
+                    } label: {
+                        HStack {
+                            SettingsRow(title: "Actualizar contenido de juegos", systemImage: "arrow.triangle.2.circlepath", tint: .cyan)
+                            Spacer()
+                            if knowledge.isSyncing { ProgressView() }
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                    if let lastSync = knowledge.lastSync {
+                        LabeledContent("Última actualización", value: lastSync.formatted(date: .abbreviated, time: .shortened))
+                    }
+                    Link(destination: URL(string: "mailto:\(AppInfo.supportEmail)")!) {
+                        SettingsRow(title: "Soporte y sugerencias", systemImage: "envelope.fill", tint: .blue)
+                    }
+                    Button {
+                        requestReview()
+                    } label: {
+                        SettingsRow(title: "Calificar la app", systemImage: "star.fill", tint: .yellow)
+                    }
+                    .foregroundStyle(.primary)
+                } header: {
+                    Text("Acerca de")
+                } footer: {
+                    Text("Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Los juegos se actualizan desde el portal de Lets Go MyCar sin nuevas versiones de la app.")
                 }
             }
             .navigationTitle("Configuración")
@@ -121,6 +161,78 @@ struct SettingsView: View {
                     Button("Listo") { dismiss() }
                 }
             }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
+            .manageSubscriptionsSheet(isPresented: $manageSubscriptions)
+            .offerCodeRedemption(isPresented: $showRedeem)
+        }
+    }
+
+    private var premiumSection: some View {
+        Section {
+            Button { showPaywall = true } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(LinearGradient(colors: [Color(hex: "#FFB340"), Color(hex: "#F23D5C")], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Lets Go MyCar Premium").font(.headline)
+                        Text(store.statusText).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+            }
+            .foregroundStyle(.primary)
+            if case .premium = store.access {
+                Button("Gestionar suscripción") { manageSubscriptions = true }
+            }
+            Button("Restaurar compras") { Task { await store.restore() } }
+            Button("Canjear código de oferta") { showRedeem = true }
+        }
+    }
+
+    private var assistantSection: some View {
+        Section {
+            Picker(selection: $settings.gameLanguage) {
+                Text("Automático (\(GameLanguage.device.displayName))").tag(GameLanguage?.none)
+                ForEach(GameLanguage.allCases) { language in
+                    Text(language.displayName).tag(GameLanguage?.some(language))
+                }
+            } label: {
+                SettingsRow(title: "Idioma del asistente", systemImage: "character.bubble.fill", tint: .green)
+            }
+            Picker(selection: $settings.voiceGender) {
+                Text("Mujer").tag(VoiceGender.female)
+                Text("Hombre").tag(VoiceGender.male)
+            } label: {
+                SettingsRow(title: "Voz", systemImage: "person.wave.2.fill", tint: .indigo)
+            }
+            NavigationLink {
+                VoicePickerView(language: GameLanguage.current)
+            } label: {
+                HStack {
+                    SettingsRow(title: "Elegir voz", systemImage: "waveform", tint: .purple)
+                    Spacer()
+                    Text(VoiceCatalog.voice(for: GameLanguage.current)?.name ?? "").foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            VStack(alignment: .leading) {
+                SettingsRow(title: "Velocidad de la voz", systemImage: "gauge.with.dots.needle.67percent", tint: .teal)
+                Slider(value: $settings.voiceRate, in: 0.8...1.2, step: 0.05) {
+                    Text("Velocidad de la voz")
+                } minimumValueLabel: {
+                    Image(systemName: "tortoise.fill")
+                } maximumValueLabel: {
+                    Image(systemName: "hare.fill")
+                }
+            }
+        } header: {
+            Text("Asistente de voz")
+        } footer: {
+            Text("Idioma, voz y preguntas del asistente y los juegos. Por defecto, el idioma del iPhone. Para voces más naturales, descarga voces «Mejorada» o «Premium» en Ajustes › Accesibilidad › Contenido leído › Voces.")
         }
     }
 
@@ -170,5 +282,61 @@ extension Bundle {
         let version = infoDictionary?["CFBundleShortVersionString"] as? String ?? "–"
         let build = infoDictionary?["CFBundleVersion"] as? String ?? "–"
         return "\(version) (\(build))"
+    }
+}
+
+/// Lista de voces del idioma con vista previa. "Automática" usa la mejor voz del género elegido.
+struct VoicePickerView: View {
+    let language: GameLanguage
+    @EnvironmentObject private var settings: AppSettings
+    @State private var synthesizer = AVSpeechSynthesizer()
+
+    var body: some View {
+        List {
+            Section {
+                row(title: String(localized: "Automática (la más natural)"), subtitle: nil, selected: settings.voiceIdentifiers[language.rawValue] == nil) {
+                    settings.voiceIdentifiers[language.rawValue] = nil
+                    preview(VoiceCatalog.best(for: language, gender: settings.voiceGender))
+                }
+            }
+            Section {
+                ForEach(VoiceCatalog.voices(for: language), id: \.identifier) { voice in
+                    row(title: voice.name,
+                        subtitle: [VoiceCatalog.genderLabel(voice), VoiceCatalog.regionLabel(voice), VoiceCatalog.qualityLabel(voice)]
+                            .filter { !$0.isEmpty }.joined(separator: " · "),
+                        selected: settings.voiceIdentifiers[language.rawValue] == voice.identifier) {
+                        settings.voiceIdentifiers[language.rawValue] = voice.identifier
+                        preview(voice)
+                    }
+                }
+            } header: {
+                Text("Voces instaladas")
+            } footer: {
+                Text("Descarga más voces en Ajustes › Accesibilidad › Contenido leído › Voces. Las voces de Siri no están disponibles para otras apps.")
+            }
+        }
+        .navigationTitle("Elegir voz")
+    }
+
+    private func row(title: String, subtitle: String?, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(.primary)
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                Image(systemName: "play.circle").foregroundStyle(.secondary)
+                if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }
+        }
+    }
+
+    private func preview(_ voice: AVSpeechSynthesisVoice?) {
+        synthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: language.t("¡Hola! Soy tu asistente. ¿Listos para jugar?", "Hi! I'm your assistant. Ready to play?"))
+        utterance.voice = voice
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(settings.voiceRate)
+        synthesizer.speak(utterance)
     }
 }

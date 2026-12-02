@@ -112,6 +112,13 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             """, completionHandler: nil)
     }
 
+    /// Adelanta o retrocede el video (controles nativos).
+    func seek(by seconds: Double) {
+        webView.evaluateJavaScript("""
+            (function(){var v=document.querySelector('video'); if(!v) return; v.currentTime=Math.max(0, v.currentTime + (\(seconds)));})();
+            """, completionHandler: nil)
+    }
+
     /// Hace clic en el elemento que está en el centro de la vista (cursor de CarPlay).
     func clickCenter() {
         webView.evaluateJavaScript("""

@@ -9,6 +9,8 @@ final class VoiceEngine: NSObject, ObservableObject {
 
     @Published private(set) var activity: Activity = .idle
     @Published private(set) var partialTranscript = ""
+    /// Nivel de la voz del usuario (0…1) para animar la esfera tipo Siri.
+    @Published private(set) var level: Float = 0
     /// false si no hay permiso de micrófono/voz: el juego sigue con respuestas tocadas o escritas.
     @Published private(set) var speechAvailable = false
 
@@ -50,9 +52,8 @@ final class VoiceEngine: NSObject, ObservableObject {
         stopListening(result: nil)
         guard !text.isEmpty else { return }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: language.localeIdentifier)
-            ?? AVSpeechSynthesisVoice(language: language.fallbackLocaleIdentifier)
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        utterance.voice = VoiceCatalog.voice(for: language)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(min(1.2, max(0.8, AppSettings.shared.voiceRate)))
         utterance.postUtteranceDelay = 0.1
         activity = .speaking
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -113,7 +114,9 @@ final class VoiceEngine: NSObject, ObservableObject {
         let input = audioEngine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { return }
-        Self.installTap(on: input, format: format, request: request)
+        Self.installTap(on: input, format: format, request: request) { [weak self] value in
+            Task { @MainActor in self?.level = value }
+        }
         tapInstalled = true
         audioEngine.prepare()
         do {
@@ -155,6 +158,7 @@ final class VoiceEngine: NSObject, ObservableObject {
             tapInstalled = false
         }
         request?.endAudio(); request = nil
+        level = 0
         task?.cancel(); task = nil
         if let continuation = listenContinuation {
             listenContinuation = nil
@@ -171,10 +175,16 @@ final class VoiceEngine: NSObject, ObservableObject {
     }
 
     nonisolated private static func installTap(on input: AVAudioInputNode, format: AVAudioFormat,
-                                               request: SFSpeechAudioBufferRecognitionRequest) {
+                                               request: SFSpeechAudioBufferRecognitionRequest,
+                                               onLevel: @escaping @Sendable (Float) -> Void) {
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
             request.append(buffer)
+            guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+            var sum: Float = 0
+            for i in 0..<Int(buffer.frameLength) { sum += samples[i] * samples[i] }
+            let rms = (sum / Float(buffer.frameLength)).squareRoot()
+            onLevel(min(1, rms * 12))
         }
     }
 
