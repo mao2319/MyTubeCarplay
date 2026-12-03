@@ -319,6 +319,10 @@ final class NavigationEngine: NSObject, ObservableObject {
             return
         }
         let spacing = rewards.spacing
+        guard route.polyline.pointCount > 1 else {
+            collectibles = []
+            return
+        }
         let points = route.polyline.points()
         var items: [Collectible] = []
         var accumulated: CLLocationDistance = 0
@@ -519,6 +523,7 @@ final class NavigationEngine: NSObject, ObservableObject {
 
     private func distanceFromRoute(_ location: CLLocation, _ route: MKRoute) -> CLLocationDistance {
         let point = MKMapPoint(location.coordinate)
+        guard route.polyline.pointCount > 1 else { return 0 }
         let points = route.polyline.points()
         var best = CLLocationDistance.greatestFiniteMagnitude
         for i in 1..<route.polyline.pointCount {

@@ -71,7 +71,14 @@ enum CameraClusters {
     private static func isNear(_ coordinate: CLLocationCoordinate2D, _ points: [MKMapPoint]) -> Bool {
         guard points.count > 1 else { return false }
         let target = MKMapPoint(coordinate)
-        for i in 1..<points.count where NavigationEngine.distance(from: target, toSegment: points[i - 1], points[i]) <= routeReach { return true }
+        let margin = routeReach * MKMapPointsPerMeterAtLatitude(coordinate.latitude) * 1.1
+        for i in 1..<points.count {
+            let a = points[i - 1], b = points[i]
+            // Descarte rápido antes del cálculo exacto (las rutas tienen miles de puntos).
+            if target.x < min(a.x, b.x) - margin || target.x > max(a.x, b.x) + margin { continue }
+            if target.y < min(a.y, b.y) - margin || target.y > max(a.y, b.y) + margin { continue }
+            if NavigationEngine.distance(from: target, toSegment: a, b) <= routeReach { return true }
+        }
         return false
     }
 }

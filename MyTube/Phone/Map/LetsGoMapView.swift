@@ -106,8 +106,9 @@ struct LetsGoMapView: View {
                             showsTraffic: store.showTraffic))
         .mapControls { MapScaleView() }
         .onMapCameraChange(frequency: .continuous) { context in
-            cameraHeading = context.camera.heading
-            cameraPitch = context.camera.pitch
+            // Solo cambios visibles: en cada cuadro del zoom se redibujaría todo el mapa.
+            if abs(cameraHeading - context.camera.heading) > 2 { cameraHeading = context.camera.heading }
+            if abs(cameraPitch - context.camera.pitch) > 5 { cameraPitch = context.camera.pitch }
         }
         .onMapCameraChange(frequency: .onEnd) { context in
             mapHeight = context.camera.distance
@@ -188,9 +189,16 @@ struct LetsGoMapView: View {
         }
     }
 
+    /// Con una ruta larga hay cientos: solo las cercanas y con el mapa acercado.
+    private var visibleCollectibles: [Collectible] {
+        guard mapHeight < 4_500, let location = engine.location else { return [] }
+        let near = engine.collectibles.filter { RoadFeatures.distance($0.coordinate, location) < 2_000 }
+        return Array(near.prefix(20))
+    }
+
     @MapContentBuilder
     private var collectiblesContent: some MapContent {
-        ForEach(engine.collectibles) { item in
+        ForEach(visibleCollectibles) { item in
             Annotation("", coordinate: item.coordinate, anchor: .center) {
                 CollectibleView(kind: item.kind)
             }
