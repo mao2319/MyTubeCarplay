@@ -1,5 +1,6 @@
 "NSLocationWhenInUseUsageDescription" = "Lets Go MyCar uses your location to guide you in Lets Go Map, alert you about nearby places and reports, and show radio stations in your city.";
 "NSMotionUsageDescription" = "Lets Go MyCar detects whether the vehicle is moving to pause video for safety.";
 "NSFaceIDUsageDescription" = "Face ID protects the Lets Go MyCar administration module.";
-"NSMicrophoneUsageDescription" = "Lets Go MyCar uses the microphone so you can play games with your voice in the car.";
-"NSSpeechRecognitionUsageDescription" = "Lets Go MyCar recognizes your voice to understand your answers in games.";
+"NSMicrophoneUsageDescription" = "Lets Go MyCar uses the microphone to listen to the assistant (“Go” or “Lets Go”), play voice games and record voice notes.";
+"NSSpeechRecognitionUsageDescription" = "Lets Go MyCar recognizes your voice to understand your requests, calculations and answers.";
+"NSCalendarsFullAccessUsageDescription" = "Lets Go MyCar shows your events of the day in Calendar. They are never sent to a server.";
