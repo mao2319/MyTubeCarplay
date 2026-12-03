@@ -60,10 +60,18 @@ final class LetsGoCloud: ObservableObject {
 
     func start() {
         guard isConfigured, loop == nil else { return }
+        restorePins()
+        // La identidad se conoce aunque no haya señal: así se reconoce mi solicitud de ayuda.
+        if userId == nil, let saved = KeychainStore.load(account: "letsgo.auth"),
+           let stored = try? JSONDecoder().decode(StoredSession.self, from: saved) {
+            refreshToken = stored.refreshToken
+            userId = stored.userId
+        }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.tick()
-                try? await Task.sleep(for: .seconds(8))
+                let waitingForGPS = NavigationEngine.shared.location == nil
+                try? await Task.sleep(for: .seconds(waitingForGPS ? 1 : 8))
             }
         }
     }
@@ -79,7 +87,8 @@ final class LetsGoCloud: ObservableObject {
         guard let location = NavigationEngine.shared.location else { return }
         do {
             _ = try await token()
-            if MapStore.shared.shareLocation { try await publishPosition(location) }
+            // Si falla publicar la posición, igual se cargan los reportes.
+            if MapStore.shared.shareLocation { try? await publishPosition(location) }
             try await refresh(around: location.coordinate)
             try await checkGreetings()
             await refreshHelpChats()
@@ -87,6 +96,7 @@ final class LetsGoCloud: ObservableObject {
             lastError = nil
         } catch {
             lastError = error.localizedDescription
+            removeExpiredPins()
         }
     }
 
@@ -103,21 +113,34 @@ final class LetsGoCloud: ObservableObject {
 
     // MARK: - Sesión anónima
 
+    private var tokenTask: Task<String, Error>?
+
+    /// Una sola renovación a la vez: dos en paralelo con la misma sesión la invalidarían.
     private func token() async throws -> String {
         if let accessToken, tokenExpiry.timeIntervalSinceNow > 60 { return accessToken }
+        if let tokenTask { return try await tokenTask.value }
+        let task = Task { try await self.renewSession() }
+        tokenTask = task
+        defer { tokenTask = nil }
+        return try await task.value
+    }
+
+    private func renewSession() async throws -> String {
         if refreshToken == nil, let saved = KeychainStore.load(account: "letsgo.auth"),
            let stored = try? JSONDecoder().decode(StoredSession.self, from: saved) {
             refreshToken = stored.refreshToken
             userId = stored.userId
         }
         if let refreshToken {
-            if let session = try? await authRequest(path: "token?grant_type=refresh_token", body: ["refresh_token": refreshToken]) {
-                return accept(session)
+            do {
+                return accept(try await authRequest(path: "token?grant_type=refresh_token", body: ["refresh_token": refreshToken]))
+            } catch CloudError.sessionExpired {
+                // Solo si el servidor rechazó la sesión se crea otra. Con mala señal se conserva la identidad
+                // (si no, el conductor perdería su solicitud de ayuda y su chat).
             }
         }
         // Nueva sesión anónima (Supabase › Authentication › Allow anonymous sign-ins).
-        let session = try await authRequest(path: "signup", body: [:])
-        return accept(session)
+        return accept(try await authRequest(path: "signup", body: [:]))
     }
 
     private struct AuthResponse: Decodable {
@@ -156,6 +179,8 @@ final class LetsGoCloud: ObservableObject {
             if text.contains("anonymous_provider_disabled") || text.contains("Anonymous sign-ins are disabled") || text.contains("signup_disabled") {
                 throw CloudError.disabled
             }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if path.hasPrefix("token"), [400, 401, 403].contains(status) { throw CloudError.sessionExpired }
             throw CloudError.server("")
         }
         return try JSONDecoder().decode(AuthResponse.self, from: data)
@@ -164,11 +189,12 @@ final class LetsGoCloud: ObservableObject {
     // MARK: - REST
 
     enum CloudError: LocalizedError {
-        case notConfigured, disabled, server(String)
+        case notConfigured, disabled, sessionExpired, server(String)
         var errorDescription: String? {
             switch self {
             case .notConfigured: String(localized: "La comunidad de Lets Go Map aún no está configurada.")
             case .disabled: String(localized: "La comunidad aún no está activada. Inténtalo más tarde.")
+            case .sessionExpired: String(localized: "No se pudo conectar con la comunidad.")
             case .server(let message): message.isEmpty ? String(localized: "No se pudo conectar con la comunidad.") : message
             }
         }
@@ -216,7 +242,10 @@ final class LetsGoCloud: ObservableObject {
                 formatter.formatOptions = options
                 if let date = formatter.date(from: text) { return date }
             }
-            return Date()
+            // Microsegundos de Postgres: se ignora la fracción.
+            let plain = text.replacingOccurrences(of: "\\.[0-9]+", with: "", options: .regularExpression)
+            if let date = ISO8601DateFormatter().date(from: plain) { return date }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Fecha no válida"))
         }
         return d
     }()
@@ -249,22 +278,60 @@ final class LetsGoCloud: ObservableObject {
         let drivers = (try? Self.decoder.decode([NearbyDriver].self, from: driversData)) ?? []
         nearbyDrivers = drivers.filter { $0.id != userId && !blocked.contains($0.id) }
 
-        let span = 0.25 // ~25 km alrededor
         let pinsData = try await rest("rest/v1/letsgo_pins", query: [
             URLQueryItem(name: "select", value: "*"),
-            URLQueryItem(name: "latitude", value: "gte.\(center.latitude - span)"),
-            URLQueryItem(name: "latitude", value: "lte.\(center.latitude + span)"),
-            URLQueryItem(name: "longitude", value: "gte.\(center.longitude - span)"),
-            URLQueryItem(name: "longitude", value: "lte.\(center.longitude + span)"),
+            URLQueryItem(name: "or", value: Self.pinFilter(around: center, userId: userId)),
             URLQueryItem(name: "order", value: "created_at.desc"),
-            URLQueryItem(name: "limit", value: "200"),
+            URLQueryItem(name: "limit", value: "300"),
         ])
-        let loaded = ((try? Self.decoder.decode([MapPin].self, from: pinsData)) ?? []).filter { !blocked.contains($0.authorId) }
+        let loaded = try Self.decodePins(pinsData).filter { !blocked.contains($0.authorId) }
         let fresh = loaded.filter { !knownPinIds.contains($0.id) && $0.authorId != userId }
         let firstLoad = knownPinIds.isEmpty
         knownPinIds.formUnion(loaded.map(\.id))
         pins = loaded
+        savePins()
         if !firstLoad, !fresh.isEmpty { onNewPins?(fresh) }
+    }
+
+    /// Reportes a ~25 km, solicitudes de ayuda a ~110 km y las mías donde sea (aunque ya me haya movido).
+    static func pinFilter(around center: CLLocationCoordinate2D, userId: UUID?) -> String {
+        func box(_ span: Double) -> String {
+            let values = [center.latitude - span, center.latitude + span, center.longitude - span, center.longitude + span].map { String(format: "%.5f", locale: Locale(identifier: "en_US_POSIX"), $0) }
+            return "latitude.gte.\(values[0]),latitude.lte.\(values[1]),longitude.gte.\(values[2]),longitude.lte.\(values[3])"
+        }
+        var parts = ["and(\(box(0.25)))", "and(incident.eq.help,\(box(1)))"]
+        if let userId { parts.append("author_id.eq.\(userId.uuidString.lowercased())") }
+        return "(" + parts.joined(separator: ",") + ")"
+    }
+
+    private struct Lossy<T: Decodable>: Decodable {
+        let value: T?
+        init(from decoder: Decoder) { value = try? T(from: decoder) }
+    }
+
+    /// Un reporte que no se entienda no debe borrar los demás.
+    static func decodePins(_ data: Data) throws -> [MapPin] {
+        try decoder.decode([Lossy<MapPin>].self, from: data).compactMap(\.value)
+    }
+
+    // MARK: - Reportes guardados (se ven al abrir el mapa, aun antes de tener señal)
+
+    private static var pinsURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("letsgo-map/pins.json")
+    }
+
+    private func savePins() {
+        if let data = try? JSONEncoder().encode(pins) { try? data.write(to: Self.pinsURL, options: .atomic) }
+    }
+
+    private func restorePins() {
+        guard pins.isEmpty, let data = try? Data(contentsOf: Self.pinsURL),
+              let saved = try? JSONDecoder().decode([MapPin].self, from: data) else { return }
+        pins = saved.filter { $0.expiresAt > Date() }
+    }
+
+    private func removeExpiredPins() {
+        if pins.contains(where: { $0.expiresAt <= Date() }) { pins.removeAll { $0.expiresAt <= Date() } }
     }
 
     // MARK: - Publicar (reportes, mensajes, notas de voz)
@@ -371,6 +438,7 @@ final class LetsGoCloud: ObservableObject {
     func deletePin(_ pin: MapPin) async {
         _ = try? await rest("rest/v1/letsgo_pins", method: "DELETE", query: [URLQueryItem(name: "id", value: "eq.\(pin.id.uuidString)")])
         pins.removeAll { $0.id == pin.id }
+        savePins()
     }
 
     /// Descarga la nota de voz a un archivo temporal para reproducirla.
@@ -433,6 +501,7 @@ final class LetsGoCloud: ObservableObject {
         greetings = []
         knownPinIds = []
         helpMessages = [:]
+        try? FileManager.default.removeItem(at: Self.pinsURL)
     }
 
     // MARK: - Realtime (canales de la zona y del conductor)

@@ -1,5 +1,6 @@
 import CoreLocation
 import MapKit
+import SwiftUI
 import XCTest
 @testable import MyTube
 
@@ -488,5 +489,28 @@ final class DrivingCameraTests: XCTestCase {
         XCTAssertTrue(store.map3D)
         store.map3D = false
         XCTAssertFalse(MapStore(directory: dir).map3D)
+    }
+}
+
+@MainActor
+final class HelpPinPersistenceTests: XCTestCase {
+    func testFilterIncludesMineAndFarHelp() {
+        let me = UUID()
+        let filter = LetsGoCloud.pinFilter(around: .init(latitude: 4.6, longitude: -74.08), userId: me)
+        XCTAssertTrue(filter.contains("author_id.eq.\(me.uuidString.lowercased())"))
+        XCTAssertTrue(filter.contains("incident.eq.help"))
+        XCTAssertTrue(filter.contains("latitude.gte.4.35000"))
+    }
+
+    func testOneBadPinDoesNotRemoveOthers() throws {
+        let pin = """
+        {"id":"11111111-1111-1111-1111-111111111111","author_id":"33333333-3333-3333-3333-333333333333","author_name":"Puma","author_avatar":"🐯","kind":"incident","incident":"help","subtype":"flatTire","body":null,"audio_path":null,"latitude":4.6,"longitude":-74.08,"created_at":"2026-12-03T03:06:10.123456+00:00","expires_at":"2099-12-03T06:06:10.123456+00:00","confirmations":0,"dismissals":0,"hidden":false,"urgent":true}
+        """
+        let pins = try LetsGoCloud.decodePins(Data("[\(pin),{\"id\":5}]".utf8))
+        XCTAssertEqual(pins.count, 1)
+        XCTAssertEqual(pins[0].urgent, true)
+        XCTAssertGreaterThan(pins[0].expiresAt, Date())
+        let copy = try JSONDecoder().decode([MapPin].self, from: JSONEncoder().encode(pins))
+        XCTAssertEqual(copy.first?.incident, .help)
     }
 }
