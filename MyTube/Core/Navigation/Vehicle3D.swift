@@ -62,15 +62,16 @@ enum Vehicle3D {
     @MainActor private static var cache: [String: UIImage] = [:]
 
     @MainActor
-    static func image(for kind: VehicleKind, colorHex: String, size: CGFloat = 96) -> UIImage {
-        let key = "\(kind.rawValue)-\(colorHex)-\(Int(size))"
+    /// `chase`: visto desde atrás, para el mapa inclinado (3D).
+    static func image(for kind: VehicleKind, colorHex: String, size: CGFloat = 96, chase: Bool = false) -> UIImage {
+        let key = "\(chase ? "chase-" : "")\(kind.rawValue)-\(colorHex)-\(Int(size))"
         if let cached = cache[key] { return cached }
         let scene = scene(for: kind, colorHex: colorHex)
         // Visto desde atrás y arriba: la "nariz" apunta hacia arriba en la imagen (rumbo 0 = norte).
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 30
-        camera.position = SCNVector3(0, 7.5, 4.2)
+        camera.position = chase ? SCNVector3(0, 4.4, 7.4) : SCNVector3(0, 7.5, 4.2)
         camera.look(at: SCNVector3(0, 0, -0.4))
         scene.rootNode.addChildNode(camera)
         scene.background.contents = UIColor.clear
@@ -527,7 +528,16 @@ struct VehicleMarker: View {
     var heading: Double = 0
     var size: CGFloat = 64
     var showAvatar = true
+    /// El mapa está inclinado.
+    var tilted = false
     var name: String?
+
+    /// Desde atrás solo si va casi en la dirección de la cámara; si no, desde arriba (gira bien).
+    private var seenFromBehind: Bool {
+        guard tilted else { return false }
+        let difference = abs((heading + 540).truncatingRemainder(dividingBy: 360) - 180)
+        return difference < 30
+    }
 
     var body: some View {
         VStack(spacing: 2) {
@@ -549,7 +559,9 @@ struct VehicleMarker: View {
                     .frame(width: size * 0.95, height: size * 0.95)
                     .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2))
                     .shadow(color: Color(hex: colorHex).opacity(0.6), radius: 8)
-                Image(uiImage: Vehicle3D.image(for: kind, colorHex: colorHex))
+                    .scaleEffect(x: 1, y: tilted ? 0.5 : 1)
+                    .offset(y: tilted ? size * 0.18 : 0)
+                Image(uiImage: Vehicle3D.image(for: kind, colorHex: colorHex, chase: seenFromBehind))
                     .resizable()
                     .scaledToFit()
                     .frame(width: size, height: size)

@@ -22,6 +22,8 @@ final class MapStore: ObservableObject {
     @Published var cameraAlerts: Bool { didSet { save(cameraAlerts, "cameraAlerts") } }
     /// Avisos de semáforos cercanos.
     @Published var trafficLightAlerts: Bool { didSet { save(trafficLightAlerts, "trafficLightAlerts") } }
+    /// Vista inclinada detrás del vehículo (3D) o desde arriba (2D).
+    @Published var map3D: Bool { didSet { save(map3D, "map3D") } }
     /// Tráfico en vivo de Apple Maps sobre las vías.
     @Published var showTraffic: Bool { didSet { save(showTraffic, "showTraffic") } }
     /// Ya se le avisó que otros conductores lo ven (compartir viene activado).
@@ -50,6 +52,7 @@ final class MapStore: ObservableObject {
         handsFree = Self.read(Bool.self, "handsFree", in: base) ?? true
         cameraAlerts = Self.read(Bool.self, "cameraAlerts", in: base) ?? true
         trafficLightAlerts = Self.read(Bool.self, "trafficLightAlerts", in: base) ?? false
+        map3D = Self.read(Bool.self, "map3D", in: base) ?? true
         showTraffic = Self.read(Bool.self, "showTraffic", in: base) ?? true
         home = Self.read(SavedPlace.self, "home", in: base)
         favorites = Self.read([SavedPlace].self, "favorites", in: base) ?? []

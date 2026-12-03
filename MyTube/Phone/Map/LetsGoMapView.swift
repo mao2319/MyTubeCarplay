@@ -15,8 +15,11 @@ struct LetsGoMapView: View {
     @StateObject private var recorder = AudioNoteRecorder()
     @Environment(\.dismiss) private var dismiss
 
-    @State private var position: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
+    @State private var position: MapCameraPosition = .automatic
     @State private var cameraHeading: Double = 0
+    @State private var cameraPitch: Double = 0
+    /// La cámara sigue al vehículo hasta que el usuario mueve el mapa.
+    @State private var following = true
     @State private var sheet: MapSheet?
     @State private var toast: String?
     @Namespace private var mapScope
@@ -100,8 +103,21 @@ struct LetsGoMapView: View {
         .mapControls { MapScaleView() }
         .onMapCameraChange(frequency: .continuous) { context in
             cameraHeading = context.camera.heading
+            cameraPitch = context.camera.pitch
+        }
+        .onChange(of: engine.location, initial: true) { _, _ in follow() }
+        .onChange(of: engine.heading) { _, _ in follow() }
+        .onChange(of: store.map3D) { _, _ in follow() }
+        .onChange(of: position.positionedByUser) { _, byUser in
+            if byUser { following = false }
         }
         .ignoresSafeArea()
+    }
+
+    private func follow() {
+        guard following, let location = engine.location else { return }
+        let camera = DrivingCamera.camera(at: location.coordinate, heading: engine.heading, speed: engine.speed, is3D: store.map3D)
+        withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
     }
 
     @MapContentBuilder
@@ -180,7 +196,7 @@ struct LetsGoMapView: View {
         if let location = engine.location {
             Annotation("", coordinate: location.coordinate, anchor: .center) {
                 VehicleMarker(kind: store.profile.vehicle, colorHex: store.profile.colorHex, avatar: store.profile.avatar,
-                              heading: engine.heading - cameraHeading, size: isCar ? 70 : 78)
+                              heading: engine.heading - cameraHeading, size: isCar ? 70 : 78, tilted: cameraPitch > 25)
             }
         }
     }
@@ -307,9 +323,23 @@ struct LetsGoMapView: View {
                 .background(Color(hex: "#FF3B30").opacity(0.18), in: Circle())
                 .accessibilityLabel(Text("Pedir ayuda"))
             MapRoundButton(symbol: "location.north.line.fill") {
-                withAnimation { position = .userLocation(followsHeading: true, fallback: .automatic) }
+                following = true
+                follow()
             }
             .accessibilityLabel(Text("Centrar en mi ubicación"))
+            Button {
+                store.map3D.toggle()
+                following = true
+                follow()
+            } label: {
+                Text(store.map3D ? "2D" : "3D")
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(Text(store.map3D ? "Cambiar a 2D" : "Cambiar a 3D"))
             MapRoundButton(symbol: "car.2.fill", tint: store.showTraffic ? Color(hex: "#34C759") : Color.secondary) {
                 store.showTraffic.toggle()
                 show(store.showTraffic ? String(localized: "Tráfico en vivo activado") : String(localized: "Tráfico en vivo desactivado"))

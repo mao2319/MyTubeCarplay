@@ -649,3 +649,7 @@
 "Tráfico en vivo activado" = "Live traffic on";
 "Tráfico en vivo desactivado" = "Live traffic off";
 "Colorea las vías según el tráfico de Apple Maps, ajusta la hora de llegada y busca otra ruta si hay demoras. Necesita internet y no está disponible en todas las zonas." = "Colors roads by Apple Maps traffic, adjusts your arrival time and looks for another route if there are delays. Needs internet and isn't available everywhere.";
+
+"Mapa en 3D" = "3D map";
+"Cambiar a 2D" = "Switch to 2D";
+"Cambiar a 3D" = "Switch to 3D";
