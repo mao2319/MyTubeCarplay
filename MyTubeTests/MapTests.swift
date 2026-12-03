@@ -425,3 +425,20 @@ final class RadioVoiceTests: XCTestCase {
         XCTAssertNil(RadioAssistant.match("olimpica", in: stations))
     }
 }
+
+@MainActor
+final class KaraokeChoiceTests: XCTestCase {
+    func testChooseSongByVoice() {
+        let titles = ["Vivir Mi Vida", "Vivir Mi Vida", "La Vida Es Un Carnaval"]
+        let artists = ["Marc Anthony", "Orquesta Sol", "Celia Cruz"]
+        func choice(_ text: String) -> Int? { KaraokeGame.choice(in: text, titles: titles, artists: artists, language: .es) }
+        XCTAssertEqual(choice("sí"), 0)
+        XCTAssertEqual(choice("la dos"), 1)
+        XCTAssertEqual(choice("quiero la tercera"), 2)
+        XCTAssertEqual(choice("3"), 2)
+        XCTAssertEqual(choice("la de Celia Cruz"), 2)
+        XCTAssertEqual(choice("Vivir mi vida"), 0)
+        XCTAssertEqual(choice("Vivir mi vida de Orquesta Sol"), 1)
+        XCTAssertNil(choice("no sé qué decir"))
+    }
+}

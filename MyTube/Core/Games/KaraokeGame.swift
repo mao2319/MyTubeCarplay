@@ -22,7 +22,7 @@ struct KaraokePick: Identifiable, Equatable {
 
 /// Karaoke por voz:
 /// 1. "¿Qué canción quieres cantar?" → busca en el catálogo de Apple Music (iTunes Search API).
-/// 2. Confirma entre las 3 mejores coincidencias.
+/// 2. Se elige con la voz entre las 4 mejores coincidencias (número, título o artista).
 /// 3. Busca la versión karaoke (pista instrumental con letra) y la entrega al reproductor.
 /// Apple no permite a otras apps activar Apple Music Sing ni bajar la voz de sus canciones;
 /// por eso se ofrece además "Abrir en Apple Music".
@@ -38,31 +38,13 @@ struct KaraokeGame: VoiceGame {
             guard let request = try await s.ask(s.t("¿Qué canción quieres cantar?", "What song do you want to sing?"),
                                                 timeout: 10) else { continue }
             s.detail = s.t("Buscando «\(request)»…", "Searching “\(request)”…")
-            let results = Array(((try? await MusicPreviewClient.search(term: request, country: country)) ?? []).prefix(3))
+            let results = Array(((try? await MusicPreviewClient.search(term: request, country: country)) ?? []).prefix(4))
             guard !results.isEmpty else {
                 try await s.say(s.t("No encontré esa canción. Intenta de nuevo.", "I couldn't find that song. Try again."))
                 continue
             }
 
-            let labels = results.map { s.t("\(GameText.clean($0.title)), de \($0.artist)", "\(GameText.clean($0.title)), by \($0.artist)") }
-            s.headline = GameText.clean(results[0].title)
-            s.detail = results[0].artist
-            let prompt = results.count == 1
-                ? s.t("¿\(labels[0])? Di sí o no.", "\(labels[0])? Say yes or no.")
-                : s.t("Encontré: ", "I found: ") + s.present(options: labels) + s.t(" ¿Cuál quieres? Di sí para la primera.", " Which one? Say yes for the first.")
-            guard let answer = try await s.ask(prompt) else { continue }
-
-            let normalized = GameText.normalize(answer)
-            let index: Int?
-            if Self.yesWords(lang).contains(normalized) {
-                index = 0
-            } else if Self.noWords(lang).contains(normalized) {
-                index = nil
-            } else {
-                index = GameText.option(from: answer, options: results.map { GameText.clean($0.title) }, language: lang)
-                    ?? GameText.option(from: answer, options: labels, language: lang)
-            }
-            guard let index else { continue }
+            guard let index = try await choose(results, s) else { continue }
 
             let song = results[index]
             let title = GameText.clean(song.title)
@@ -76,6 +58,54 @@ struct KaraokeGame: VoiceGame {
             return
         }
         try await s.say(s.t("Cuando quieras cantar, vuelve a abrir el karaoke.", "Whenever you want to sing, open karaoke again."))
+    }
+
+    /// Lee los resultados y escucha cuál quiere, con varios intentos sin repetir la búsqueda.
+    /// nil = quiere buscar otra canción.
+    private func choose(_ results: [MusicPreviewClient.Song], _ s: GameSession) async throws -> Int? {
+        let titles = results.map { GameText.clean($0.title) }
+        let artists = results.map(\.artist)
+        let numbers = s.language == .es ? ["Uno", "Dos", "Tres", "Cuatro"] : ["One", "Two", "Three", "Four"]
+        s.headline = s.t("¿Cuál cantamos?", "Which one shall we sing?")
+        s.detail = s.t("Di el número, el título o el artista", "Say the number, the title or the artist")
+        s.options = results.indices.map { "\($0 + 1). \(titles[$0]) · \(artists[$0])" }
+        let spoken = results.indices.map { s.t("\(numbers[$0]): \(titles[$0]), de \(artists[$0])", "\(numbers[$0]): \(titles[$0]), by \(artists[$0])") }.joined(separator: ". ")
+        var prompt = results.count == 1
+            ? s.t("¿\(titles[0]), de \(artists[0])?", "\(titles[0]), by \(artists[0])?")
+            : s.t("Encontré \(spoken). ¿Cuál quieres?", "I found \(spoken). Which one?")
+        for _ in 0..<3 {
+            if let answer = try await s.ask(prompt, timeout: 9) {
+                if Self.noWords(s.language).contains(GameText.normalize(answer)) { return nil }
+                if let index = s.options.firstIndex(of: answer) { return index } // tocada en pantalla
+                if let index = Self.choice(in: answer, titles: titles, artists: artists, language: s.language) { return index }
+                prompt = s.t("No te entendí. Di el número, por ejemplo «la dos», o «otra» para buscar de nuevo.",
+                             "I didn't get that. Say the number, like “number two”, or “another one” to search again.")
+            } else {
+                prompt = s.t("¿Cuál quieres? Di uno, dos, tres o cuatro.", "Which one? Say one, two, three or four.")
+            }
+        }
+        return nil
+    }
+
+    /// "la dos", "quiero la segunda", "la de Marc Anthony", "Vivir mi vida" o "sí" (la primera).
+    static func choice(in answer: String, titles: [String], artists: [String], language: GameLanguage) -> Int? {
+        let text = GameText.normalize(answer)
+        if yesWords(language).contains(text) { return 0 }
+        // Título y artista juntos primero (puede haber varias versiones de la misma canción).
+        for index in titles.indices {
+            let title = GameText.normalize(titles[index]), artist = GameText.normalize(artists[index])
+            if !title.isEmpty, !artist.isEmpty, text.contains(title), text.contains(artist) { return index }
+        }
+        // Solo el título: si varias lo comparten, la mejor coincidencia es la primera.
+        if let index = titles.firstIndex(where: { text == GameText.normalize($0) }) { return index }
+        // Artista que solo aparece una vez.
+        let byArtist = artists.indices.filter { index in
+            let artist = GameText.normalize(artists[index])
+            return artist.count >= 3 && " \(text) ".contains(" \(artist) ")
+        }
+        if byArtist.count == 1 { return byArtist[0] }
+        return VoiceChoice.index(in: answer, names: zip(titles, artists).map { "\($0) \($1)" })
+            ?? GameText.option(from: answer, options: titles, language: language)
     }
 
     static func yesWords(_ language: GameLanguage) -> Set<String> {
