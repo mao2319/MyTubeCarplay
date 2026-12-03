@@ -35,6 +35,16 @@ struct WeatherReport: Equatable {
         }
     }
 
+    /// Fuerza de la lluvia (0…1); nil = no llueve.
+    static func rain(_ code: Int) -> Double? {
+        switch code {
+        case 51, 53, 56, 61, 80: 0.35
+        case 55, 57, 63, 66, 81: 0.65
+        case 65, 67, 82, 95...99: 1
+        default: nil
+        }
+    }
+
     static func symbol(_ code: Int) -> String {
         switch code {
         case 0: "sun.max.fill"

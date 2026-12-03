@@ -24,6 +24,10 @@ final class MapStore: ObservableObject {
     @Published var trafficLightAlerts: Bool { didSet { save(trafficLightAlerts, "trafficLightAlerts") } }
     /// Vista inclinada detrás del vehículo (3D) o desde arriba (2D).
     @Published var map3D: Bool { didSet { save(map3D, "map3D") } }
+    /// Estándar, híbrido o satélite.
+    @Published var mapType: MapType { didSet { save(mapType, "mapType") } }
+    /// Gotas sutiles en el mapa cuando llueve.
+    @Published var rainEffect: Bool { didSet { save(rainEffect, "rainEffect") } }
     /// Tráfico en vivo de Apple Maps sobre las vías.
     @Published var showTraffic: Bool { didSet { save(showTraffic, "showTraffic") } }
     /// Ya se le avisó que otros conductores lo ven (compartir viene activado).
@@ -52,6 +56,8 @@ final class MapStore: ObservableObject {
         handsFree = Self.read(Bool.self, "handsFree", in: base) ?? true
         cameraAlerts = Self.read(Bool.self, "cameraAlerts", in: base) ?? true
         trafficLightAlerts = Self.read(Bool.self, "trafficLightAlerts", in: base) ?? false
+        mapType = Self.read(MapType.self, "mapType", in: base) ?? .standard
+        rainEffect = Self.read(Bool.self, "rainEffect", in: base) ?? true
         map3D = Self.read(Bool.self, "map3D", in: base) ?? true
         showTraffic = Self.read(Bool.self, "showTraffic", in: base) ?? true
         home = Self.read(SavedPlace.self, "home", in: base)
@@ -148,5 +154,28 @@ final class MapStore: ObservableObject {
     private static func read<T: Decodable>(_ type: T.Type, _ name: String, in directory: URL) -> T? {
         guard let data = try? Data(contentsOf: directory.appendingPathComponent("\(name).json")) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+}
+
+enum MapType: String, Codable, CaseIterable, Identifiable {
+    case standard, muted, hybrid, satellite
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .standard: String(localized: "Estándar")
+        case .muted: String(localized: "Discreto")
+        case .hybrid: String(localized: "Híbrido")
+        case .satellite: String(localized: "Satélite")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .standard: "map"
+        case .muted: "map.fill"
+        case .hybrid: "globe.americas"
+        case .satellite: "globe.americas.fill"
+        }
     }
 }

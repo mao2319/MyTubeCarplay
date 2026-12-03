@@ -13,6 +13,10 @@ struct LetsGoMapView: View {
     @ObservedObject private var assistant = MapAssistant.shared
     @ObservedObject private var road = RoadFeatures.shared
     @ObservedObject private var remote = RemoteConfigStore.shared
+    @ObservedObject private var weather = WeatherStore.shared
+    /// Avisos que el conductor quitó deslizando.
+    @State private var dismissedInstruction: String?
+    @State private var dismissedHelp: UUID?
     @StateObject private var recorder = AudioNoteRecorder()
     @Environment(\.dismiss) private var dismiss
 
@@ -44,8 +48,12 @@ struct LetsGoMapView: View {
     var body: some View {
         ZStack {
             mapLayer
+            if let rain = rainIntensity {
+                RainOverlay(intensity: rain).transition(.opacity)
+            }
             overlays
         }
+        .animation(.easeInOut(duration: 1), value: rainIntensity)
         .mapScope(mapScope)
         .onAppear {
             engine.start()
@@ -102,8 +110,7 @@ struct LetsGoMapView: View {
             driversContent
             selfContent
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .including([.gasStation, .restaurant, .hotel, .police, .parking]),
-                            showsTraffic: store.showTraffic))
+        .mapStyle(mapStyle)
         .mapControls { MapScaleView() }
         .onMapCameraChange(frequency: .continuous) { context in
             // Solo cambios visibles: en cada cuadro del zoom se redibujaría todo el mapa.
@@ -119,13 +126,45 @@ struct LetsGoMapView: View {
         .onChange(of: engine.legs.map(\.id)) { _, _ in updateRoadItems() }
         .onChange(of: store.cameraAlerts) { _, _ in updateRoadItems() }
         .onChange(of: store.trafficLightAlerts) { _, _ in updateRoadItems() }
-        .onChange(of: engine.location, initial: true) { _, _ in follow() }
+        .onChange(of: engine.location, initial: true) { _, location in
+            follow()
+            if let location { Task { await weather.load(at: location) } }
+        }
+        .onChange(of: engine.showsOptions) { _, show in frameOptions(show) }
+        .onChange(of: engine.nextInstruction) { _, value in
+            if value != dismissedInstruction { dismissedInstruction = nil }
+        }
         .onChange(of: engine.heading) { _, _ in follow() }
         .onChange(of: store.map3D) { _, _ in follow() }
         .onChange(of: position.positionedByUser) { _, byUser in
             if byUser { following = false }
         }
         .ignoresSafeArea()
+    }
+
+    private var mapStyle: MapStyle {
+        let places: PointOfInterestCategories = .including([.gasStation, .restaurant, .hotel, .police, .parking])
+        switch store.mapType {
+        case .standard: return .standard(elevation: .realistic, pointsOfInterest: places, showsTraffic: store.showTraffic)
+        case .muted: return .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: places, showsTraffic: store.showTraffic)
+        case .hybrid: return .hybrid(elevation: .realistic, pointsOfInterest: places, showsTraffic: store.showTraffic)
+        case .satellite: return .imagery(elevation: .realistic)
+        }
+    }
+
+    /// Muestra completas las rutas que se comparan; al cerrar vuelve a seguir al vehículo.
+    private func frameOptions(_ show: Bool) {
+        guard !isCar else { return }
+        guard show, let first = engine.routeOptions.first else {
+            following = true
+            follow()
+            return
+        }
+        following = false
+        var rect = first.route.polyline.boundingMapRect
+        for option in engine.routeOptions.dropFirst() { rect = rect.union(option.route.polyline.boundingMapRect) }
+        let padded = rect.insetBy(dx: -rect.width * 0.25, dy: -rect.height * 0.45)
+        withAnimation(.easeInOut(duration: 0.6)) { position = .rect(padded) }
     }
 
     private func updateRoadItems() {
@@ -142,6 +181,11 @@ struct LetsGoMapView: View {
         }
     }
 
+    private var rainIntensity: Double? {
+        guard store.rainEffect, let report = weather.report else { return nil }
+        return WeatherReport.rain(report.code)
+    }
+
     private func follow() {
         guard following, let location = engine.location else { return }
         let camera = DrivingCamera.camera(at: location.coordinate, heading: engine.heading, speed: engine.speed, is3D: store.map3D)
@@ -150,10 +194,18 @@ struct LetsGoMapView: View {
 
     @MapContentBuilder
     private var routeContent: some MapContent {
-        // Un color por tramo; el actual queda encima.
+        if engine.showsOptions {
+            ForEach(engine.routeOptions.filter { $0.id != engine.selectedOption }) { option in
+                MapPolyline(option.route.polyline)
+                    .stroke(Color(hex: "#6B7280").opacity(0.85), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+            }
+        }
+        // Un color por tramo; el actual queda encima, con borde blanco para distinguirse del tráfico.
         ForEach(Array(engine.legs.reversed())) { leg in
             MapPolyline(leg.route.polyline)
-                .stroke(Color(hex: leg.colorHex).opacity(store.showTraffic ? 0.6 : 1), style: StrokeStyle(lineWidth: leg.id == engine.legs.first?.id ? 9 : 7, lineCap: .round, lineJoin: .round))
+                .stroke(.white.opacity(0.95), style: StrokeStyle(lineWidth: leg.id == engine.legs.first?.id ? 12 : 9, lineCap: .round, lineJoin: .round))
+            MapPolyline(leg.route.polyline)
+                .stroke(Color(hex: leg.colorHex), style: StrokeStyle(lineWidth: leg.id == engine.legs.first?.id ? 8 : 6, lineCap: .round, lineJoin: .round))
         }
         ForEach(Array(engine.legs.dropLast().enumerated()), id: \.element.id) { index, leg in
             Marker(leg.place.name, monogram: Text("\(index + 1)"), coordinate: leg.place.coordinate)
@@ -256,13 +308,15 @@ struct LetsGoMapView: View {
         VStack(spacing: 10) {
             topBar
             belowHeader
-            if let instruction = engine.nextInstruction {
+            if let instruction = engine.nextInstruction, instruction != dismissedInstruction {
                 InstructionCard(instruction: instruction, distance: engine.distanceToNextStep.map { store.unit.short($0) })
+                    .swipeToDismiss { dismissedInstruction = instruction }
             }
             if let banner = engine.banner {
                 BannerView(text: banner)
+                    .swipeToDismiss { engine.dismissBanner() }
             }
-            if !isCar, let mine = cloud.myHelp {
+            if !isCar, let mine = cloud.myHelp, mine.id != dismissedHelp {
                 Button { sheet = .helpChat(mine) } label: {
                     Label("Tu solicitud de ayuda está activa · Ver chat", systemImage: "sos")
                         .font(.subheadline.weight(.bold))
@@ -271,9 +325,11 @@ struct LetsGoMapView: View {
                         .frame(minHeight: 40)
                         .background(Color(hex: "#FF3B30"), in: Capsule())
                 }
+                .swipeToDismiss { dismissedHelp = mine.id }
             }
             if let toast {
                 BannerView(text: toast, symbol: "checkmark.circle.fill")
+                    .swipeToDismiss { self.toast = nil }
             }
             Spacer()
             HStack(alignment: .bottom) {
@@ -282,8 +338,13 @@ struct LetsGoMapView: View {
                 if !isCar { sideButtons }
             }
             if !isCar {
-                RouteStrip(engine: engine) { sheet = .tolls }
-                bottomPanel
+                if engine.showsOptions {
+                    RouteOptionsCard(engine: engine) { engine.showsOptions = false }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    RouteStrip(engine: engine) { sheet = .tolls }
+                    bottomPanel
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -308,6 +369,7 @@ struct LetsGoMapView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .animation(.spring(duration: 0.4), value: engine.showsOptions)
         .animation(.spring(duration: 0.4), value: engine.banner)
         .animation(.spring(duration: 0.4), value: engine.nextInstruction)
     }
@@ -341,10 +403,11 @@ struct LetsGoMapView: View {
     private var belowHeader: some View {
         ZStack {
             if (assistant.isWaitingForWakeWord || !store.handsFree) && !assistant.isActive {
-                SiriWakePill { assistant.listen() }
+                SiriWakePill(title: "Di «Go»") { assistant.listen() }
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
             HStack {
+                if let report = weather.report { WeatherChip(report: report) }
                 Spacer()
                 MapCompass(scope: mapScope)
                     .mapControlVisibility(.visible)
@@ -354,69 +417,92 @@ struct LetsGoMapView: View {
         .animation(.spring(duration: 0.35), value: assistant.isWaitingForWakeWord)
     }
 
-    /// Controles de la derecha dentro de un contenedor de vidrio líquido.
+    /// Controles de la derecha en vidrio líquido; en pantallas bajas se deslizan.
     private var sideButtons: some View {
-        VStack(spacing: 4) {
-            MapRoundButton(symbol: "sos", tint: Color(hex: "#FF3B30")) { openHelp() }
-                .background(Color(hex: "#FF3B30").opacity(0.18), in: Circle())
-                .accessibilityLabel(Text("Pedir ayuda"))
-            MapRoundButton(symbol: "location.north.line.fill") {
+        ViewThatFits(in: .vertical) {
+            sideContent
+            ScrollView(.vertical, showsIndicators: false) { sideContent }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func sideSymbol(_ name: String, _ color: Color = .primary) -> some View {
+        Image(systemName: name).font(.system(size: 19, weight: .semibold)).foregroundStyle(color)
+    }
+
+    private var sideContent: some View {
+        VStack(spacing: 3) {
+            MapLabeledButton(title: "Ayuda") { openHelp() } icon: { HelpIcon(size: 30) }
+            MapLabeledButton(title: "Centrar") {
                 following = true
                 follow()
+            } icon: { sideSymbol("location.north.line.fill") }
+            mapTypeMenu
+            MapLabeledButton(title: "Tráfico") {
+                store.showTraffic.toggle()
+                show(store.showTraffic ? String(localized: "Tráfico en vivo activado") : String(localized: "Tráfico en vivo desactivado"))
+            } icon: { sideSymbol("car.2.fill", store.showTraffic ? Color(hex: "#34C759") : .secondary) }
+            MapLabeledButton(title: "Reportar") { requireRules(.report) } icon: {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .black))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Color(hex: "#FF9F0A").gradient, in: Circle())
             }
-            .accessibilityLabel(Text("Centrar en mi ubicación"))
+            MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { sideSymbol("car.side.fill", Color(hex: "#F23D5C")) }
+            voiceNote
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .padding(.horizontal, 6)
+    }
+
+    /// Tipo de mapa y vista 2D/3D.
+    private var mapTypeMenu: some View {
+        Menu {
+            Picker("Tipo de mapa", selection: $store.mapType) {
+                ForEach(MapType.allCases) { type in Label(type.title, systemImage: type.symbol).tag(type) }
+            }
+            Divider()
             Button {
                 store.map3D.toggle()
                 following = true
                 follow()
             } label: {
-                Text(store.map3D ? "2D" : "3D")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color.primary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
+                Label(store.map3D ? "Cambiar a 2D" : "Cambiar a 3D", systemImage: store.map3D ? "square" : "cube")
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(Text(store.map3D ? "Cambiar a 2D" : "Cambiar a 3D"))
-            MapRoundButton(symbol: "car.2.fill", tint: store.showTraffic ? Color(hex: "#34C759") : Color.secondary) {
-                store.showTraffic.toggle()
-                show(store.showTraffic ? String(localized: "Tráfico en vivo activado") : String(localized: "Tráfico en vivo desactivado"))
-            }
-            .accessibilityLabel(Text("Tráfico en vivo"))
-            MapRoundButton(symbol: "exclamationmark.bubble.fill", tint: Color(hex: "#FF9F0A")) { requireRules(.report) }
-                .accessibilityLabel(Text("Reportar en la vía"))
-            MapRoundButton(symbol: "text.bubble.fill", tint: Color(hex: "#5E5CE6")) { requireRules(.chat) }
-                .accessibilityLabel(Text("Mensaje a la vía"))
-            MapRoundButton(symbol: "car.side.fill", tint: Color(hex: "#F23D5C")) { sheet = .garage }
-                .accessibilityLabel(Text("Garaje"))
-            VStack(spacing: 2) {
-                VoiceNoteButton(recorder: recorder) { file in
-                    guard let file, let location = engine.location else { return }
-                    Task {
-                        do {
-                            try await cloud.publishAudio(file, at: location.coordinate)
-                            show(String(localized: "Nota de voz publicada por 1 hora"))
-                        } catch {
-                            show(error.localizedDescription)
-                        }
+        } label: {
+            MapButtonLabel(title: "Mapa") { sideSymbol("square.2.layers.3d.fill", Color(hex: "#0A84FF")) }
+        }
+        .accessibilityLabel(Text("Tipo de mapa"))
+    }
+
+    private var voiceNote: some View {
+        VStack(spacing: 2) {
+            VoiceNoteButton(recorder: recorder) { file in
+                guard let file, let location = engine.location else { return }
+                Task {
+                    do {
+                        try await cloud.publishAudio(file, at: location.coordinate)
+                        show(String(localized: "Nota de voz publicada por 1 hora"))
+                    } catch {
+                        show(error.localizedDescription)
                     }
                 }
-                .disabled(!store.acceptedRules || !cloud.isConfigured)
-                Text("Mantener presionado")
-                    .font(.system(size: 9, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(width: 60)
-                    .accessibilityHidden(true)
             }
+            .disabled(!store.acceptedRules || !cloud.isConfigured)
+            Text("Mantener presionado")
+                .font(.system(size: 9, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Color.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 60)
+                .accessibilityHidden(true)
         }
-        .padding(.top, 8)
-        .padding(.bottom, 14)
-        .padding(.horizontal, 8)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var bottomPanel: some View {
@@ -821,33 +907,44 @@ struct TripBar: View {
     let onEnd: () -> Void
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let eta {
-                    Text(eta, style: .time).font(.title3.weight(.heavy))
-                    Text("Llegada").font(.caption).foregroundStyle(.secondary)
-                } else if let started {
-                    Text(started, style: .timer).font(.title3.weight(.heavy)).monospacedDigit()
-                    Text("En viaje").font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 10) {
+            if let eta {
+                metric(RouteOptions.duration(max(60, eta.timeIntervalSinceNow)), "Duración")
+                divider
+                metric(eta.formatted(date: .omitted, time: .shortened), "Llegada")
+            } else if let started {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(started, style: .timer).font(.headline.weight(.heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    Text("En viaje").font(.caption2).foregroundStyle(Color.secondary)
                 }
             }
-            Divider().frame(height: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(remaining ?? distance).font(.title3.weight(.heavy)).monospacedDigit()
-                Text(remaining == nil ? "Recorrido" : "Faltan").font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
+            divider
+            metric(remaining ?? distance, remaining == nil ? "Recorrido" : "Faltan")
+            Spacer(minLength: 0)
             Button(action: onEnd) {
                 Text("Terminar")
-                    .font(.headline)
-                    .padding(.horizontal, 18)
-                    .frame(height: 46)
+                    .font(.subheadline.weight(.bold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 13)
+                    .frame(height: 42)
                     .background(Color(hex: "#FF453A"), in: Capsule())
                     .foregroundStyle(.white)
             }
+            .layoutPriority(1)
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private var divider: some View { Divider().frame(height: 30) }
+
+    private func metric(_ value: String, _ title: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.headline.weight(.heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.caption2).foregroundStyle(Color.secondary).lineLimit(1)
+        }
     }
 }
 

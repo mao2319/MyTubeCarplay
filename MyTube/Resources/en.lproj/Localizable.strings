@@ -195,7 +195,6 @@
 "Voces instaladas" = "Installed Voices";
 "Descarga más voces en Ajustes › Accesibilidad › Contenido leído › Voces. Las voces de Siri no están disponibles para otras apps." = "Download more voices in Settings › Accessibility › Spoken Content › Voices. Siri voices are not available to other apps.";
 "Mejorada" = "Enhanced";
-"Estándar" = "Standard";
 "Ahora no" = "Not Now";
 "No se pudo completar" = "Could Not Complete";
 "Todo tu auto en una app: videos, radio, karaoke y juegos de voz." = "Your whole car in one app: videos, radio, karaoke and voice games.";
@@ -296,7 +295,6 @@
 /* Lets Go Map */
 "Navegación" = "Navigation";
 "Lets Go Map" = "Lets Go Map";
-"Mapa" = "Map";
 "Rutas con voz, reportes en la vía y recompensas" = "Voice routes, road reports and rewards";
 "Autos" = "Cars";
 "Carga y pasajeros" = "Cargo & passengers";
@@ -327,7 +325,6 @@
 "Ovni" = "UFO";
 "Kilómetros y metros" = "Kilometers and meters";
 "Millas y pies" = "Miles and feet";
-"Tráfico" = "Traffic";
 "Accidente" = "Accident";
 "Peligro" = "Hazard";
 "Cámara" = "Camera";
@@ -411,7 +408,6 @@
 "Tus viajes aparecerán aquí con su duración y recompensas." = "Your trips will appear here with their duration and rewards.";
 "Dirección o lugar" = "Address or place";
 "%lld %@ máx." = "%lld %@ max";
-"Garaje" = "Garage";
 "Conductor" = "Driver";
 "Apodo" = "Nickname";
 "Tu apodo y avatar los ven otros conductores solo si activas «Mostrarme a otros conductores»." = "Other drivers see your nickname and avatar only if you turn on “Show me to other drivers”.";
@@ -662,3 +658,25 @@
 "Abre el reproductor" = "Opens the player";
 "Cámara de velocidad" = "Speed camera";
 "%lld cámaras de velocidad" = "%lld speed cameras";
+
+/* Rutas, tipo de mapa y lluvia */
+"Estándar" = "Standard";
+"Discreto" = "Muted";
+"Híbrido" = "Hybrid";
+"Satélite" = "Satellite";
+"Elige tu ruta" = "Choose your route";
+"Más rápida" = "Fastest";
+"Sin peajes" = "No tolls";
+"Alternativa" = "Alternative";
+"Quitar aviso" = "Dismiss";
+"Ayuda" = "Help";
+"Centrar" = "Center";
+"Tráfico" = "Traffic";
+"Reportar" = "Report";
+"Garaje" = "Garage";
+"Mapa" = "Map";
+"Tipo de mapa" = "Map type";
+"Di «Go»" = "Say “Go”";
+"Duración" = "Duration";
+"Rutas" = "Routes";
+"Efecto de lluvia" = "Rain effect";

@@ -201,6 +201,15 @@ final class MapAssistant: ObservableObject {
             engine.announceTraffic()
             return
         }
+        if let index = RouteOptions.choice(in: answer, options: engine.routeOptions) {
+            engine.selectOption(engine.routeOptions[index].id, announce: true)
+            engine.showsOptions = false
+            return
+        }
+        if ["otra ruta", "otras rutas", "rutas alternas", "other routes"].contains(where: { text.contains($0) }) {
+            await engine.loadOptions()
+            return
+        }
         if ["peaje", "toll"].contains(where: { text.contains($0) }) {
             engine.announceTolls()
             return

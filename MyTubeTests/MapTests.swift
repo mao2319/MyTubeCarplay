@@ -536,3 +536,37 @@ final class CameraClusterTests: XCTestCase {
         XCTAssertFalse(item.matches(app, URL(string: "https://m.youtube.com/watch?v=1")))
     }
 }
+
+@MainActor
+final class RouteOptionsTests: XCTestCase {
+    func testDuration() {
+        XCTAssertEqual(RouteOptions.duration(20), "1 min")
+        XCTAssertEqual(RouteOptions.duration(45 * 60), "45 min")
+        XCTAssertEqual(RouteOptions.duration(85 * 60), "1 h 25 min")
+        XCTAssertEqual(RouteOptions.duration(7_200), "2 h")
+    }
+
+    func testChooseRouteByVoice() {
+        let toll = RouteToll(toll: Toll(name: "A", latitude: 0, longitude: 0, cars: 1, buses: 1, semiTrucks: 1, source: "ANI", date: ""), price: 1)
+        let options = [RouteOption(route: MKRoute(), avoidsTolls: false, tolls: [toll], hasUnknownTolls: false),
+                       RouteOption(route: MKRoute(), avoidsTolls: true, tolls: [], hasUnknownTolls: false)]
+        XCTAssertEqual(RouteOptions.choice(in: "ruta dos", options: options), 1)
+        XCTAssertEqual(RouteOptions.choice(in: "la más rápida", options: options), 0)
+        XCTAssertEqual(RouteOptions.choice(in: "sin peajes", options: options), 1)
+        XCTAssertNil(RouteOptions.choice(in: "busca dos hoteles", options: options))
+        XCTAssertNil(RouteOptions.choice(in: "ruta dos", options: []))
+    }
+
+    func testSimilarRoutesCountOnce() {
+        XCTAssertTrue(RouteOptions.isSame(time: 600, distance: 5_000, as: 620, distance: 5_100))
+        XCTAssertFalse(RouteOptions.isSame(time: 600, distance: 5_000, as: 900, distance: 5_100))
+    }
+
+    func testRainAndHelpIcons() {
+        XCTAssertNil(WeatherReport.rain(0))
+        XCTAssertNil(WeatherReport.rain(3))
+        XCTAssertEqual(WeatherReport.rain(95), 1)
+        XCTAssertLessThan(WeatherReport.rain(51) ?? 1, WeatherReport.rain(65) ?? 0)
+        for id in ["sos"] + IncidentKind.help.subtypes.map(\.id) { XCTAssertNotNil(UIImage(named: "help-\(id)"), id) }
+    }
+}

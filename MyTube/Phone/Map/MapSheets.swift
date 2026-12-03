@@ -38,11 +38,21 @@ struct ReportSheet: View {
     let show: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var kind: IncidentKind?
+    @State private var writing = false
     @State private var sending = false
 
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
 
     var body: some View {
+        if writing {
+            ChatSheet(show: show)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Atrás") { withAnimation { writing = false } } } }
+        } else {
+            incidents
+        }
+    }
+
+    private var incidents: some View {
         ScrollView {
             if let kind {
                 subtypes(for: kind)
@@ -52,11 +62,22 @@ struct ReportSheet: View {
                         Button { withAnimation(.snappy) { kind = item } } label: { IncidentTile(kind: item) }
                             .buttonStyle(PressableStyle())
                     }
+                    Button { withAnimation(.snappy) { writing = true } } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "text.bubble.fill")
+                                .font(.system(size: 26, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 64, height: 64)
+                                .background(Color(hex: "#5E5CE6").gradient, in: Circle())
+                            Text("Mensaje").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary)
+                        }
+                    }
+                    .buttonStyle(PressableStyle())
                 }
                 .padding()
             }
         }
-        .navigationTitle(kind?.title ?? String(localized: "Reportar en la vía"))
+        .navigationTitle(kind?.title ?? String(localized: "Reportar"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if kind != nil {
@@ -528,7 +549,11 @@ struct MapSettingsSheet: View {
                 Text("Di «Go», «Hey Go» o «Lets Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
             }
             Section {
+                Picker("Tipo de mapa", selection: $store.mapType) {
+                    ForEach(MapType.allCases) { Text($0.title).tag($0) }
+                }
                 Toggle("Mapa en 3D", isOn: $store.map3D)
+                Toggle("Efecto de lluvia", isOn: $store.rainEffect)
                 Toggle("Tráfico en vivo", isOn: $store.showTraffic)
             } footer: {
                 Text("Colorea las vías según el tráfico de Apple Maps, ajusta la hora de llegada y busca otra ruta si hay demoras. Necesita internet y no está disponible en todas las zonas.")

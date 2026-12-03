@@ -9,7 +9,8 @@ struct RouteLeg: Identifiable {
     let route: MKRoute
     let colorHex: String
 
-    static let colors = ["#3FD0FF", "#FF9F0A", "#34C759", "#BF5AF2", "#FF375F", "#FFD60A", "#5E5CE6", "#A2845E"]
+    /// Colores fuertes, distintos de los del tráfico (verde, amarillo, naranja y rojo).
+    static let colors = ["#1A3DFF", "#A100E0", "#00808A", "#E0007A", "#5B2BE0", "#7A4A1E", "#0A5C9E", "#3A3A4A"]
 }
 
 /// Motor de Lets Go Map: GPS (velocidad y rumbo), ruta con instrucciones por voz, recálculo,
@@ -42,6 +43,11 @@ final class NavigationEngine: NSObject, ObservableObject {
     /// Último aviso hablado (se muestra también como tarjeta).
     @Published private(set) var banner: String?
     @Published private(set) var isCalculating = false
+    /// Alternativas hacia el próximo punto de la ruta.
+    @Published private(set) var routeOptions: [RouteOption] = []
+    @Published private(set) var selectedOption: UUID?
+    /// Se están comparando rutas en pantalla.
+    @Published var showsOptions = false
     @Published var authorizationDenied = false
 
     private let manager = CLLocationManager()
@@ -58,6 +64,7 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var legColors: [UUID: Int] = [:]
     /// Descarta cálculos de ruta que quedaron viejos.
     private var routeRequest = 0
+    private var avoidsTolls = false
     /// Tiempo real con tráfico ÷ tiempo previsto al calcular la ruta.
     private var trafficFactor = 1.0
     private var lastTrafficCheck = Date.distantPast
@@ -156,13 +163,69 @@ final class NavigationEngine: NSObject, ObservableObject {
 
     func navigate(to place: SavedPlace) async {
         destination = place
+        avoidsTolls = false
+        clearOptions()
         if trip == nil {
             await startTrip(to: nil)
         }
         await calculateRoute(announce: true)
+        Task { await self.loadOptions() }
+    }
+
+    private func clearOptions() {
+        routeOptions = []
+        selectedOption = nil
+        showsOptions = false
+    }
+
+    /// Busca otras rutas hacia el próximo punto; se sigue navegando por la actual hasta que se elija otra.
+    func loadOptions() async {
+        guard let target = routeTarget, let origin = location, let current = route else { return }
+        let request = routeRequest
+        let options = await RouteOptions.load(from: origin.coordinate, to: target, vehicle: store.profile.vehicle)
+        guard request == routeRequest, options.count > 1 else { return }
+        routeOptions = options
+        selectedOption = options.first {
+            RouteOptions.isSame(time: $0.time, distance: $0.distance, as: current.expectedTravelTime, distance: current.distance)
+        }?.id
+        showsOptions = true
+        say(language.t("Hay \(options.count) rutas. Di, por ejemplo, ruta dos o sin peajes.", "There are \(options.count) routes. Say, for example, route two or without tolls."))
+    }
+
+    func selectOption(_ id: UUID, announce: Bool = false) {
+        guard let option = routeOptions.first(where: { $0.id == id }), let first = legs.first else { return }
+        selectedOption = id
+        avoidsTolls = option.avoidsTolls
+        legs = [RouteLeg(place: first.place, route: option.route, colorHex: first.colorHex)] + legs.dropFirst()
+        start(route: option.route)
+        if announce {
+            let time = max(1, Int(option.time / 60))
+            say(language.t("Tomamos esa ruta: unos \(time) minutos. ", "Taking that route: about \(time) minutes. ") + (option.isTollFree ? language.t("Sin peajes.", "No tolls.") : TollBook.spoken(tolls, unknown: hasUnknownTolls, language)))
+        }
+    }
+
+    func dismissBanner() {
+        bannerTask?.cancel()
+        banner = nil
+        speech.stopSpeaking(at: .word)
+    }
+
+    /// Empieza a guiar por esta ruta (tramo actual).
+    private func start(route newRoute: MKRoute) {
+        route = newRoute
+        trafficFactor = 1
+        lastTrafficCheck = Date()
+        stepIndex = newRoute.steps.firstIndex { !$0.instructions.isEmpty } ?? 0
+        announcedStep = (-1, -1)
+        offRouteCount = 0
+        updateTolls()
+        placeCollectibles(along: newRoute)
+        updateProgress()
     }
 
     func clearRoute() {
+        clearOptions()
+        avoidsTolls = false
         route = nil
         destination = nil
         routeRequest += 1
@@ -254,7 +317,7 @@ final class NavigationEngine: NSObject, ObservableObject {
                 fresh.append(legs[index])
                 continue
             }
-            let best = await Self.directions(from: from, to: place)
+            let best = await Self.directions(from: from, to: place, avoidTolls: avoidsTolls)
             guard request == routeRequest else { return }
             guard let best else {
                 say(language.t("No encontré una ruta hacia \(place.name).", "I couldn't find a route to \(place.name)."))
@@ -266,15 +329,9 @@ final class NavigationEngine: NSObject, ObservableObject {
         }
         guard let current = fresh.first?.route else { return }
         legs = fresh
-        route = current
-        trafficFactor = 1
-        lastTrafficCheck = Date()
-        stepIndex = current.steps.firstIndex { !$0.instructions.isEmpty } ?? 0
-        announcedStep = (-1, -1)
-        offRouteCount = 0
-        updateTolls()
-        placeCollectibles(along: current)
-        updateProgress()
+        // Las alternativas se calcularon desde otro punto.
+        clearOptions()
+        start(route: current)
         if announce {
             let distance = fresh.reduce(0) { $0 + $1.route.distance }
             let minutes = Int(fresh.reduce(0) { $0 + $1.route.expectedTravelTime } / 60)
@@ -285,11 +342,12 @@ final class NavigationEngine: NSObject, ObservableObject {
         }
     }
 
-    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace) async -> MKRoute? {
+    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool) async -> MKRoute? {
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: origin))
         request.destination = place.mapItem
         request.transportType = .automobile
+        if avoidTolls { request.tollPreference = .avoid }
         return try? await MKDirections(request: request).calculate().routes.first
     }
 

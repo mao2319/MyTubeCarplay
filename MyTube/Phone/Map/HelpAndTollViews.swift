@@ -18,11 +18,12 @@ struct HelpMarker: View {
                     .frame(width: 58, height: 58)
                     .scaleEffect(pulse ? 1.5 : 0.85)
                     .opacity(pulse ? 0 : 0.9)
-                Circle().fill(color.gradient)
+                Circle().fill(.white)
                     .frame(width: 50, height: 50)
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 3))
-                Image(systemName: "sos").font(.system(size: 19, weight: .black)).foregroundStyle(.white)
+                    .overlay(Circle().strokeBorder(color, lineWidth: 4))
+                HelpIcon(subtype: pin.subtype, size: 34)
             }
+            .overlay(alignment: .topLeading) { HelpIcon(size: 22).offset(x: -4, y: -4) }
             .overlay(alignment: .bottomTrailing) { Text(pin.authorAvatar).font(.system(size: 18)).offset(x: 6, y: 4) }
             Text(IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title)
                 .font(.system(size: 11, weight: .bold))
@@ -98,28 +99,18 @@ struct HelpRequestSheet: View {
             subtype = id
             if id == "medical" { urgent = true }
         } label: {
-            Label(title, systemImage: Self.symbol(id))
+            HStack(spacing: 8) {
+                HelpIcon(subtype: id, size: 32)
+                Text(title)
+            }
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .foregroundStyle(selected ? Color.white : Color.primary)
-                .frame(maxWidth: .infinity, minHeight: 48)
+                .frame(maxWidth: .infinity, minHeight: 56)
                 .background(selected ? Color(hex: "#FF3B30") : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.borderless)
-    }
-
-    static func symbol(_ id: String) -> String {
-        switch id {
-        case "flatTire": "circle.dashed"
-        case "stranded": "car.side.fill"
-        case "battery": "minus.plus.batteryblock.fill"
-        case "noStart": "key.fill"
-        case "noFuel": "fuelpump.fill"
-        case "overheated": "thermometer.high"
-        case "medical": "cross.case.fill"
-        default: "questionmark.circle.fill"
-        }
     }
 
     private func send() {
@@ -224,11 +215,7 @@ struct HelpChatSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Image(systemName: "sos")
-                    .font(.system(size: 20, weight: .black))
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(Color(hex: pin.urgent == true ? "#FF3B30" : "#FF9F0A").gradient, in: Circle())
+                HelpIcon(subtype: pin.subtype, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text([IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title,
                           pin.urgent == true ? String(localized: "urgente") : nil].compactMap { $0 }.joined(separator: " · "))
@@ -392,6 +379,14 @@ struct RouteStrip: View {
         if !engine.legs.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    Button { Task { await openOptions() } } label: {
+                        Label("Rutas", systemImage: "arrow.triangle.branch")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                            .padding(.horizontal, 14)
+                            .frame(height: 38)
+                            .liquidGlass(in: Capsule())
+                    }
                     if !engine.tolls.isEmpty || engine.hasUnknownTolls {
                         Button(action: showTolls) { tollLabel }
                     }
@@ -402,6 +397,10 @@ struct RouteStrip: View {
                 .padding(.horizontal, 2)
             }
         }
+    }
+
+    private func openOptions() async {
+        if engine.routeOptions.isEmpty { await engine.loadOptions() } else { engine.showsOptions = true }
     }
 
     private var tollLabel: some View {

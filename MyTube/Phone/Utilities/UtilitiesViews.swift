@@ -12,6 +12,21 @@ final class WeatherStore: ObservableObject {
     @Published private(set) var report: WeatherReport?
     @Published private(set) var isLoading = false
     private var loadedAt = Date.distantPast
+    private var loadedFrom: CLLocation?
+
+    /// Clima donde va el conductor (mapa): cada 15 minutos o al moverse 10 km.
+    func load(at location: CLLocation) async {
+        guard !isLoading else { return }
+        if report != nil, let loadedFrom, location.distance(from: loadedFrom) < 10_000, Date().timeIntervalSince(loadedAt) < 15 * 60 { return }
+        isLoading = true
+        defer { isLoading = false }
+        let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first
+        let name = placemark?.locality ?? placemark?.subAdministrativeArea ?? GameLanguage.current.t("Tu zona", "Your area")
+        if let fresh = await WeatherService.fetch(at: location.coordinate, place: name) { report = fresh }
+        // Aunque falle, se espera antes de volver a consultar.
+        loadedAt = Date()
+        loadedFrom = location
+    }
 
     /// `ask`: puede pedir permiso de ubicación (al abrir Tiempo). El icono del inicio nunca lo pide.
     func load(ask: Bool, force: Bool = false) async {
