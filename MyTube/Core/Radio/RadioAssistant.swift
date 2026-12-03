@@ -14,13 +14,13 @@ enum RadioCommand: Equatable {
         guard !text.isEmpty else { return nil }
         if strict, !["emisora", "emisoras", "radio station", "radio stations"].contains(where: { " \(text) ".contains(" \($0) ") }) { return nil }
 
-        func any(_ words: [String]) -> Bool { words.contains { " \(text) ".contains(" \($0) ") } }
-        if any(["que suena", "que emisora", "que estoy oyendo", "what s playing", "which station"]) { return .whatsPlaying }
-        if any(["mi ubicacion", "mi ciudad", "donde estoy", "cerca de mi", "emisoras cerca", "my location", "near me"]) { return .myLocation }
-        if any(["siguiente", "proxima emisora", "otra emisora", "cambia de emisora", "cambiar de emisora", "cambia la emisora", "next", "another station"]) { return .next }
-        if any(["anterior", "previous"]) { return .previous }
-        if any(["pausa", "pausar", "silencio", "pause", "mute"]) { return .pause }
-        if any(["apaga", "apagar", "deten", "detener", "stop", "turn off"]) { return .stop }
+        func has(_ words: [String]) -> Bool { words.contains { " \(text) ".contains(" \($0) ") } }
+        if has(["que suena", "que emisora", "que estoy oyendo", "what s playing", "which station"]) { return .whatsPlaying }
+        if has(["mi ubicacion", "mi ciudad", "donde estoy", "cerca de mi", "emisoras cerca", "my location", "near me"]) { return .myLocation }
+        if has(["siguiente", "proxima emisora", "otra emisora", "cambia de emisora", "cambiar de emisora", "cambia la emisora", "next", "another station"]) { return .next }
+        if has(["anterior", "previous"]) { return .previous }
+        if has(["pausa", "pausar", "silencio", "pause", "mute"]) { return .pause }
+        if has(["apaga", "apagar", "deten", "detener", "stop", "turn off"]) { return .stop }
         if ["sigue", "continua", "continuar", "reanuda", "reproduce", "reproducir", "play", "resume", "enciende", "enciende la radio"].contains(text) { return .resume }
 
         let places = ["cambia el pais a", "cambiar el pais a", "cambia de pais a", "cambia pais a", "cambia la ciudad a", "cambiar la ciudad a", "cambia de ciudad a",
@@ -254,7 +254,8 @@ final class RadioAssistant: ObservableObject {
         return nil
     }
 
-    private func find(_ name: String) async -> Result {
+    private func find(_ spoken: String) async -> Result {
+        let name = spoken == "blue radio" ? "blu radio" : spoken // así la transcribe el iPhone
         if let station = listed(name) { return Result(reply: station.name, station: station) }
         let client = RadioBrowserClient.shared
         var found = (try? await client.search(name: name, countryCode: directory.place?.countryCode)) ?? []
