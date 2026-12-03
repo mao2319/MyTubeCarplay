@@ -638,3 +638,8 @@
 "Fecha" = "Date";
 "Guardar" = "Save";
 "Te escucho…" = "Listening…";
+
+/* Radio por voz */
+"Toca y habla" = "Tap and talk";
+"Di «Go» o toca" = "Say “Go” or tap";
+"«Pon Blue Radio», «emisoras de México», «cambia a Medellín», «siguiente»" = "“Play BBC”, “stations from Mexico”, “change to Medellín”, “next”";

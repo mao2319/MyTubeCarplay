@@ -108,7 +108,7 @@ struct HomeView: View {
                 if covered { assistant.suspend() } else { assistant.resume() }
             }
         }
-        .sheet(item: $utility) { kind in UtilityScreen(kind: kind) }
+        .fullScreenCover(item: $utility) { kind in UtilityScreen(kind: kind) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
         .sheet(isPresented: $creatingApp) { AppEditorView(app: nil) }

@@ -461,7 +461,6 @@ struct PlaceResultsSheet: View {
                 }
             }
         }
-        .overlay { SiriEdgeGlow(voice: assistant.voice) }
     }
 }
 

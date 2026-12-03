@@ -5,6 +5,7 @@ struct RadioView: View {
     @EnvironmentObject private var radio: RadioPlayer
     @State private var query = ""
     @State private var showLocation = false
+    @ObservedObject private var assistant = RadioAssistant.shared
 
     private var filtered: [RadioRanking.Ranked] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -71,16 +72,29 @@ struct RadioView: View {
         .task { await directory.loadIfNeeded() }
         .sheet(isPresented: $showLocation) { RadioLocationView(asSheet: true) }
         .safeAreaInset(edge: .bottom) {
-            if radio.current != nil {
-                MiniPlayerBar().padding(.horizontal, 12).padding(.bottom, 4)
+            VStack(spacing: 8) {
+                if assistant.isActive {
+                    RadioAssistantBar(assistant: assistant)
+                } else {
+                    SiriWakePill(title: radio.isPlaying ? "Toca y habla" : "Di «Go» o toca") { assistant.toggle() }
+                }
+                if radio.current != nil { MiniPlayerBar() }
             }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 4)
         }
+        .overlay { SiriEdgeGlow(voice: assistant.voice) }
+        .onAppear { assistant.appear() }
+        .onDisappear { assistant.disappear() }
     }
 
     private var stationsSection: some View {
         Section {
             ForEach(filtered, id: \.station.id) { ranked in
-                Button { radio.play(ranked.station) } label: {
+                Button {
+                    assistant.releaseMicrophone()
+                    radio.play(ranked.station)
+                } label: {
                     StationRow(station: ranked.station, distance: ranked.distance,
                                isCurrent: radio.current?.id == ranked.station.id,
                                isPlaying: radio.isPlaying)
@@ -90,6 +104,43 @@ struct RadioView: View {
             Text(directory.isUsingCurrentLocation ? String(localized: "Cerca de ti") : String(localized: "Estaciones"))
         } footer: {
             Text("Directorio: radio-browser.info")
+        }
+    }
+}
+
+/// Lo que el asistente de la radio dice o entiende.
+private struct RadioAssistantBar: View {
+    @ObservedObject var assistant: RadioAssistant
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SiriOrb(voice: assistant.voice, isFinished: false, size: 28).frame(width: 46, height: 46)
+            RadioTranscript(voice: assistant.voice, message: assistant.message)
+            Spacer(minLength: 0)
+            Button { assistant.cancel() } label: {
+                Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Color.secondary)
+            }
+            .accessibilityLabel(Text("Cancelar"))
+        }
+        .padding(12)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+private struct RadioTranscript: View {
+    @ObservedObject var voice: VoiceEngine
+    let message: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(voice.activity == .listening && !voice.partialTranscript.isEmpty ? "“\(voice.partialTranscript)”" : message)
+                .font(.headline)
+                .foregroundStyle(Color.primary)
+                .lineLimit(3)
+            Text("«Pon Blue Radio», «emisoras de México», «cambia a Medellín», «siguiente»")
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
+                .lineLimit(2)
         }
     }
 }

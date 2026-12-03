@@ -330,6 +330,14 @@ final class HomeAssistant: ObservableObject {
             await say(reply)
             return
         }
+        // Radio desde el inicio: "pon la emisora Blue Radio", "emisoras de México".
+        if let command = RadioCommand.parse(answer, strict: true) {
+            isThinking = true
+            let result = await RadioAssistant.shared.perform(command)
+            await say(result.reply.replacingOccurrences(of: lang.t(" ¿Cuál pongo?", " Which one?"), with: ""))
+            if let station = result.station ?? result.options.first { RadioPlayer.shared.play(station) }
+            return
+        }
         switch Self.intent(for: answer) {
         case .cancel:
             await say(lang.t("Listo. Aquí estoy cuando me necesites.", "Okay. I'm here whenever you need me."))

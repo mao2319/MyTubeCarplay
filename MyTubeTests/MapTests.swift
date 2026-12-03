@@ -398,3 +398,30 @@ final class TollsAndExpensesTests: XCTestCase {
         XCTAssertEqual(IncidentKind.help.subtypeTitle("battery"), String(localized: "Sin batería"))
     }
 }
+
+@MainActor
+final class RadioVoiceTests: XCTestCase {
+    func testCommands() {
+        XCTAssertEqual(RadioCommand.parse("Pon Blue Radio"), .station("blue radio"))
+        XCTAssertEqual(RadioCommand.parse("Emisoras de México"), .place("mexico"))
+        XCTAssertEqual(RadioCommand.parse("Cambia a Medellín"), .place("medellin"))
+        XCTAssertEqual(RadioCommand.parse("Cambia la ciudad a Cali"), .place("cali"))
+        XCTAssertEqual(RadioCommand.parse("Cambia el país a España"), .place("españa"))
+        XCTAssertEqual(RadioCommand.parse("siguiente emisora"), .next)
+        XCTAssertEqual(RadioCommand.parse("pausa la radio"), .pause)
+        XCTAssertEqual(RadioCommand.parse("usa mi ubicación"), .myLocation)
+        XCTAssertEqual(RadioCommand.parse("¿Qué suena?"), .whatsPlaying)
+        XCTAssertEqual(RadioCommand.parse("stations from Spain"), .place("spain"))
+        XCTAssertNil(RadioCommand.parse("pon Spotify", strict: true))
+        XCTAssertNil(RadioCommand.parse("busca una estación de servicio", strict: true))
+        XCTAssertEqual(RadioCommand.parse("pon emisoras de Argentina", strict: true), .place("argentina"))
+    }
+
+    func testStationMatch() {
+        let stations = ["Caracol Radio", "Blu Radio Bogotá 89.9 FM", "La FM"].map { RadioStation(stationUUID: $0, name: $0, url: nil) }
+        XCTAssertEqual(RadioAssistant.match("caracol radio", in: stations)?.name, "Caracol Radio")
+        XCTAssertEqual(RadioAssistant.match("blu radio", in: stations)?.name, "Blu Radio Bogotá 89.9 FM")
+        XCTAssertEqual(RadioAssistant.match("caracol", in: stations)?.name, "Caracol Radio")
+        XCTAssertNil(RadioAssistant.match("olimpica", in: stations))
+    }
+}
