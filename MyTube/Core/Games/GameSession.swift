@@ -228,6 +228,7 @@ final class GameSession: ObservableObject, Identifiable {
     func start() {
         guard task == nil, !isFinished else { return }
         RadioPlayer.shared.pause()
+        WebPlayback.shared.pause()
         task = Task { [weak self] in
             guard let self else { return }
             await self.voice.prepare(language: self.language)

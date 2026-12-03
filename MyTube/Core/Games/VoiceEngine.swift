@@ -45,6 +45,7 @@ final class VoiceEngine: NSObject, ObservableObject {
         let session = AVAudioSession.sharedInstance()
         var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
         if mixing { options.insert(.mixWithOthers) }
+        if AudioSessionManager.mixesWithWeb { options.insert(.duckOthers) }
         try? session.setCategory(.playAndRecord, mode: .default, options: options)
         try? session.setActive(true)
     }

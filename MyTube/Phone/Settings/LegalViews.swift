@@ -324,6 +324,7 @@ enum DataEraser {
     static func eraseEverything() async {
         GameCenter.shared.stop()
         RadioPlayer.shared.stop()
+        WebPlayback.shared.close()
         // Lets Go Map: publicaciones, notas de voz, saludos y vehículo en el servidor.
         await LetsGoCloud.shared.deleteMyData()
         ExpenseStore.shared.clear()

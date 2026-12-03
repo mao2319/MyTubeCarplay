@@ -116,9 +116,12 @@ enum OrientationController {
 }
 
 enum AudioSessionManager {
+    /// Suena una app web minimizada: la voz se mezcla con ella en vez de detenerla.
+    nonisolated(unsafe) static var mixesWithWeb = false
+
     static func configure() {
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .default, options: [])
+        try? session.setCategory(.playback, mode: .default, options: mixesWithWeb ? [.mixWithOthers] : [])
     }
 
     static func activate() {

@@ -12,12 +12,16 @@ struct LetsGoMapView: View {
     @ObservedObject private var cloud = LetsGoCloud.shared
     @ObservedObject private var assistant = MapAssistant.shared
     @ObservedObject private var road = RoadFeatures.shared
+    @ObservedObject private var remote = RemoteConfigStore.shared
     @StateObject private var recorder = AudioNoteRecorder()
     @Environment(\.dismiss) private var dismiss
 
     @State private var position: MapCameraPosition = .automatic
     @State private var cameraHeading: Double = 0
     @State private var cameraPitch: Double = 0
+    @State private var roadItems: [CameraClusters.Item] = []
+    @State private var mapHeight: CLLocationDistance = 1_000
+    @State private var mapRegion: MKCoordinateRegion?
     /// La cámara sigue al vehículo hasta que el usuario mueve el mapa.
     @State private var following = true
     @State private var sheet: MapSheet?
@@ -105,6 +109,15 @@ struct LetsGoMapView: View {
             cameraHeading = context.camera.heading
             cameraPitch = context.camera.pitch
         }
+        .onMapCameraChange(frequency: .onEnd) { context in
+            mapHeight = context.camera.distance
+            mapRegion = context.region
+            updateRoadItems()
+        }
+        .onChange(of: road.features, initial: true) { _, _ in updateRoadItems() }
+        .onChange(of: engine.legs.map(\.id)) { _, _ in updateRoadItems() }
+        .onChange(of: store.cameraAlerts) { _, _ in updateRoadItems() }
+        .onChange(of: store.trafficLightAlerts) { _, _ in updateRoadItems() }
         .onChange(of: engine.location, initial: true) { _, _ in follow() }
         .onChange(of: engine.heading) { _, _ in follow() }
         .onChange(of: store.map3D) { _, _ in follow() }
@@ -112,6 +125,20 @@ struct LetsGoMapView: View {
             if byUser { following = false }
         }
         .ignoresSafeArea()
+    }
+
+    private func updateRoadItems() {
+        let routes = engine.legs.map { TollBook.points(of: $0.route.polyline) }
+        roadItems = CameraClusters.items(visibleRoadFeatures, height: mapHeight, region: mapRegion, routes: routes)
+    }
+
+    /// Tocar un grupo acerca el mapa para ver sus cámaras.
+    private func zoomIn(to item: CameraClusters.Item) {
+        guard case .cluster = item.style, !isCar else { return }
+        following = false
+        withAnimation(.easeInOut(duration: 0.5)) {
+            position = .camera(MapCamera(centerCoordinate: item.coordinate, distance: max(3_500, mapHeight / 4), heading: cameraHeading, pitch: 0))
+        }
     }
 
     private func follow() {
@@ -140,9 +167,10 @@ struct LetsGoMapView: View {
     /// Cámaras de velocidad (siempre) y semáforos (solo los cercanos, para no llenar el mapa).
     @MapContentBuilder
     private var roadContent: some MapContent {
-        ForEach(visibleRoadFeatures) { feature in
-            Annotation("", coordinate: feature.coordinate, anchor: .center) {
-                RoadFeatureMarker(feature: feature)
+        ForEach(roadItems) { item in
+            Annotation("", coordinate: item.coordinate, anchor: .center) {
+                RoadItemMarker(item: item)
+                    .onTapGesture { zoomIn(to: item) }
             }
         }
         ForEach(engine.tolls) { item in
@@ -283,7 +311,9 @@ struct LetsGoMapView: View {
                 MapRoundButton(symbol: "xmark") { dismiss() }
                     .accessibilityLabel(Text("Cerrar"))
             }
-            WalletChip(coins: store.wallet.coins, diamonds: store.wallet.diamonds)
+            if remote.config.rewards.enabled {
+                WalletChip(coins: store.wallet.coins, diamonds: store.wallet.diamonds)
+            }
             Spacer(minLength: 0)
             if cloud.isConfigured {
                 CommunityChip(drivers: cloud.nearbyDrivers.count, live: cloud.isLive, sharing: store.shareLocation)
@@ -578,6 +608,36 @@ private struct PlaceResultRow: View {
             .background(prominent ? Color(hex: "#F23D5C") : Color.secondary.opacity(0.18), in: Capsule())
         }
         .buttonStyle(.borderless)
+    }
+}
+
+/// Cámara según el zoom: icono, punto o grupo.
+struct RoadItemMarker: View {
+    let item: CameraClusters.Item
+
+    var body: some View {
+        switch item.style {
+        case .full:
+            RoadFeatureMarker(feature: item.feature)
+        case .dot:
+            Circle()
+                .fill(Color(hex: "#FF453A"))
+                .frame(width: 11, height: 11)
+                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                .shadow(radius: 1)
+                .accessibilityLabel(Text("Cámara de velocidad"))
+        case .cluster(let count):
+            HStack(spacing: 3) {
+                Image(systemName: "camera.fill").font(.system(size: 10, weight: .bold))
+                Text("\(count)").font(.system(size: 13, weight: .heavy, design: .rounded)).monospacedDigit()
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .background(Color(hex: "#FF453A").opacity(0.9), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white, lineWidth: 2))
+            .accessibilityLabel(Text("\(count) cámaras de velocidad"))
+        }
     }
 }
 

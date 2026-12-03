@@ -108,7 +108,32 @@ final class WebSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
     func togglePlayback() {
         webView.evaluateJavaScript("""
-            (function(){var v=document.querySelector('video'); if(!v) return; v.paused ? v.play() : v.pause();})();
+            (function(){var all=[].slice.call(document.querySelectorAll('video,audio'));
+            var on=all.filter(function(m){return !m.paused&&!m.ended});
+            if(on.length){on.forEach(function(m){m.pause()});return}
+            var m=all.filter(function(m){return m.currentTime>0})[0]||all[0]; if(m) m.play();})();
+            """, completionHandler: nil)
+    }
+
+    /// ¿Suena algo?, ¿hay algo empezado? y su título.
+    func mediaState() async -> WebPlayback.MediaState {
+        let script = """
+            (function(){var all=[].slice.call(document.querySelectorAll('video,audio'));
+            var meta=navigator.mediaSession&&navigator.mediaSession.metadata;
+            return JSON.stringify({playing:all.some(function(m){return !m.paused&&!m.ended&&m.readyState>2}),
+            started:all.some(function(m){return m.currentTime>0&&!m.ended}),
+            title:String((meta&&meta.title)||document.title||'').slice(0,120)});})()
+            """
+        let value = try? await webView.evaluateJavaScript(script)
+        guard let text = value as? String, let state = try? JSONDecoder().decode(WebPlayback.MediaState.self, from: Data(text.utf8)) else { return .init() }
+        return state
+    }
+
+    /// Imagen en imagen del sistema: el video sigue fuera de la app si el sitio lo permite.
+    func togglePictureInPicture() {
+        webView.evaluateJavaScript("""
+            (function(){var v=document.querySelector('video'); if(!v||!v.webkitSupportsPresentationMode||!v.webkitSupportsPresentationMode('picture-in-picture')) return;
+            v.webkitSetPresentationMode(v.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');})();
             """, completionHandler: nil)
     }
 

@@ -40,6 +40,7 @@ final class RadioPlayer: ObservableObject {
 
     func play(_ station: RadioStation) {
         guard let url = station.streamURL else { return }
+        WebPlayback.shared.pause()
         AudioSessionManager.activate()
 
         let item = AVPlayerItem(url: url)
@@ -66,6 +67,7 @@ final class RadioPlayer: ObservableObject {
     }
 
     func resume() {
+        WebPlayback.shared.pause()
         AudioSessionManager.activate()
         player.play()
     }

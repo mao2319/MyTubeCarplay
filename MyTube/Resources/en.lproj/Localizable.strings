@@ -653,3 +653,12 @@
 "Mapa en 3D" = "3D map";
 "Cambiar a 2D" = "Switch to 2D";
 "Cambiar a 3D" = "Switch to 3D";
+
+/* Reproductor minimizado y cámaras agrupadas */
+"Rutas con voz, tráfico y reportes en la vía" = "Voice routes, traffic and road reports";
+"Tus viajes aparecerán aquí con su duración y distancia." = "Your trips will appear here with their duration and distance.";
+"Imagen en imagen" = "Picture in Picture";
+"Minimizar" = "Minimize";
+"Abre el reproductor" = "Opens the player";
+"Cámara de velocidad" = "Speed camera";
+"%lld cámaras de velocidad" = "%lld speed cameras";

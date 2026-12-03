@@ -17,7 +17,7 @@ struct WebPlayerView: View {
     init(app: LinkedApp, startURL: URL? = nil, appleMusicURL: URL? = nil) {
         self.app = app
         self.appleMusicURL = appleMusicURL
-        _session = StateObject(wrappedValue: WebSession(app: app, startURL: startURL))
+        _session = StateObject(wrappedValue: WebPlayback.shared.open(app, startURL: startURL, appleMusicURL: appleMusicURL))
     }
 
     var body: some View {
@@ -54,11 +54,14 @@ struct WebPlayerView: View {
         .onAppear {
             OrientationController.lock(.allButUpsideDown) // sigue la rotación del iPhone
             RadioPlayer.shared.pause()
+            WebPlayback.shared.didExpand(session)
             session.onUserInteraction = { showControls() }
             scheduleHide()
         }
         .onDisappear {
-            session.tearDown()
+            // Si algo suena, sigue en la barra del inicio.
+            session.onUserInteraction = nil
+            WebPlayback.shared.minimize(session)
             OrientationController.lock(.portrait)
         }
     }
@@ -66,7 +69,7 @@ struct WebPlayerView: View {
     /// Todos los controles en una barra de vidrio líquido; si no caben (vertical), se desliza a los lados.
     private var controls: some View {
         HStack(spacing: 0) {
-            GlassButton(systemImage: "xmark", label: "Salir de pantalla completa") { dismiss() }
+            GlassButton(systemImage: "chevron.down", label: "Minimizar") { dismiss() }
             Divider().frame(height: 24).padding(.horizontal, 4)
             ViewThatFits(in: .horizontal) {
                 actionButtons
@@ -94,6 +97,7 @@ struct WebPlayerView: View {
             GlassButton(systemImage: "gobackward.10", label: "Retroceder 10 segundos") { session.seek(by: -10) }
             GlassButton(systemImage: "playpause.fill", label: "Reproducir o pausar") { session.togglePlayback() }
             GlassButton(systemImage: "goforward.10", label: "Adelantar 10 segundos") { session.seek(by: 10) }
+            GlassButton(systemImage: "pip.enter", label: "Imagen en imagen") { session.togglePictureInPicture() }
             if let url = session.currentURL {
                 ShareLink(item: url) {
                     Image(systemName: "square.and.arrow.up")
@@ -171,6 +175,59 @@ struct GlassButton: View {
 struct WebViewContainer: UIViewRepresentable {
     let webView: WKWebView
 
-    func makeUIView(context: Context) -> WKWebView { webView }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    /// La web va dentro de un contenedor: al cerrar la pantalla, SwiftUI quita el contenedor y la web puede seguir viva.
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        container.backgroundColor = .black
+        webView.removeFromSuperview()
+        webView.frame = container.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(webView)
+        return container
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// Barra minimizada de la app web que sigue sonando.
+struct WebMiniBar: View {
+    @ObservedObject private var playback = WebPlayback.shared
+    let expand: (WebPlayback.Item) -> Void
+
+    var body: some View {
+        if let item = playback.minimized {
+            HStack(spacing: 12) {
+                Button { expand(item) } label: {
+                    HStack(spacing: 12) {
+                        AppIconView(app: item.app, size: 42)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(playback.state.title.isEmpty ? item.app.displayName : playback.state.title)
+                                .font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text(item.app.displayName).font(.caption).foregroundStyle(Color.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Abre el reproductor"))
+                Button { playback.togglePlayback() } label: {
+                    Image(systemName: playback.state.playing ? "pause.fill" : "play.fill")
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .accessibilityLabel(Text(playback.state.playing ? "Pausar" : "Reproducir"))
+                Button { playback.close() } label: {
+                    Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 36, height: 44)
+                }
+                .accessibilityLabel(Text("Detener"))
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.leading, 10)
+            .padding(.trailing, 6)
+            .padding(.vertical, 8)
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+    }
 }

@@ -55,6 +55,7 @@ final class CarRootViewController: UIViewController {
         stopWeb()
         self.audioOnlyWhileDriving = audioOnlyWhileDriving
         drivingOverlay.rootView = CarDrivingLockView(audioOnly: audioOnlyWhileDriving)
+        WebPlayback.shared.pause()
         let session = WebSession(app: app, startURL: url)
         self.session = session
         idleHost.view.isHidden = true

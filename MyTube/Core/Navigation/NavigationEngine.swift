@@ -139,8 +139,12 @@ final class NavigationEngine: NSObject, ObservableObject {
         store.saveTrip(current)
         store.saveActive(nil)
         let minutes = Int(current.duration / 60)
-        say(language.t("Viaje terminado: \(store.unit.spoken(current.distanceMeters, language: language)) en \(minutes) minutos. Ganaste \(current.coins) monedas y \(current.diamonds) diamantes.",
-                       "Trip finished: \(store.unit.spoken(current.distanceMeters, language: language)) in \(minutes) minutes. You earned \(current.coins) coins and \(current.diamonds) diamonds."))
+        let distance = store.unit.spoken(current.distanceMeters, language: language)
+        var summary = language.t("Viaje terminado: \(distance) en \(minutes) minutos.", "Trip finished: \(distance) in \(minutes) minutes.")
+        if RemoteConfigStore.shared.config.rewards.enabled {
+            summary += language.t(" Ganaste \(current.coins) monedas y \(current.diamonds) diamantes.", " You earned \(current.coins) coins and \(current.diamonds) diamonds.")
+        }
+        say(summary)
         trip = nil
         clearRoute()
         manager.allowsBackgroundLocationUpdates = false

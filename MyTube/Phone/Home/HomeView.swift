@@ -17,6 +17,9 @@ struct HomeView: View {
     @State private var playingGame: GameSession?
     @State private var karaoke: KaraokePick?
     @State private var utility: UtilityKind?
+    @ObservedObject private var web = WebPlayback.shared
+    /// App web que vuelve de la barra a pantalla completa.
+    @State private var resumed: WebPlayback.Item?
 
     @State private var openedApp: LinkedApp?
     @State private var showSettings = false
@@ -70,13 +73,17 @@ struct HomeView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if radio.current != nil {
-                    MiniPlayerBar()
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 4)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                VStack(spacing: 8) {
+                    WebMiniBar { item in resumed = item }
+                    if radio.current != nil {
+                        MiniPlayerBar()
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 4)
             }
+            .animation(.spring(duration: 0.35), value: web.minimized)
             .animation(.spring(duration: 0.35), value: radio.current?.id)
             .navigationDestination(isPresented: $showAdmin) { AdminGate { AdminAppsView() } }
             .navigationDestination(isPresented: $showRadio) { RadioView() }
@@ -121,6 +128,9 @@ struct HomeView: View {
         } message: { _ in
             Text("Se quitará de Lets Go MyCar en el iPhone y en CarPlay.")
         }
+        .fullScreenCover(item: $resumed) { item in
+            WebPlayerView(app: item.app, startURL: item.startURL, appleMusicURL: item.appleMusicURL)
+        }
         .fullScreenCover(item: $openedApp) { app in WebPlayerView(app: app) }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .fullScreenCover(isPresented: $showMap, onDismiss: { pendingService = nil }) {
@@ -143,7 +153,7 @@ struct HomeView: View {
 
     /// Algo ocupa la pantalla completa encima del inicio.
     private var isCovered: Bool {
-        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || karaoke != nil
+        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil
     }
 
     private var appsSection: some View {
@@ -420,6 +430,7 @@ private struct TileDropDelegate: DropDelegate {
 
 /// Tarjeta de Lets Go Map en el inicio.
 struct MapCard: View {
+    @ObservedObject private var remote = RemoteConfigStore.shared
     @ObservedObject private var store = MapStore.shared
 
     var body: some View {
@@ -427,12 +438,12 @@ struct MapCard: View {
             SectionIcon(section: .map)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Lets Go Map").font(.headline).foregroundStyle(.primary)
-                Text("Rutas con voz, reportes en la vía y recompensas").font(.subheadline).foregroundStyle(.secondary)
-                HStack(spacing: 10) {
+                Text("Rutas con voz, tráfico y reportes en la vía").font(.subheadline).foregroundStyle(.secondary)
+                if remote.config.rewards.enabled { HStack(spacing: 10) {
                     Label("\(store.wallet.coins)", systemImage: "circle.circle.fill").foregroundStyle(Color(hex: "#FFC300"))
                     Label("\(store.wallet.diamonds)", systemImage: "diamond.fill").foregroundStyle(Color(hex: "#3FD0FF"))
                 }
-                .font(.caption.weight(.heavy))
+                .font(.caption.weight(.heavy)) }
             }
             Spacer()
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)

@@ -340,7 +340,7 @@ struct PlacesSheet: View {
             }
             Section("Historial de viajes") {
                 if store.trips.isEmpty {
-                    Text("Tus viajes aparecerán aquí con su duración y recompensas.").foregroundStyle(Color.secondary)
+                    Text("Tus viajes aparecerán aquí con su duración y distancia.").foregroundStyle(Color.secondary)
                 }
                 ForEach(store.trips) { trip in TripRow(trip: trip) }
                     .onDelete { offsets in offsets.map { store.trips[$0].id }.forEach(store.deleteTrip) }
@@ -383,8 +383,10 @@ struct TripRow: View {
             }
             .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 12) {
-                Label("\(trip.coins)", systemImage: "circle.circle.fill").foregroundStyle(Color(hex: "#FFC300"))
-                Label("\(trip.diamonds)", systemImage: "diamond.fill").foregroundStyle(Color(hex: "#3FD0FF"))
+                if RemoteConfigStore.shared.config.rewards.enabled {
+                    Label("\(trip.coins)", systemImage: "circle.circle.fill").foregroundStyle(Color(hex: "#FFC300"))
+                    Label("\(trip.diamonds)", systemImage: "diamond.fill").foregroundStyle(Color(hex: "#3FD0FF"))
+                }
                 Label("\(store.unit.speed(trip.maxSpeed)) \(store.unit.speedLabel) máx.", systemImage: "speedometer").foregroundStyle(.secondary)
             }
             .font(.caption.weight(.semibold))

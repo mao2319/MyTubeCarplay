@@ -159,7 +159,7 @@ final class HomeAssistant: ObservableObject {
             while !Task.isCancelled {
                 // Un juego o el karaoke (también en CarPlay) usan el micrófono: se espera.
                 if self.isActive || self.isThinking || self.voice.activity != .idle || GameCenter.shared.active?.isFinished == false
-                    || (RadioPlayer.shared.isPlaying && !self.connected) {
+                    || ((RadioPlayer.shared.isPlaying || WebPlayback.shared.isPlaying) && !self.connected) {
                     self.isWaitingForWakeWord = false
                     try? await Task.sleep(for: .milliseconds(700))
                     continue

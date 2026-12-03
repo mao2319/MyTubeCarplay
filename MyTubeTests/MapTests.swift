@@ -227,7 +227,7 @@ final class VoiceUpdatesTests: XCTestCase {
         XCTAssertFalse(config.rewards.enabled)
         XCTAssertEqual(config.rewards.spacing, 100)
         XCTAssertEqual(config.rewards.diamondEvery, 1)
-        XCTAssertTrue(LetsGoConfig().rewards.enabled)
+        XCTAssertFalse(LetsGoConfig().rewards.enabled, "Monedas y diamantes vienen apagados")
     }
 
     func testJokesAndAudiobooks() {
@@ -502,5 +502,37 @@ final class HelpPinPersistenceTests: XCTestCase {
         XCTAssertGreaterThan(pins[0].expiresAt, Date())
         let copy = try JSONDecoder().decode([MapPin].self, from: JSONEncoder().encode(pins))
         XCTAssertEqual(copy.first?.incident, .help)
+    }
+}
+
+@MainActor
+final class CameraClusterTests: XCTestCase {
+    private func camera(_ id: Int64, _ lat: Double, _ lng: Double) -> RoadFeatures.Feature {
+        RoadFeatures.Feature(id: id, kind: .speedCamera, coordinate: .init(latitude: lat, longitude: lng), maxSpeed: nil)
+    }
+
+    func testZoomLevels() {
+        let cameras = [camera(1, 4.6000, -74.1000), camera(2, 4.6010, -74.1010), camera(3, 4.6020, -74.1005), camera(4, 4.9, -74.4)]
+        func items(_ height: Double) -> [CameraClusters.Item] { CameraClusters.items(cameras, height: height, region: nil, routes: []) }
+        XCTAssertEqual(items(1_000).filter { $0.style == .full }.count, 4)
+        XCTAssertEqual(items(10_000).filter { $0.style == .dot }.count, 4)
+        XCTAssertLessThan(items(60_000).count, 4, "De lejos se agrupan")
+        XCTAssertTrue(items(200_000).isEmpty)
+        XCTAssertEqual(CameraClusters.clusters(cameras, cell: 1).count, 1)
+        XCTAssertEqual(CameraClusters.clusters(cameras, cell: 1).first?.style, .cluster(4))
+    }
+
+    func testOnlyRouteCamerasWhenZoomedOut() {
+        let route = [MKMapPoint(.init(latitude: 4.60, longitude: -74.10)), MKMapPoint(.init(latitude: 4.70, longitude: -74.10))]
+        let cameras = [camera(1, 4.65, -74.1001), camera(2, 4.65, -74.15)]
+        XCTAssertEqual(CameraClusters.items(cameras, height: 10_000, region: nil, routes: [route]).map(\.feature.id), [1])
+        XCTAssertEqual(CameraClusters.items(cameras, height: 1_000, region: nil, routes: [route]).count, 2, "De cerca se ven todas")
+    }
+
+    func testWebItemMatchesSameAppAndLink() {
+        let app = LinkedApp(url: URL(string: "https://m.youtube.com")!, names: ["es": "YouTube"], symbolName: "play", tintHex: "#FF0000")
+        let item = WebPlayback.Item(app: app, startURL: nil, appleMusicURL: nil)
+        XCTAssertTrue(item.matches(app, nil))
+        XCTAssertFalse(item.matches(app, URL(string: "https://m.youtube.com/watch?v=1")))
     }
 }
