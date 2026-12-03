@@ -1,0 +1,647 @@
+import CoreLocation
+import EventKit
+import SwiftUI
+
+// MARK: - Datos compartidos
+
+/// Clima actual de la ubicación (icono del inicio y pantalla Tiempo). Se renueva cada 20 minutos.
+@MainActor
+final class WeatherStore: ObservableObject {
+    static let shared = WeatherStore()
+
+    @Published private(set) var report: WeatherReport?
+    @Published private(set) var isLoading = false
+    private var loadedAt = Date.distantPast
+
+    /// `ask`: puede pedir permiso de ubicación (al abrir Tiempo). El icono del inicio nunca lo pide.
+    func load(ask: Bool, force: Bool = false) async {
+        guard !isLoading else { return }
+        if !force, report != nil, Date().timeIntervalSince(loadedAt) < 20 * 60 { return }
+        let status = CLLocationManager().authorizationStatus
+        guard ask || status == .authorizedWhenInUse || status == .authorizedAlways else { return }
+        isLoading = true
+        defer { isLoading = false }
+        if let fresh = await HomeAssistant.currentWeather() {
+            report = fresh
+            loadedAt = Date()
+        }
+    }
+}
+
+/// Rumbo, coordenadas, altitud y ciudad.
+@MainActor
+final class CompassModel: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published private(set) var heading: Double = 0
+    @Published private(set) var location: CLLocation?
+    @Published private(set) var place = ""
+    @Published private(set) var denied = false
+
+    private let manager = CLLocationManager()
+    private var geocodedAt: CLLocation?
+
+    func start() {
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.headingFilter = 1
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        manager.startUpdatingLocation()
+        manager.startUpdatingHeading()
+    }
+
+    func stop() {
+        manager.stopUpdatingLocation()
+        manager.stopUpdatingHeading()
+    }
+
+    private func update(_ new: CLLocation) {
+        location = new
+        if let geocodedAt, geocodedAt.distance(from: new) < 500 { return }
+        geocodedAt = new
+        Task {
+            let found = try? await CLGeocoder().reverseGeocodeLocation(new).first
+            if let found {
+                place = [found.locality, found.administrativeArea, found.country].compactMap { $0 }.joined(separator: ", ")
+            }
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let last = locations.last else { return }
+        Task { @MainActor in self.update(last) }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        let value = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        Task { @MainActor in self.heading = value }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        Task { @MainActor in self.denied = status == .denied || status == .restricted }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+
+    /// 4°36'35" N
+    static func degrees(_ value: Double, positive: String, negative: String) -> String {
+        let total = Int((abs(value) * 3600).rounded())
+        return "\(total / 3600)°\(total % 3600 / 60)'\(total % 60)\" \(value >= 0 ? positive : negative)"
+    }
+
+    static func cardinal(_ heading: Double, _ lang: GameLanguage) -> String {
+        let names = lang == .es ? ["N", "NE", "E", "SE", "S", "SO", "O", "NO"] : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let index = Int((heading / 45).rounded()) % 8
+        return names[(index + 8) % 8]
+    }
+}
+
+// MARK: - Iconos
+
+/// Icono de cada utilidad, con datos en vivo: día de hoy y temperatura actual.
+struct UtilityIcon: View {
+    let kind: UtilityKind
+    var size: CGFloat = HomeIcon.size
+    @ObservedObject private var weather = WeatherStore.shared
+
+    var body: some View {
+        artwork
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var artwork: some View {
+        switch kind {
+        case .calculator: calculator
+        case .calendar: TimelineView(.everyMinute) { timeline in calendar(timeline.date) }
+        case .weather: weatherIcon
+        case .compass: compass
+        }
+    }
+
+    private var calculator: some View {
+        let keys: [[String]] = [["plus", "minus"], ["multiply", "equal"]]
+        return ZStack {
+            LinearGradient(colors: [Color(hex: "#4A4A4F"), Color(hex: "#1C1C1E")], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: size * 0.06) {
+                ForEach(keys, id: \.self) { row in
+                    HStack(spacing: size * 0.06) {
+                        ForEach(row, id: \.self) { key in
+                            Image(systemName: key)
+                                .font(.system(size: size * 0.2, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: size * 0.34, height: size * 0.34)
+                                .background(Color(hex: key == "equal" ? "#FF9F0A" : "#636366"), in: Circle())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func calendar(_ date: Date) -> some View {
+        let locale = GameLanguage.current.locale
+        return ZStack {
+            Color.white
+            VStack(spacing: -size * 0.03) {
+                Text(date.formatted(.dateTime.weekday(.abbreviated).locale(locale)).replacingOccurrences(of: ".", with: "").uppercased())
+                    .font(.system(size: size * 0.19, weight: .bold))
+                    .foregroundStyle(Color(hex: "#FF3B30"))
+                Text(date.formatted(.dateTime.day().locale(locale)))
+                    .font(.system(size: size * 0.54, weight: .light))
+                    .foregroundStyle(.black)
+            }
+        }
+    }
+
+    private var weatherIcon: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1E6FD9"), Color(hex: "#6EC1FF")], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: size * 0.02) {
+                Image(systemName: weather.report.map { WeatherReport.symbol($0.code) } ?? "cloud.sun.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: size * (weather.report == nil ? 0.46 : 0.34)))
+                if let report = weather.report {
+                    Text("\(Int(report.temperature.rounded()))°")
+                        .font(.system(size: size * 0.3, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+    }
+
+    private var compass: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#2C2C2E"), .black], startPoint: .top, endPoint: .bottom)
+            Circle().strokeBorder(.white.opacity(0.85), style: StrokeStyle(lineWidth: size * 0.05, dash: [size * 0.015, size * 0.045]))
+                .padding(size * 0.11)
+            VStack(spacing: 0) {
+                CompassTriangle().fill(Color(hex: "#FF3B30"))
+                CompassTriangle().fill(.white).rotationEffect(.degrees(180))
+            }
+            .frame(width: size * 0.17, height: size * 0.5)
+            .rotationEffect(.degrees(35))
+            Circle().fill(.black).frame(width: size * 0.07, height: size * 0.07)
+        }
+    }
+}
+
+private struct CompassTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct UtilityTile: View {
+    let kind: UtilityKind
+
+    var body: some View {
+        VStack(spacing: 8) {
+            UtilityIcon(kind: kind)
+            Text(kind.title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - Pantallas
+
+struct UtilityScreen: View {
+    let kind: UtilityKind
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationTitle(kind.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cerrar") { dismiss() }
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch kind {
+        case .calculator: CalculatorView()
+        case .calendar: CalendarView()
+        case .weather: WeatherScreen()
+        case .compass: CompassView()
+        }
+    }
+}
+
+// MARK: Calculadora
+
+/// Escucha todo el tiempo: di la operación y responde en voz alta. También tiene teclado.
+@MainActor
+final class CalculatorModel: ObservableObject {
+    let voice = VoiceEngine()
+    @Published var expression = ""
+    @Published private(set) var result: Double?
+    @Published private(set) var message = ""
+    @Published private(set) var listening = true
+    private var task: Task<Void, Never>?
+    private var lang: GameLanguage { .current }
+
+    var display: String { result.map { VoiceCalculator.format($0, language: lang) } ?? "0" }
+
+    func start() {
+        guard task == nil else { return }
+        listening = true
+        task = Task { [weak self] in
+            guard let self else { return }
+            await self.voice.prepare(language: self.lang)
+            while !Task.isCancelled {
+                guard self.voice.speechAvailable else {
+                    self.message = self.lang.t("Sin permiso de micrófono: usa el teclado.", "No microphone permission: use the keypad.")
+                    self.listening = false
+                    return
+                }
+                let heard = await self.voice.listen(timeout: 25)
+                guard !Task.isCancelled else { return }
+                if let heard, !heard.isEmpty { await self.handle(heard) }
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        listening = false
+        voice.stop()
+    }
+
+    private func handle(_ heard: String) async {
+        let text = GameText.normalize(heard)
+        if ["borrar", "borra", "limpiar", "limpia", "reiniciar", "clear", "reset"].contains(text) {
+            clear()
+            await voice.speak(lang.t("Listo.", "Done."))
+            return
+        }
+        if ["repetir", "repite", "repeat"].contains(text) {
+            await voice.speak(display)
+            return
+        }
+        guard VoiceCalculator.isOperation(heard, language: lang) else {
+            message = lang.t("Di una operación, por ejemplo «25 por 4».", "Say an operation, like “25 times 4”.")
+            return
+        }
+        expression = heard
+        if calculate() { await voice.speak(lang.t("Es \(display)", "It's \(display)")) } else { await voice.speak(message) }
+    }
+
+    @discardableResult
+    func calculate() -> Bool {
+        guard let value = VoiceCalculator.evaluate(expression, previous: result, language: lang) else {
+            message = lang.t("No pude calcular eso.", "I couldn't calculate that.")
+            return false
+        }
+        result = value
+        message = ""
+        return true
+    }
+
+    func clear() {
+        expression = ""
+        result = nil
+        message = ""
+    }
+
+    func tap(_ key: String) {
+        switch key {
+        case "C": clear()
+        case "⌫": expression = String(expression.dropLast())
+        case "=": calculate()
+        default:
+            // Después de un resultado, un número empieza otra operación y un signo continúa.
+            if result != nil, expression.contains(where: { "+−×÷%^√".contains($0) || $0.isLetter }) {
+                expression = ""
+                if key.first?.isNumber == true { result = nil }
+            }
+            expression += ["+", "−", "×", "÷"].contains(key) ? " \(key) " : key
+        }
+    }
+}
+
+struct CalculatorView: View {
+    @StateObject private var model = CalculatorModel()
+
+    private var rows: [[String]] {
+        [["C", "(", ")", "÷"], ["7", "8", "9", "×"], ["4", "5", "6", "−"], ["1", "2", "3", "+"],
+         ["0", GameLanguage.current == .es ? "," : ".", "⌫", "="]]
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(model.expression.isEmpty ? " " : model.expression)
+                    .font(.title3)
+                    .foregroundStyle(.white.opacity(0.65))
+                    .lineLimit(2)
+                Text(model.display)
+                    .font(.system(size: 64, weight: .light, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.3)
+                    .contentTransition(.numericText())
+                if !model.message.isEmpty {
+                    Text(model.message).font(.footnote).foregroundStyle(Color(hex: "#FF9F0A"))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+
+            Button { model.listening ? model.stop() : model.start() } label: {
+                HStack(spacing: 10) {
+                    SiriOrb(voice: model.voice, isFinished: !model.listening, size: 26).frame(width: 44, height: 44)
+                    Text(model.listening ? "Te escucho: «25 por 4», «20 por ciento de 150»" : "Toca para hablar")
+                        .font(.footnote.weight(.semibold))
+                        .multilineTextAlignment(.leading)
+                }
+                .foregroundStyle(.white)
+            }
+
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 12) {
+                    ForEach(row, id: \.self) { key in keyButton(key) }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+        .overlay { SiriEdgeGlow(voice: model.voice) }
+        .environment(\.colorScheme, .dark)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .onAppear { model.start() }
+        .onDisappear { model.stop() }
+    }
+
+    private func keyButton(_ key: String) -> some View {
+        Button { model.tap(key) } label: {
+            Text(key)
+                .font(.system(size: 28, weight: .medium, design: .rounded))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 58)
+                .background(color(key), in: Capsule())
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    private func color(_ key: String) -> Color {
+        if ["÷", "×", "−", "+", "="].contains(key) { return Color(hex: "#FF9F0A") }
+        if ["C", "(", ")", "⌫"].contains(key) { return Color(hex: "#636366") }
+        return Color(hex: "#333336")
+    }
+}
+
+// MARK: Calendario
+
+struct CalendarView: View {
+    @State private var month = Date()
+    @State private var selected = Date()
+    @State private var events: [EKEvent] = []
+    @State private var access = EKEventStore.authorizationStatus(for: .event)
+    @State private var eventStore = EKEventStore()
+
+    private var locale: Locale { GameLanguage.current.locale }
+    private var calendar: Calendar {
+        var calendar = Calendar.current
+        calendar.locale = locale
+        return calendar
+    }
+
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 14) {
+                    header
+                    weekdays
+                    grid
+                }
+                .padding(.vertical, 8)
+            }
+            Section {
+                if access == .fullAccess {
+                    if events.isEmpty { Text("Sin eventos").foregroundStyle(Color.secondary) }
+                    ForEach(events, id: \.eventIdentifier) { event in eventRow(event) }
+                } else if access == .notDetermined {
+                    Button("Mostrar mis eventos") { requestAccess() }
+                } else {
+                    Text("Activa el acceso a Calendario en Ajustes para ver tus eventos.").foregroundStyle(Color.secondary)
+                }
+            } header: {
+                Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)).capitalizedFirst)
+            }
+        }
+        .onAppear(perform: loadEvents)
+        .onChange(of: selected) { _, _ in loadEvents() }
+    }
+
+    private var header: some View {
+        HStack {
+            Text(month.formatted(.dateTime.month(.wide).year().locale(locale)).capitalizedFirst).font(.title2.weight(.bold))
+            Spacer()
+            Button("Hoy") {
+                month = Date()
+                selected = Date()
+            }
+            .font(.subheadline.weight(.semibold))
+            Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 36) }
+                .accessibilityLabel(Text("Mes anterior"))
+            Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 36, height: 36) }
+                .accessibilityLabel(Text("Mes siguiente"))
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private var weekdays: some View {
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let first = calendar.firstWeekday - 1
+        return HStack {
+            ForEach(0..<7, id: \.self) { i in
+                Text(symbols[(first + i) % 7]).font(.caption.weight(.semibold)).foregroundStyle(Color.secondary).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var grid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
+            ForEach(Array(Self.days(in: month, calendar: calendar).enumerated()), id: \.offset) { _, day in
+                if let day { dayButton(day) } else { Color.clear.frame(height: 40) }
+            }
+        }
+    }
+
+    private func dayButton(_ day: Date) -> some View {
+        let today = calendar.isDateInToday(day)
+        let isSelected = calendar.isDate(day, inSameDayAs: selected)
+        return Button { selected = day } label: {
+            Text("\(calendar.component(.day, from: day))")
+                .font(.body.weight(today || isSelected ? .bold : .regular))
+                .foregroundStyle(today ? Color.white : Color.primary)
+                .frame(width: 40, height: 40)
+                .background(today ? Color(hex: "#FF3B30") : (isSelected ? Color.secondary.opacity(0.25) : Color.clear), in: Circle())
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private func eventRow(_ event: EKEvent) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2).fill(Color(cgColor: event.calendar.cgColor)).frame(width: 4, height: 36)
+            VStack(alignment: .leading) {
+                Text(event.title ?? "").font(.headline)
+                Text(event.isAllDay ? String(localized: "Todo el día") : event.startDate.formatted(date: .omitted, time: .shortened))
+                    .font(.caption).foregroundStyle(Color.secondary)
+            }
+        }
+    }
+
+    private func move(_ value: Int) {
+        if let date = calendar.date(byAdding: .month, value: value, to: month) { month = date }
+    }
+
+    private func requestAccess() {
+        Task {
+            _ = try? await eventStore.requestFullAccessToEvents()
+            access = EKEventStore.authorizationStatus(for: .event)
+            loadEvents()
+        }
+    }
+
+    private func loadEvents() {
+        guard access == .fullAccess else { return }
+        let start = calendar.startOfDay(for: selected)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return }
+        events = eventStore.events(matching: eventStore.predicateForEvents(withStart: start, end: end, calendars: nil))
+    }
+
+    /// Días del mes con espacios vacíos al comienzo para alinear la semana.
+    static func days(in month: Date, calendar: Calendar) -> [Date?] {
+        guard let interval = calendar.dateInterval(of: .month, for: month),
+              let count = calendar.range(of: .day, in: .month, for: month)?.count else { return [] }
+        let offset = (calendar.component(.weekday, from: interval.start) - calendar.firstWeekday + 7) % 7
+        let blanks: [Date?] = Array(repeating: nil, count: offset)
+        let days: [Date?] = (0..<count).map { calendar.date(byAdding: .day, value: $0, to: interval.start) }
+        return blanks + days
+    }
+}
+
+// MARK: Tiempo
+
+struct WeatherScreen: View {
+    @ObservedObject private var store = WeatherStore.shared
+
+    var body: some View {
+        ScrollView {
+            if let report = store.report {
+                WeatherCard(report: report).padding()
+            } else if store.isLoading {
+                ProgressView().tint(.white).padding(.top, 120)
+            } else {
+                ContentUnavailableView("Sin datos del tiempo", systemImage: "location.slash",
+                                       description: Text("Activa la ubicación en Ajustes o revisa tu conexión."))
+                    .padding(.top, 60)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(LinearGradient(colors: [Color(hex: "#0B3D91"), Color(hex: "#3E8EDE")], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .refreshable { await store.load(ask: true, force: true) }
+        .task { await store.load(ask: true) }
+    }
+}
+
+// MARK: Brújula
+
+struct CompassView: View {
+    @StateObject private var model = CompassModel()
+    private var lang: GameLanguage { .current }
+
+    var body: some View {
+        VStack(spacing: 30) {
+            Spacer(minLength: 0)
+            dial
+            Text("\(Int(model.heading.rounded()) % 360)° \(CompassModel.cardinal(model.heading, lang))")
+                .font(.system(size: 56, weight: .light, design: .rounded))
+                .monospacedDigit()
+            details
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .onAppear { model.start() }
+        .onDisappear { model.stop() }
+    }
+
+    private var dial: some View {
+        ZStack {
+            ForEach(0..<72, id: \.self) { i in
+                Capsule()
+                    .fill(.white.opacity(i % 18 == 0 ? 1 : 0.45))
+                    .frame(width: i % 6 == 0 ? 3 : 1.5, height: i % 6 == 0 ? 18 : 11)
+                    .offset(y: -140)
+                    .rotationEffect(.degrees(Double(i) * 5))
+            }
+            ForEach(0..<4, id: \.self) { i in
+                Text(CompassModel.cardinal(Double(i) * 90, lang))
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(i == 0 ? Color(hex: "#FF3B30") : Color.white)
+                    .rotationEffect(.degrees(-Double(i) * 90 + model.heading))
+                    .offset(y: -104)
+                    .rotationEffect(.degrees(Double(i) * 90))
+            }
+        }
+        .rotationEffect(.degrees(-model.heading))
+        .overlay(alignment: .top) {
+            Capsule().fill(Color(hex: "#FF3B30")).frame(width: 4, height: 34).offset(y: -6)
+        }
+        .frame(width: 310, height: 310)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if model.denied {
+            Text("Activa la ubicación en Ajustes para ver tus coordenadas.").multilineTextAlignment(.center)
+        } else if let location = model.location {
+            VStack(spacing: 8) {
+                Text(CompassModel.degrees(location.coordinate.latitude, positive: "N", negative: "S") + "   "
+                     + CompassModel.degrees(location.coordinate.longitude, positive: lang.t("E", "E"), negative: lang.t("O", "W")))
+                    .font(.title3.monospacedDigit())
+                if !model.place.isEmpty { Text(model.place).font(.headline).multilineTextAlignment(.center) }
+                if location.verticalAccuracy > 0 {
+                    Label(altitude(location.altitude), systemImage: "mountain.2.fill").font(.headline)
+                }
+            }
+        } else {
+            ProgressView().tint(.white)
+        }
+    }
+
+    private func altitude(_ meters: Double) -> String {
+        let value = MapStore.shared.unit == .imperial ? "\(Int((meters * 3.28084).rounded())) ft" : "\(Int(meters.rounded())) m"
+        return String(localized: "Altitud: \(value)")
+    }
+}

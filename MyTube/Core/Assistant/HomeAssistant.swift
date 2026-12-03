@@ -84,6 +84,12 @@ final class HomeAssistant: ObservableObject {
         run { [weak self] in await self?.answerPlaces(service) }
     }
 
+    /// Clima en voz alta (pedido desde CarPlay).
+    func tellWeather() {
+        cancel()
+        run { [weak self] in await self?.answerWeather(day: 0, city: nil) }
+    }
+
     /// Clima de la ubicación actual (lo usa también Siri sin abrir la app).
     static func currentWeather() async -> WeatherReport? {
         let engine = NavigationEngine.shared
@@ -92,6 +98,7 @@ final class HomeAssistant: ObservableObject {
             engine.start()
             for _ in 0..<15 where engine.location == nil { try? await Task.sleep(for: .milliseconds(400)) }
             location = engine.location
+            engine.stopIfIdle()
         }
         guard let location else { return nil }
         let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first
@@ -261,7 +268,7 @@ final class HomeAssistant: ObservableObject {
     // MARK: - Intenciones
 
     enum Intent: Equatable {
-        case cancel, time, weather(day: Int, city: String?), places(ServiceKind), navigate(String), launch, open
+        case cancel, time, calculate(String), weather(day: Int, city: String?), places(ServiceKind), navigate(String), launch, open
     }
 
     /// Clasifica lo que dijo el conductor (sin red). `open`: pregunta libre para Apple Intelligence.
@@ -270,6 +277,12 @@ final class HomeAssistant: ObservableObject {
         let padded = " \(text) "
         if ["no", "nada", "cancelar", "cancela", "no gracias", "nothing", "cancel", "no thanks", "olvidalo", "never mind"].contains(text) { return .cancel }
         if ["que hora es", "la hora", "what time"].contains(where: { text.contains($0) }) { return .time }
+
+        let asks = ["cuanto es", "cuanto da", "calcula", "what is", "what s", "how much is"]
+        if asks.contains(where: { text.hasPrefix($0) }), VoiceCalculator.isOperation(raw, language: GameLanguage.current),
+           VoiceCalculator.evaluate(raw, language: GameLanguage.current) != nil {
+            return .calculate(raw)
+        }
 
         let weatherWords = ["clima", "pronostico", "temperatura", "llover", "lluvia", "llueve", "lloviendo", "hace frio", "hace calor",
                             "del tiempo", "el tiempo hoy", "como esta el tiempo", "weather", "forecast", "temperature", "rain", "how hot", "how cold"]
@@ -319,6 +332,11 @@ final class HomeAssistant: ObservableObject {
         case .time:
             let time = Date().formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(lang.locale))
             await say(lang.t("Son las \(time).", "It's \(time)."))
+        case .calculate(let operation):
+            if let value = VoiceCalculator.evaluate(operation, language: lang) {
+                let result = VoiceCalculator.format(value, language: lang)
+                await say(lang.t("Es \(result).", "It's \(result)."))
+            }
         case .weather(let day, let city):
             await answerWeather(day: day, city: city)
         case .places(let service):

@@ -258,3 +258,58 @@ final class VoiceUpdatesTests: XCTestCase {
         XCTAssertEqual(settings.voiceGender, .female)
     }
 }
+
+@MainActor
+final class UtilitiesTests: XCTestCase {
+    private func es(_ text: String, previous: Double? = nil) -> Double? { VoiceCalculator.evaluate(text, previous: previous, language: .es) }
+
+    func testVoiceCalculatorSpanish() {
+        XCTAssertEqual(es("25 por 4"), 100)
+        XCTAssertEqual(es("¿Cuánto es 2 más 3 por 4?"), 14)
+        XCTAssertEqual(es("20 por ciento de 150"), 30)
+        XCTAssertEqual(es("20 % de 150"), 30)
+        XCTAssertEqual(es("150 menos 10 por ciento"), 135)
+        XCTAssertEqual(es("raíz cuadrada de 81"), 9)
+        XCTAssertEqual(es("2 elevado a 10"), 1024)
+        XCTAssertEqual(es("5 al cuadrado"), 25)
+        XCTAssertEqual(es("1.500 más 0,5"), 1500.5)
+        XCTAssertEqual(es("100 dividido entre 8"), 12.5)
+        XCTAssertEqual(es("más 5", previous: 10), 15)
+        XCTAssertEqual(es("dos por tres"), 6)
+        XCTAssertEqual(es("( 2 + 3 ) × 4"), 20)
+        XCTAssertNil(es("10 entre 0"))
+        XCTAssertNil(es("hola"))
+    }
+
+    func testVoiceCalculatorEnglish() {
+        XCTAssertEqual(VoiceCalculator.evaluate("what's 1,200 divided by 4", language: .en), 300)
+        XCTAssertEqual(VoiceCalculator.evaluate("15 percent of 80", language: .en), 12)
+        XCTAssertEqual(VoiceCalculator.evaluate("2.5 times 4", language: .en), 10)
+    }
+
+    func testCompassFormats() {
+        XCTAssertEqual(CompassModel.degrees(4.6097, positive: "N", negative: "S"), "4°36'35\" N")
+        XCTAssertEqual(CompassModel.degrees(-74.0817, positive: "E", negative: "O"), "74°4'54\" O")
+        XCTAssertEqual(CompassModel.cardinal(0, .es), "N")
+        XCTAssertEqual(CompassModel.cardinal(359, .es), "N")
+        XCTAssertEqual(CompassModel.cardinal(270, .es), "O")
+        XCTAssertEqual(CompassModel.cardinal(270, .en), "W")
+    }
+
+    func testCalendarGrid() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Bogota")!
+        calendar.firstWeekday = 2
+        let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 2))!
+        let days = CalendarView.days(in: date, calendar: calendar)
+        XCTAssertEqual(days.count, 32) // 1 de diciembre de 2026 es martes: un espacio + 31 días
+        XCTAssertNil(days[0])
+    }
+
+    func testOpenUtilitiesByVoice() {
+        XCTAssertEqual(LaunchCommand.parse("abre la calculadora", apps: []), .utility(.calculator))
+        XCTAssertEqual(LaunchCommand.parse("abre la brújula", apps: []), .utility(.compass))
+        XCTAssertEqual(LaunchTarget(identifier: "utility:calendar"), .utility(.calendar))
+        XCTAssertTrue(LetsGoConfig().sections.utilities)
+    }
+}

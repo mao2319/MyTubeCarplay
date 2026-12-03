@@ -544,3 +544,23 @@
 "Los códigos de oferta se canjean en la versión del App Store. Esta copia de la app no está conectada a la tienda." = "Offer codes are redeemed in the App Store version. This copy of the app isn't connected to the store.";
 "Di «Go», «Hey Go» o «Lets Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite." = "Say “Go”, “Hey Go” or “Lets Go” and your request: “Go, take me home”, “Hey Go, find a restaurant”, “Lets Go, add a stop at a gas station”. Recognition runs on the iPhone when the language allows it.";
 "Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Audiolibros: LibriVox (dominio público). Iconos de servicios: Microsoft Fluent Emoji (MIT). Los juegos se actualizan desde el portal de Lets Go MyCar sin nuevas versiones de la app." = "Stations: Radio Browser (open directory). Songs and soundtracks: Apple Music previews. Audiobooks: LibriVox (public domain). Service icons: Microsoft Fluent Emoji (MIT). Games are updated from the Lets Go MyCar portal without new app versions.";
+
+/* Utilidades */
+"Utilidades" = "Utilities";
+"Calculadora" = "Calculator";
+"Calendario" = "Calendar";
+"Tiempo" = "Weather";
+"Brújula" = "Compass";
+"Te escucho: «25 por 4», «20 por ciento de 150»" = "Listening: “25 times 4”, “20 percent of 150”";
+"Toca para hablar" = "Tap to talk";
+"Sin eventos" = "No events";
+"Mostrar mis eventos" = "Show my events";
+"Activa el acceso a Calendario en Ajustes para ver tus eventos." = "Allow Calendar access in Settings to see your events.";
+"Hoy" = "Today";
+"Mes anterior" = "Previous month";
+"Mes siguiente" = "Next month";
+"Todo el día" = "All day";
+"Sin datos del tiempo" = "No weather data";
+"Activa la ubicación en Ajustes o revisa tu conexión." = "Turn on location in Settings or check your connection.";
+"Activa la ubicación en Ajustes para ver tus coordenadas." = "Turn on location in Settings to see your coordinates.";
+"Altitud: %@" = "Altitude: %@";

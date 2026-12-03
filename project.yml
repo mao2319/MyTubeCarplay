@@ -47,8 +47,9 @@ targets:
         NSLocationWhenInUseUsageDescription: Lets Go MyCar usa tu ubicación para guiarte en Lets Go Map, avisarte de lugares y reportes cercanos y mostrar la radio de tu ciudad.
         NSMotionUsageDescription: Lets Go MyCar detecta si el vehículo está en movimiento para pausar el video por seguridad.
         NSFaceIDUsageDescription: Face ID protege el módulo de administración de Lets Go MyCar.
-        NSMicrophoneUsageDescription: Lets Go MyCar usa el micrófono para que juegues con la voz en el auto.
-        NSSpeechRecognitionUsageDescription: Lets Go MyCar reconoce tu voz para entender tus respuestas en los juegos.
+        NSMicrophoneUsageDescription: Lets Go MyCar usa el micrófono para escuchar al asistente («Go» o «Lets Go»), jugar con la voz y grabar notas de voz.
+        NSSpeechRecognitionUsageDescription: Lets Go MyCar reconoce tu voz para entender tus órdenes, operaciones y respuestas en los juegos.
+        NSCalendarsFullAccessUsageDescription: Lets Go MyCar muestra tus eventos del día en Calendario. No se envían a ningún servidor.
         ITSAppUsesNonExemptEncryption: false
         LSApplicationQueriesSchemes: [music]
         KnowledgeBaseURL: https://capitalgames.vercel.app/api/letsgo/knowledge

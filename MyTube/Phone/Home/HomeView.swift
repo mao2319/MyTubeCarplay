@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var showPaywall = false
     @State private var playingGame: GameSession?
     @State private var karaoke: KaraokePick?
+    @State private var utility: UtilityKind?
 
     @State private var openedApp: LinkedApp?
     @State private var showSettings = false
@@ -40,6 +41,7 @@ struct HomeView: View {
                     if remote.config.sections.map { mapSection }
                     if remote.config.sections.radio { radioSection }
                     if remote.config.sections.karaoke { karaokeSection }
+                    if remote.config.sections.utilities { utilitiesSection }
                     if remote.config.sections.games { gamesSection }
                 }
                 .padding(.horizontal, 20)
@@ -106,6 +108,7 @@ struct HomeView: View {
                 if covered { assistant.suspend() } else { assistant.resume() }
             }
         }
+        .sheet(item: $utility) { kind in UtilityScreen(kind: kind) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
         .sheet(isPresented: $creatingApp) { AppEditorView(app: nil) }
@@ -140,7 +143,7 @@ struct HomeView: View {
 
     /// Algo ocupa la pantalla completa encima del inicio.
     private var isCovered: Bool {
-        showMap || showSettings || showPaywall || playingGame != nil || openedApp != nil || karaoke != nil
+        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || karaoke != nil
     }
 
     private var appsSection: some View {
@@ -307,6 +310,8 @@ struct HomeView: View {
         case .service(let service):
             pendingService = service
             showMap = true
+        case .utility(let kind):
+            utility = kind
         case .karaoke:
             start(.karaoke)
         case .game(let kind):
@@ -351,6 +356,21 @@ struct HomeView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private var utilitiesSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Utilidades", systemImage: "wrench.and.screwdriver.fill")
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(UtilityKind.allCases) { kind in
+                    Button { utility = kind } label: { UtilityTile(kind: kind) }
+                        .buttonStyle(PressableStyle())
+                }
+            }
+            .padding(14)
+            .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .task { await WeatherStore.shared.load(ask: false) }
     }
 
     private var mapSection: some View {

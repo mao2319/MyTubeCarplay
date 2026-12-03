@@ -9,6 +9,7 @@ struct LetsGoConfig: Codable, Equatable {
         var map = true
         var radio = true
         var karaoke = true
+        var utilities = true
         var games = true
 
         init() {}
@@ -19,6 +20,7 @@ struct LetsGoConfig: Codable, Equatable {
             map = (try? c.decode(Bool.self, forKey: .map)) ?? true
             radio = (try? c.decode(Bool.self, forKey: .radio)) ?? true
             karaoke = (try? c.decode(Bool.self, forKey: .karaoke)) ?? true
+            utilities = (try? c.decode(Bool.self, forKey: .utilities)) ?? true
             games = (try? c.decode(Bool.self, forKey: .games)) ?? true
         }
     }
