@@ -248,9 +248,14 @@ final class RadioAssistant: ObservableObject {
         let normalized = stations.map { GameText.normalize($0.name) }
         if let i = normalized.firstIndex(of: wanted) { return stations[i] }
         if wanted.count >= 3, let i = normalized.firstIndex(where: { " \($0) ".contains(" \(wanted) ") }) { return stations[i] }
-        let words = Set(wanted.split(separator: " ").map(String.init).filter { $0 != "radio" && $0 != "la" && $0 != "el" && $0 != "fm" && $0.count > 1 })
+        let ignored: Set<String> = ["radio", "la", "el", "fm"]
+        let parts: [String] = wanted.split(separator: " ").map(String.init)
+        let words: Set<String> = Set(parts.filter { $0.count > 1 && !ignored.contains($0) })
         guard !words.isEmpty else { return nil }
-        if let i = normalized.firstIndex(where: { words.isSubset(of: Set($0.split(separator: " ").map(String.init))) }) { return stations[i] }
+        for (index, candidate) in normalized.enumerated() {
+            let tokens: Set<String> = Set(candidate.split(separator: " ").map(String.init))
+            if words.isSubset(of: tokens) { return stations[index] }
+        }
         return nil
     }
 

@@ -442,3 +442,15 @@ final class KaraokeChoiceTests: XCTestCase {
         XCTAssertNil(choice("no sé qué decir"))
     }
 }
+
+@MainActor
+final class SpeedCameraTests: XCTestCase {
+    func testBundledCamerasNearBogota() {
+        let bogota = CLLocation(latitude: 4.65, longitude: -74.1)
+        let near = RoadFeatures.merge(bundled: KnowledgeBase.cameras, live: [], around: bogota, range: 30_000)
+        XCTAssertGreaterThan(near.count, 50)
+        XCTAssertTrue(near.allSatisfy { $0.kind == .speedCamera })
+        let repeated = RoadFeatures.merge(bundled: near, live: [near[0]], around: bogota, range: 30_000)
+        XCTAssertEqual(repeated.count, near.count, "Una cámara en ambas fuentes cuenta una vez")
+    }
+}

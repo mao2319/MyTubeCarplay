@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 /// Base de conocimiento de los juegos.
@@ -179,6 +180,21 @@ enum KnowledgeBase {
         guard let file = load("tolls", as: TollFile.self) else { return [] }
         return file.tolls.map {
             Toll(name: $0.n, latitude: $0.lat, longitude: $0.lng, cars: $0.p1, buses: $0.p2, semiTrucks: $0.p5, source: $0.src, date: $0.d)
+        }
+    }
+
+    // MARK: - Cámaras de velocidad incluidas en la app (OpenStreetMap, ODbL)
+
+    private struct CameraFile: Decodable {
+        struct Item: Decodable { let id: Int64; let lat: Double; let lng: Double; let max: String }
+        let cameras: [Item]
+    }
+
+    static var cameras: [RoadFeatures.Feature] {
+        guard let file = load("cameras", as: CameraFile.self) else { return [] }
+        return file.cameras.map {
+            RoadFeatures.Feature(id: $0.id, kind: .speedCamera, coordinate: CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng),
+                                 maxSpeed: $0.max.isEmpty ? nil : $0.max)
         }
     }
 

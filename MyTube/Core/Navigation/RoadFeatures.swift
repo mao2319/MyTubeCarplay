@@ -27,6 +27,11 @@ final class RoadFeatures: ObservableObject {
     private var lastFetch: (date: Date, location: CLLocation)?
     private var announced = Set<String>()
     private let radius: CLLocationDistance = 4_000
+    /// Cámaras incluidas en la app: se ven sin conexión y aunque OpenStreetMap no responda.
+    private lazy var bundled: [Feature] = KnowledgeBase.cameras
+    private var live: [Feature] = []
+    private let cameraRange: CLLocationDistance = 30_000
+    private var fetching = false
 
     func start() {
         guard loop == nil else { return }
@@ -50,9 +55,40 @@ final class RoadFeatures: ObservableObject {
             // datos aún vigentes
         } else {
             lastFetch = (Date(), location)
-            if let loaded = await Self.fetch(around: location.coordinate, radius: radius) { features = loaded }
+            refreshVisible(location)
+            startFetch(location)
         }
+        if let shownAt, location.distance(from: shownAt) > 2_000 { refreshVisible(location) }
         announceAhead(from: location)
+    }
+
+    private var shownAt: CLLocation?
+
+    private func refreshVisible(_ location: CLLocation) {
+        shownAt = location
+        features = Self.merge(bundled: bundled, live: live, around: location, range: cameraRange)
+    }
+
+    /// En segundo plano, para no frenar los avisos si el servidor tarda.
+    private func startFetch(_ location: CLLocation) {
+        guard !fetching else { return }
+        fetching = true
+        Task { [weak self] in
+            let loaded = await Self.fetch(around: location.coordinate, radius: 4_000)
+            guard let self else { return }
+            self.fetching = false
+            if let loaded {
+                self.live = loaded
+                self.refreshVisible(NavigationEngine.shared.location ?? location)
+            }
+        }
+    }
+
+    /// Cámaras de la app dentro del rango, más lo reciente de OpenStreetMap, sin repetir.
+    static func merge(bundled: [Feature], live: [Feature], around location: CLLocation, range: CLLocationDistance) -> [Feature] {
+        let known = Set(live.map(\.id))
+        let near = bundled.filter { !known.contains($0.id) && distance($0.coordinate, location) < range }
+        return near + live
     }
 
     private func announceAhead(from location: CLLocation) {
@@ -144,15 +180,20 @@ final class RoadFeatures: ObservableObject {
     }
 
     static func fetch(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async -> [Feature]? {
-        guard let url = URL(string: "https://overpass-api.de/api/interpreter") else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 20)
-        request.httpMethod = "POST"
-        request.setValue("LetsGoMyCar/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        let body = "data=" + (query(around: coordinate, radius: radius).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
-        request.httpBody = Data(body.utf8)
-        guard let response = try? await URLSession.shared.data(for: request),
-              (response.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return parse(response.0)
+        // El servidor principal se satura a menudo: se prueba otro.
+        for host in ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"] {
+            guard let url = URL(string: host) else { continue }
+            var request = URLRequest(url: url, timeoutInterval: 20)
+            request.httpMethod = "POST"
+            request.setValue("LetsGoMyCar/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            let body = "data=" + (query(around: coordinate, radius: radius).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+            request.httpBody = Data(body.utf8)
+            guard let response = try? await URLSession.shared.data(for: request),
+                  (response.1 as? HTTPURLResponse)?.statusCode == 200,
+                  let parsed = parse(response.0) else { continue }
+            return parsed
+        }
+        return nil
     }
 }
