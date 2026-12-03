@@ -361,7 +361,7 @@ struct HomeView: View {
     private var utilitiesSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Utilidades", systemImage: "wrench.and.screwdriver.fill")
-            HStack(alignment: .top, spacing: 8) {
+            LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(UtilityKind.allCases) { kind in
                     Button { utility = kind } label: { UtilityTile(kind: kind) }
                         .buttonStyle(PressableStyle())

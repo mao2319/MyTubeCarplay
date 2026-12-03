@@ -36,6 +36,8 @@ final class MapAssistant: ObservableObject {
     private var wakeTask: Task<Void, Never>?
     @Published private(set) var prompt = ""
     @Published var results: PlaceResults?
+    /// El conductor pidió ayuda con la voz: el mapa abre la solicitud.
+    @Published var wantsHelp = false
     private var greetedAt: Date?
     private var task: Task<Void, Never>?
 
@@ -63,6 +65,35 @@ final class MapAssistant: ObservableObject {
     /// Botón del micrófono en el mapa.
     func listen() {
         converse(lang.t("Te escucho. ¿A dónde vamos?", "I'm listening. Where to?"))
+    }
+
+    /// Al terminar el viaje: "¿Quieres saber los gastos registrados del viaje?" (solo si hay).
+    func offerExpenses(of trip: UUID) {
+        let list = ExpenseStore.shared.ofTrip(trip)
+        guard !list.isEmpty else { return }
+        task?.cancel()
+        task = Task { [weak self] in
+            guard let self else { return }
+            // Espera a que termine el resumen del viaje.
+            try? await Task.sleep(for: .seconds(1))
+            for _ in 0..<60 where self.engine.isSpeaking { try? await Task.sleep(for: .milliseconds(500)) }
+            guard !Task.isCancelled, !self.isActive else { return }
+            self.isActive = true
+            self.wakeVoice.submit("")
+            self.prompt = self.lang.t("¿Quieres saber los gastos registrados del viaje?", "Do you want to hear the trip's expenses?")
+            await self.voice.prepare(language: self.lang)
+            await self.voice.speak(self.prompt)
+            guard !Task.isCancelled, self.isActive else { return }
+            let answer = await self.voice.listen(timeout: 7)
+            guard !Task.isCancelled, self.isActive else { return }
+            if let answer, GameText.yesNo(from: answer, language: self.lang) == true {
+                self.prompt = ExpenseStore.summary(list, self.lang)
+                await self.voice.speak(self.prompt)
+                guard !Task.isCancelled, self.isActive else { return }
+            }
+            self.voice.stop()
+            self.isActive = false
+        }
     }
 
     func cancel() {
@@ -157,6 +188,19 @@ final class MapAssistant: ObservableObject {
     func handle(_ answer: String) async {
         let text = GameText.normalize(answer)
         let navigating = engine.routeTarget != nil
+
+        if let reply = ExpenseAssistant.respond(to: answer, lang) {
+            engine.say(reply)
+            return
+        }
+        if ["necesito ayuda", "pedir ayuda", "estoy varad", "estoy pinchad", "no prende", "sin bateria", "need help", "stranded", "flat tire"].contains(where: { text.contains($0) }) {
+            wantsHelp = true
+            return
+        }
+        if ["peaje", "toll"].contains(where: { text.contains($0) }) {
+            engine.announceTolls()
+            return
+        }
 
         if ["no", "nada", "ninguno", "ninguna", "cancelar", "no gracias", "nothing", "no thanks", "cancel"].contains(text) {
             results = nil

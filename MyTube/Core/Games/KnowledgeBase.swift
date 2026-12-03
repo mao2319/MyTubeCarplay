@@ -33,6 +33,7 @@ enum KnowledgeBase {
         case "ispy": return (try? decoder.decode(ISpyFile.self, from: data))?.things.isEmpty == false
         case "jokes": return (try? decoder.decode(JokeFile.self, from: data))?.jokes.isEmpty == false
         case "audiobooks": return (try? decoder.decode(AudiobookFile.self, from: data))?.books.isEmpty == false
+        case "tolls": return (try? decoder.decode(TollFile.self, from: data))?.tolls.isEmpty == false
         default: return false
         }
     }
@@ -164,6 +165,21 @@ enum KnowledgeBase {
         return file.books
             .filter { $0.l == language.rawValue && $0.id.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil }
             .map { Audiobook(id: $0.id, title: $0.t, author: $0.a, emoji: $0.e) }
+    }
+
+    // MARK: - Peajes (Lets Go Map)
+
+    private struct TollFile: Decodable {
+        struct Item: Decodable { let n: String; let lat: Double; let lng: Double; let p1: Int; let p2: Int; let p5: Int; let src: String; let d: String }
+        let version: Int
+        let tolls: [Item]
+    }
+
+    static var tolls: [Toll] {
+        guard let file = load("tolls", as: TollFile.self) else { return [] }
+        return file.tolls.map {
+            Toll(name: $0.n, latitude: $0.lat, longitude: $0.lng, cars: $0.p1, buses: $0.p2, semiTrucks: $0.p5, source: $0.src, date: $0.d)
+        }
     }
 
     // MARK: - Veo veo

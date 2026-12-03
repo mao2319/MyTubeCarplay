@@ -1,0 +1,480 @@
+import MapKit
+import SwiftUI
+
+// MARK: - Ayuda en la vía
+
+/// Marcador SOS con pulso para que se vea de lejos.
+struct HelpMarker: View {
+    let pin: MapPin
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var color: Color { Color(hex: pin.urgent == true ? "#FF3B30" : "#FF9F0A") }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ZStack {
+                Circle().fill(color.opacity(0.35))
+                    .frame(width: 58, height: 58)
+                    .scaleEffect(pulse ? 1.5 : 0.85)
+                    .opacity(pulse ? 0 : 0.9)
+                Circle().fill(color.gradient)
+                    .frame(width: 50, height: 50)
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 3))
+                Image(systemName: "sos").font(.system(size: 19, weight: .black)).foregroundStyle(.white)
+            }
+            .overlay(alignment: .bottomTrailing) { Text(pin.authorAvatar).font(.system(size: 18)).offset(x: 6, y: 4) }
+            Text(IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(color, in: Capsule())
+        }
+        .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeOut(duration: pin.urgent == true ? 0.9 : 1.5).repeatForever(autoreverses: false)) { pulse = true }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(pin.authorName) necesita ayuda"))
+    }
+}
+
+/// Pedir ayuda: qué pasó, si es urgente y una nota. Se fija en el mapa por 3 horas.
+struct HelpRequestSheet: View {
+    let show: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var subtype: String?
+    @State private var urgent = true
+    @State private var note = ""
+    @State private var sending = false
+    @State private var errorText: String?
+
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 10)]
+
+    var body: some View {
+        Form {
+            Section {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(IncidentKind.help.subtypes, id: \.id) { option in optionButton(option.id, option.title) }
+                }
+                .padding(.vertical, 6)
+            } header: {
+                Text("¿Qué te pasó?")
+            }
+            Section {
+                Toggle("Es urgente", isOn: $urgent)
+                TextField("Nota (opcional): color del carro, kilómetro…", text: $note, axis: .vertical)
+                    .lineLimit(1...3)
+                    .onChange(of: note) { _, value in if value.count > 140 { note = String(value.prefix(140)) } }
+            } footer: {
+                Text("Tu ubicación actual se marca en el mapa por 3 horas. Los conductores cercanos con el mapa abierto la ven y pueden escribirte.")
+            }
+            Section {
+                Button(action: send) {
+                    HStack {
+                        Spacer()
+                        if sending { ProgressView().tint(.white) } else { Label("Pedir ayuda", systemImage: "sos") }
+                        Spacer()
+                    }
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 6)
+                }
+                .listRowBackground(Color(hex: "#FF3B30").opacity(subtype == nil || sending ? 0.45 : 1))
+                .disabled(subtype == nil || sending)
+                if let errorText { Text(errorText).font(.footnote).foregroundStyle(.red) }
+            }
+            EmergencyCallSection()
+        }
+        .navigationTitle("Necesito ayuda")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func optionButton(_ id: String, _ title: String) -> some View {
+        let selected = subtype == id
+        return Button {
+            subtype = id
+            if id == "medical" { urgent = true }
+        } label: {
+            Label(title, systemImage: Self.symbol(id))
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(selected ? Color.white : Color.primary)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(selected ? Color(hex: "#FF3B30") : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.borderless)
+    }
+
+    static func symbol(_ id: String) -> String {
+        switch id {
+        case "flatTire": "circle.dashed"
+        case "stranded": "car.side.fill"
+        case "battery": "minus.plus.batteryblock.fill"
+        case "noStart": "key.fill"
+        case "noFuel": "fuelpump.fill"
+        case "overheated": "thermometer.high"
+        case "medical": "cross.case.fill"
+        default: "questionmark.circle.fill"
+        }
+    }
+
+    private func send() {
+        guard let subtype else { return }
+        guard let location = NavigationEngine.shared.location else {
+            errorText = String(localized: "Aún no tengo tu ubicación. Inténtalo en unos segundos.")
+            return
+        }
+        sending = true
+        errorText = nil
+        Task {
+            do {
+                try await LetsGoCloud.shared.publishHelp(subtype: subtype, urgent: urgent, note: note, at: location.coordinate)
+                show(String(localized: "Tu solicitud de ayuda está en el mapa"))
+                dismiss()
+            } catch {
+                errorText = error.localizedDescription
+            }
+            sending = false
+        }
+    }
+}
+
+/// La app no reemplaza a los servicios de emergencia.
+private struct EmergencyCallSection: View {
+    private var number: String { Locale.current.region?.identifier == "CO" ? "123" : "112" }
+
+    var body: some View {
+        Section {
+            if let url = URL(string: "tel://\(number)") {
+                Link(destination: url) { Label("Llamar a emergencias (\(number))", systemImage: "phone.fill") }
+            }
+        } footer: {
+            Text("Si hay heridos o peligro, llama primero a emergencias. Otros conductores podrían no ver tu solicitud.")
+        }
+    }
+}
+
+/// Chat de una solicitud de ayuda.
+struct HelpChatSheet: View {
+    let pin: MapPin
+    let show: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var cloud = LetsGoCloud.shared
+    @ObservedObject private var store = MapStore.shared
+    @State private var text = ""
+    @State private var sending = false
+    @State private var errorText: String?
+    @State private var confirmClose = false
+
+    private var isMine: Bool { pin.authorId == cloud.userId }
+    private var messages: [HelpMessage] { (cloud.helpMessages[pin.id] ?? []).filter { !store.blockedDrivers.contains($0.authorId) } }
+
+    private var quickReplies: [String] {
+        isMine ? [String(localized: "¿Cuánto tardas?"), String(localized: "Estoy a la derecha"), String(localized: "¡Gracias!")]
+               : [String(localized: "Voy en camino"), String(localized: "Tengo cables"), String(localized: "Tengo repuesto"), String(localized: "¿Qué necesitas?")]
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        if messages.isEmpty {
+                            Text("Aún no hay mensajes. Los conductores cercanos pueden leer este chat.")
+                                .font(.footnote).foregroundStyle(Color.secondary).multilineTextAlignment(.center).padding(.top, 24)
+                        }
+                        ForEach(messages) { message in bubble(message).id(message.id) }
+                    }
+                    .padding(14)
+                }
+                .onChange(of: messages.last?.id) { _, id in
+                    if let id { withAnimation { proxy.scrollTo(id, anchor: .bottom) } }
+                }
+            }
+            composer
+        }
+        .navigationTitle(isMine ? String(localized: "Mi solicitud de ayuda") : String(localized: "\(pin.authorName) necesita ayuda"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+            if !isMine {
+                ToolbarItem(placement: .primaryAction) { moreMenu }
+            }
+        }
+        .confirmationDialog("¿Cerrar tu solicitud de ayuda?", isPresented: $confirmClose, titleVisibility: .visible) {
+            Button("Ya me ayudaron", role: .destructive) {
+                Task { await cloud.deletePin(pin) }
+                dismiss()
+            }
+        } message: {
+            Text("Se quitará del mapa junto con su chat.")
+        }
+        .task {
+            cloud.watchedHelp = pin.id
+            await cloud.loadHelpMessages(pin.id)
+        }
+        .onDisappear { cloud.watchedHelp = nil }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "sos")
+                    .font(.system(size: 20, weight: .black))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(Color(hex: pin.urgent == true ? "#FF3B30" : "#FF9F0A").gradient, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text([IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title,
+                          pin.urgent == true ? String(localized: "urgente") : nil].compactMap { $0 }.joined(separator: " · "))
+                        .font(.headline)
+                    if let body = pin.body { Text(body).font(.subheadline) }
+                    if !isMine, let distance = NavigationEngine.shared.distance(to: pin.coordinate) {
+                        Text("A \(store.unit.short(distance)) · quedan \(pin.minutesLeft) min").font(.caption).foregroundStyle(Color.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if isMine {
+                Button { confirmClose = true } label: {
+                    Label("Ya me ayudaron", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+            } else {
+                Button(action: goHelp) {
+                    Label("Ir a ayudar", systemImage: "car.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(14)
+        .background(.regularMaterial)
+    }
+
+    private func goHelp() {
+        let place = SavedPlace(name: String(localized: "Ayuda a \(pin.authorName)"), address: "", coordinate: pin.coordinate)
+        dismiss()
+        Task {
+            try? await cloud.sendHelpMessage(String(localized: "Voy en camino"), to: pin.id)
+            if NavigationEngine.shared.routeTarget != nil {
+                await NavigationEngine.shared.addStop(place)
+            } else {
+                await NavigationEngine.shared.navigate(to: place)
+            }
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button("Reportar contenido inapropiado", role: .destructive) {
+                Task { await cloud.report(pin, reason: "inappropriate") }
+                show(String(localized: "Reporte enviado. El equipo lo revisará."))
+                dismiss()
+            }
+            Button("Bloquear a \(pin.authorName)", role: .destructive) {
+                store.block(pin.authorId)
+                show(String(localized: "Conductor bloqueado"))
+                dismiss()
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel(Text("Más opciones"))
+    }
+
+    private func bubble(_ message: HelpMessage) -> some View {
+        let mine = message.authorId == cloud.userId
+        return HStack {
+            if mine { Spacer(minLength: 50) }
+            VStack(alignment: .leading, spacing: 2) {
+                if !mine { Text("\(message.authorAvatar) \(message.authorName)").font(.caption.weight(.semibold)).foregroundStyle(Color.secondary) }
+                Text(message.body).foregroundStyle(mine ? Color.white : Color.primary)
+                Text(message.createdAt, style: .time).font(.caption2).foregroundStyle(mine ? Color.white.opacity(0.7) : Color.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(mine ? Color(hex: "#0A84FF") : Color.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contextMenu {
+                if !mine {
+                    Button("Reportar mensaje", role: .destructive) {
+                        Task { await cloud.reportHelpMessage(message) }
+                    }
+                    Button("Bloquear a \(message.authorName)", role: .destructive) { store.block(message.authorId) }
+                }
+            }
+            if !mine { Spacer(minLength: 50) }
+        }
+    }
+
+    private var composer: some View {
+        VStack(spacing: 8) {
+            if let errorText { Text(errorText).font(.footnote).foregroundStyle(.red) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(quickReplies, id: \.self) { reply in
+                        Button(reply) { send(reply) }.buttonStyle(.bordered).controlSize(.small)
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                TextField("Mensaje", text: $text, axis: .vertical)
+                    .lineLimit(1...3)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .onChange(of: text) { _, value in if value.count > 280 { text = String(value.prefix(280)) } }
+                Button { send(text) } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)) }
+                    .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel(Text("Enviar"))
+            }
+        }
+        .padding(12)
+        .background(.regularMaterial)
+    }
+
+    private func send(_ body: String) {
+        guard !sending else { return }
+        sending = true
+        errorText = nil
+        Task {
+            do {
+                try await cloud.sendHelpMessage(body, to: pin.id)
+                if body == text { text = "" }
+            } catch {
+                errorText = error.localizedDescription
+            }
+            sending = false
+        }
+    }
+}
+
+// MARK: - Peajes y tramos
+
+struct TollMarker: View {
+    let item: RouteToll
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Image(systemName: "road.lanes")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(Color(hex: "#0A84FF"), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white, lineWidth: 2))
+            if let price = item.price {
+                Text(TollBook.format(price))
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 5)
+                    .background(.white, in: Capsule())
+            }
+        }
+        .shadow(radius: 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Peaje \(item.toll.name)"))
+    }
+}
+
+/// Peajes y paradas de la ruta, con el color de cada tramo.
+struct RouteStrip: View {
+    @ObservedObject var engine: NavigationEngine
+    let showTolls: () -> Void
+
+    private var total: Int { engine.tolls.compactMap(\.price).reduce(0, +) }
+
+    var body: some View {
+        if !engine.legs.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if !engine.tolls.isEmpty || engine.hasUnknownTolls {
+                        Button(action: showTolls) { tollLabel }
+                    }
+                    if engine.legs.count > 1 {
+                        ForEach(Array(engine.legs.enumerated()), id: \.element.id) { index, leg in legChip(index, leg) }
+                    }
+                }
+                .padding(.horizontal, 2)
+            }
+        }
+    }
+
+    private var tollLabel: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "road.lanes").foregroundStyle(Color(hex: "#0A84FF"))
+            if engine.tolls.isEmpty {
+                Text("Con peajes")
+            } else {
+                Text(engine.tolls.count == 1 ? String(localized: "1 peaje") : String(localized: "\(engine.tolls.count) peajes"))
+                if total > 0 { Text(TollBook.format(total)).fontWeight(.heavy) }
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color.primary)
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .liquidGlass(in: Capsule())
+    }
+
+    private func legChip(_ index: Int, _ leg: RouteLeg) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(Color(hex: leg.colorHex)).frame(width: 12, height: 12)
+            Text("\(index + 1). \(leg.place.name)").lineLimit(1)
+            if index < engine.legs.count - 1 {
+                Button { Task { await engine.removeStop(leg.place.id) } } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
+                }
+                .accessibilityLabel(Text("Quitar parada"))
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color.primary)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: 220)
+        .frame(height: 38)
+        .liquidGlass(in: Capsule())
+    }
+}
+
+struct TollsSheet: View {
+    @ObservedObject private var engine = NavigationEngine.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            Section {
+                if engine.tolls.isEmpty {
+                    Text("La ruta tiene peajes, pero no conocemos su tarifa.").foregroundStyle(Color.secondary)
+                }
+                ForEach(engine.tolls) { item in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.toll.name).font(.headline)
+                            Text(item.toll.date.isEmpty ? String(localized: "Tarifa \(item.toll.source), sin fecha") : String(localized: "Tarifa \(item.toll.source) del \(item.toll.date)"))
+                                .font(.caption).foregroundStyle(Color.secondary)
+                        }
+                        Spacer()
+                        Text(item.price.map { TollBook.format($0) } ?? String(localized: "Sin dato")).font(.headline).monospacedDigit()
+                    }
+                }
+                if engine.tolls.count > 1 {
+                    HStack {
+                        Text("Total").font(.headline)
+                        Spacer()
+                        Text(TollBook.format(engine.tolls.compactMap(\.price).reduce(0, +))).font(.title3.weight(.heavy)).monospacedDigit()
+                    }
+                }
+            } footer: {
+                Text("Valores de referencia en pesos colombianos según tu vehículo. Pueden cambiar. Fuente: datos.gov.co (INVÍAS, CC BY-SA 4.0, y ANI).")
+            }
+        }
+        .navigationTitle("Peajes de la ruta")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+    }
+}

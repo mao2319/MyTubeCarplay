@@ -70,6 +70,10 @@ final class CommunityAnnouncer {
 
     func attach() {
         LetsGoCloud.shared.onNewPins = { [weak self] pins in self?.handle(pins) }
+        LetsGoCloud.shared.onHelpMessage = { message in
+            let lang = GameLanguage.current
+            NavigationEngine.shared.say(lang.t("\(message.authorName) te escribe por la ayuda: \(message.body)", "\(message.authorName) about the help request: \(message.body)"))
+        }
         LetsGoCloud.shared.onGreeting = { greeting in
             let lang = GameLanguage.current
             let text = Greeting.options.first { $0.emoji == greeting.emoji }.map { lang.t($0.es, $0.en) } ?? greeting.emoji
@@ -80,7 +84,7 @@ final class CommunityAnnouncer {
     private func handle(_ pins: [MapPin]) {
         guard MapStore.shared.readCommunity, let location = NavigationEngine.shared.location else { return }
         let nearby = pins.filter {
-            CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: location) < 3_000
+            CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: location) < ($0.incident == .help ? 15_000 : 3_000)
         }
         queue.append(contentsOf: nearby)
         Task { await drain() }
@@ -104,6 +108,13 @@ final class CommunityAnnouncer {
         switch pin.kind {
         case .incident:
             guard let kind = pin.incident else { return }
+            if kind == .help {
+                let what = kind.subtypeTitle(pin.subtype)?.lowercased() ?? ""
+                let urgent = pin.urgent == true ? lang.t(" urgente", " urgently") : ""
+                engine.say(lang.t("\(pin.authorName) necesita ayuda\(urgent) a \(distance): \(what). Toca SOS en el mapa para escribirle.",
+                                  "\(pin.authorName) needs help\(urgent), \(distance) away: \(what). Tap SOS on the map to message them."))
+                return
+            }
             engine.say(lang.t("Atención: \(kind.spokenName(pin.subtype, language: lang)) reportado a \(distance).",
                               "Heads up: \(kind.spokenName(pin.subtype, language: lang)) reported \(distance) away."))
         case .chat:

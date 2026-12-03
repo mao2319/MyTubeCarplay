@@ -89,6 +89,8 @@ struct LegalDocumentView: View {
     • Apple (App Store, Apple Music/iTunes para avances de canciones, reconocimiento de voz).
     • Nuestro portal (capitalgames.vercel.app) solo para descargar preguntas, contenidos y la configuración de la app; no se envían datos personales.
     • OpenStreetMap (Overpass) para ubicar cámaras de velocidad y semáforos cercanos; se consulta con la zona aproximada, sin identificarte.
+    • Solicitudes de ayuda: tu apodo, la ubicación exacta donde la pides y el chat son visibles para conductores cercanos por 3 horas o hasta que la cierres.
+    • Gastos: se guardan solo en tu iPhone.
     • Calendario: si lo permites, tus eventos se muestran en la app y no salen del iPhone.
     • LibriVox y archive.org para los audiolibros (dominio público); no se envían datos personales.
     • Open-Meteo para el clima: se envían solo coordenadas redondeadas (~1 km), sin identificarte.
@@ -136,6 +138,8 @@ struct LegalDocumentView: View {
     • Apple (App Store, Apple Music/iTunes song previews, speech recognition).
     • Our portal (capitalgames.vercel.app) only to download game questions, content and app settings; no personal data is sent.
     • OpenStreetMap (Overpass) to locate nearby speed cameras and traffic lights; it's queried with your approximate area, without identifying you.
+    • Help requests: your nickname, the exact location where you ask and the chat are visible to nearby drivers for 3 hours or until you close it.
+    • Expenses: stored only on your iPhone.
     • Calendar: if you allow it, your events are shown in the app and never leave the iPhone.
     • LibriVox and archive.org for audiobooks (public domain); no personal data is sent.
     • Open-Meteo for the weather: only rounded coordinates (~1 km) are sent, without identifying you.
@@ -322,6 +326,7 @@ enum DataEraser {
         RadioPlayer.shared.stop()
         // Lets Go Map: publicaciones, notas de voz, saludos y vehículo en el servidor.
         await LetsGoCloud.shared.deleteMyData()
+        ExpenseStore.shared.clear()
         await NavigationEngine.shared.endTrip()
         await signOutAll()
         for id in await WKWebsiteDataStore.allDataStoreIdentifiers {

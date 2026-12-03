@@ -350,6 +350,11 @@ struct AssistantGame: VoiceGame {
             let prompt = attempt == 0 ? s.pick(["¿Qué quieres abrir?", "Dime, ¿qué abro?"], ["What do you want to open?", "Tell me, what should I open?"])
                                       : s.t("No encontré eso. Prueba con el nombre de una app o un juego.", "I couldn't find that. Try the name of an app or a game.")
             guard let answer = try await s.ask(prompt, timeout: 8) else { continue }
+            if let reply = ExpenseAssistant.respond(to: answer, s.language) {
+                s.headline = reply
+                try await s.say(reply)
+                return
+            }
             if let target = LaunchCommand.parse(answer, apps: AppCatalogStore.shared.visibleApps) {
                 s.headline = target.title
                 try await s.sfx(.reveal)

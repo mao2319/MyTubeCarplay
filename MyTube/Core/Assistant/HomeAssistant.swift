@@ -326,6 +326,10 @@ final class HomeAssistant: ObservableObject {
     func handle(_ answer: String) async {
         heard = answer
         showCard()
+        if let reply = ExpenseAssistant.respond(to: answer, lang) {
+            await say(reply)
+            return
+        }
         switch Self.intent(for: answer) {
         case .cancel:
             await say(lang.t("Listo. Aquí estoy cuando me necesites.", "Okay. I'm here whenever you need me."))

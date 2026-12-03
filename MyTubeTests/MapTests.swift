@@ -313,3 +313,88 @@ final class UtilitiesTests: XCTestCase {
         XCTAssertTrue(LetsGoConfig().sections.utilities)
     }
 }
+
+@MainActor
+final class TollsAndExpensesTests: XCTestCase {
+    private func points(_ coordinates: [(Double, Double)]) -> [MKMapPoint] {
+        coordinates.map { MKMapPoint(CLLocationCoordinate2D(latitude: $0.0, longitude: $0.1)) }
+    }
+
+    private func toll(_ name: String, _ lat: Double, _ lng: Double) -> Toll {
+        Toll(name: name, latitude: lat, longitude: lng, cars: 16_100, buses: 17_900, semiTrucks: 0, source: "ANI", date: "2026-01-16")
+    }
+
+    func testOfficialTollsIncluded() {
+        let book = KnowledgeBase.tolls
+        XCTAssertGreaterThan(book.count, 150)
+        XCTAssertEqual(book.first { $0.name == "Chinauta" }?.cars, 16_100)
+        XCTAssertNotNil(book.first { $0.name == "Chusacá" })
+    }
+
+    func testTollsAlongRoute() {
+        let route = points([(4.60, -74.10), (4.40, -74.30), (4.20, -74.50)])
+        let book = [toll("B", 4.30, -74.40), toll("A", 4.50, -74.20), toll("A2", 4.5005, -74.2004), toll("Lejos", 4.50, -74.40)]
+        let found = TollBook.tolls(along: route, in: book).map(\.name)
+        XCTAssertEqual(found.count, 2, "A y A2 son una pareja: cuentan una vez")
+        XCTAssertTrue(found[0].hasPrefix("A"))
+        XCTAssertEqual(found[1], "B")
+        XCTAssertEqual(TollBook.tolls(along: route.reversed(), in: book).map(\.name).first, "B")
+        XCTAssertTrue(TollBook.tolls(along: [], in: book).isEmpty)
+    }
+
+    func testTollPriceByVehicle() {
+        let item = toll("X", 0, 0)
+        XCTAssertEqual(item.price(for: .car), 16_100)
+        XCTAssertEqual(item.price(for: .bus), 17_900)
+        XCTAssertEqual(item.price(for: .motorcycle), 0)
+        XCTAssertNil(item.price(for: .semiTruck))
+        let two = [RouteToll(toll: item, price: 16_100), RouteToll(toll: item, price: 16_100)]
+        XCTAssertTrue(TollBook.spoken(two, unknown: false, .es).contains("2 peajes"))
+        XCTAssertTrue(TollBook.spoken(two, unknown: false, .es).contains("32200"))
+    }
+
+    func testParseExpenses() {
+        XCTAssertEqual(ExpenseCommand.parse("Registra el costo del peaje de Chinauta por 19.000 pesos", .es),
+                       .add(concept: "Peaje de chinauta", category: .toll, amount: 19_000))
+        XCTAssertEqual(ExpenseCommand.parse("registra tanqueada en Terpel de Espinal por 100.000 pesos", .es),
+                       .add(concept: "Tanqueada en terpel de espinal", category: .fuel, amount: 100_000))
+        XCTAssertEqual(ExpenseCommand.parse("gasté 25 mil en almuerzo", .es), .add(concept: "Almuerzo", category: .food, amount: 25_000))
+        XCTAssertEqual(ExpenseCommand.parse("anota parqueadero por cien mil pesos", .es), .add(concept: "Parqueadero", category: .parking, amount: 100_000))
+        XCTAssertEqual(ExpenseCommand.parse("registra hotel por $180,000", .es), .add(concept: "Hotel", category: .lodging, amount: 180_000))
+        XCTAssertEqual(ExpenseCommand.parse("registra el peaje", .es), .missingAmount)
+        XCTAssertEqual(ExpenseCommand.parse("¿cuánto llevo gastado?", .es), .summary)
+        XCTAssertEqual(ExpenseCommand.parse("borra el último gasto", .es), .deleteLast)
+        XCTAssertNil(ExpenseCommand.parse("agrega una parada en Melgar", .es))
+        XCTAssertNil(ExpenseCommand.parse("llévame al aeropuerto", .es))
+    }
+
+    func testExpenseHistoryPersistsAndDeletes() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("expenses-\(UUID().uuidString).json")
+        let trip = UUID()
+        let store = ExpenseStore(fileURL: url)
+        store.add(Expense(concept: "Peaje", category: .toll, amount: 16_100, tripId: trip))
+        store.add(Expense(concept: "Almuerzo", category: .food, amount: 30_000))
+        let reopened = ExpenseStore(fileURL: url)
+        XCTAssertEqual(reopened.expenses.count, 2)
+        XCTAssertEqual(reopened.ofTrip(trip).map(\.concept), ["Peaje"])
+        reopened.delete(reopened.expenses[0].id)
+        XCTAssertEqual(ExpenseStore(fileURL: url).expenses.map(\.concept), ["Peaje"])
+    }
+
+    func testActiveTripKeepsOldAndNewStops() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("map-\(UUID().uuidString)")
+        let store = MapStore(directory: dir)
+        let place = SavedPlace(name: "Melgar", address: "", coordinate: .init(latitude: 4.2, longitude: -74.64))
+        let trip = TripRecord(startedAt: Date(), startName: "A", startLatitude: 0, startLongitude: 0)
+        store.saveActive(.init(trip: trip, destination: place, stop: place, stops: nil))
+        XCTAssertEqual(store.activeTrip?.stop?.name, "Melgar")
+        store.saveActive(.init(trip: trip, destination: place, stop: nil, stops: [place, place]))
+        XCTAssertEqual(store.activeTrip?.stops?.count, 2)
+    }
+
+    func testHelpPinDecodes() throws {
+        let json = #"{"id":"11111111-1111-1111-1111-111111111111","pin_id":"22222222-2222-2222-2222-222222222222","author_id":"33333333-3333-3333-3333-333333333333","author_name":"Puma","author_avatar":"🐯","body":"Voy","created_at":0}"#
+        XCTAssertEqual(try JSONDecoder().decode(HelpMessage.self, from: Data(json.utf8)).body, "Voy")
+        XCTAssertEqual(IncidentKind.help.subtypeTitle("battery"), String(localized: "Sin batería"))
+    }
+}

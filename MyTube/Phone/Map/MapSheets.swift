@@ -23,6 +23,9 @@ struct MapSheetContent: View {
         case .garage: GarageSheet()
         case .settings: MapSettingsSheet()
         case .rules: CommunityRulesSheet()
+        case .help: HelpRequestSheet(show: show)
+        case .helpChat(let pin): HelpChatSheet(pin: pin, show: show)
+        case .tolls: TollsSheet()
         case .pin(let pin): PinDetailSheet(pin: pin, show: show)
         case .driver(let driver): DriverSheet(driver: driver, show: show)
         }
@@ -45,7 +48,7 @@ struct ReportSheet: View {
                 subtypes(for: kind)
             } else {
                 LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(IncidentKind.allCases) { item in
+                    ForEach(IncidentKind.allCases.filter { $0 != .help }) { item in
                         Button { withAnimation(.snappy) { kind = item } } label: { IncidentTile(kind: item) }
                             .buttonStyle(PressableStyle())
                     }

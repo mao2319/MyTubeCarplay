@@ -18,6 +18,13 @@ final class LetsGoCloud: ObservableObject {
     @Published private(set) var pins: [MapPin] = []
     @Published private(set) var greetings: [Greeting] = []
     @Published private(set) var isLive = false
+    /// Chat de cada solicitud de ayuda.
+    @Published private(set) var helpMessages: [UUID: [HelpMessage]] = [:]
+    /// Solicitud cuyo chat está abierto.
+    var watchedHelp: UUID?
+    /// Mi solicitud de ayuda activa.
+    var myHelp: MapPin? { pins.first { $0.incident == .help && $0.authorId == userId && $0.expiresAt > Date() } }
+    var onHelpMessage: ((HelpMessage) -> Void)?
     @Published var lastError: String?
 
     /// Se llama cuando aparecen pines nuevos (para leerlos en voz alta).
@@ -75,6 +82,7 @@ final class LetsGoCloud: ObservableObject {
             if MapStore.shared.shareLocation { try await publishPosition(location) }
             try await refresh(around: location.coordinate)
             try await checkGreetings()
+            await refreshHelpChats()
             connectRealtime(around: location.coordinate)
             lastError = nil
         } catch {
@@ -86,6 +94,8 @@ final class LetsGoCloud: ObservableObject {
         guard let location = NavigationEngine.shared.location else { return }
         if event == "greeting" {
             try? await checkGreetings()
+        } else if event == "help" {
+            await refreshHelpChats()
         } else {
             try? await refresh(around: location.coordinate)
         }
@@ -190,6 +200,8 @@ final class LetsGoCloud: ObservableObject {
     /// Mensajes de la base en español (los lanza el trigger de moderación y el límite de publicaciones).
     private static func friendly(_ message: String) -> String {
         if message.contains("letsgo_rate_limit") { return String(localized: "Publicaste muchos mensajes seguidos. Espera unos minutos.") }
+        if message.contains("letsgo_help_active") { return String(localized: "Ya tienes una solicitud de ayuda activa en el mapa.") }
+        if message.contains("letsgo_banned") { return String(localized: "Tu cuenta no puede publicar en la comunidad.") }
         if message.contains("letsgo_blocked_words") { return String(localized: "El mensaje tiene palabras no permitidas por las normas de la comunidad.") }
         return message
     }
@@ -277,6 +289,53 @@ final class LetsGoCloud: ObservableObject {
         let data = try Data(contentsOf: file)
         try await rest("storage/v1/object/letsgo-audio/\(path)", method: "POST", body: data, contentType: "audio/mp4")
         try await publish(["kind": "audio", "audio_path": path, "latitude": coordinate.latitude, "longitude": coordinate.longitude])
+    }
+
+    // MARK: - Solicitudes de ayuda
+
+    func publishHelp(subtype: String, urgent: Bool, note: String, at coordinate: CLLocationCoordinate2D) async throws {
+        var fields: [String: Any] = ["kind": "incident", "incident": IncidentKind.help.rawValue, "subtype": subtype, "urgent": urgent,
+                                     "latitude": coordinate.latitude, "longitude": coordinate.longitude]
+        let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !clean.isEmpty { fields["body"] = String(clean.prefix(140)) }
+        try await publish(fields)
+    }
+
+    private func refreshHelpChats() async {
+        for id in Set([myHelp?.id, watchedHelp].compactMap { $0 }) { await loadHelpMessages(id) }
+    }
+
+    func loadHelpMessages(_ pin: UUID) async {
+        guard let data = try? await rest("rest/v1/letsgo_help_messages", query: [
+            URLQueryItem(name: "select", value: "id,pin_id,author_id,author_name,author_avatar,body,created_at"),
+            URLQueryItem(name: "pin_id", value: "eq.\(pin.uuidString)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "200"),
+        ]), let loaded = try? Self.decoder.decode([HelpMessage].self, from: data) else { return }
+        let known = helpMessages[pin]
+        helpMessages[pin] = loaded.reversed()
+        // En la primera carga solo se avisan los mensajes recientes (pudo estar cerrado el mapa).
+        let blocked = MapStore.shared.blockedDrivers
+        let fresh = loaded.filter { message in
+            message.authorId != userId && !blocked.contains(message.authorId)
+                && (known.map { list in !list.contains { $0.id == message.id } } ?? (message.createdAt.timeIntervalSinceNow > -120))
+        }
+        if let newest = fresh.first { onHelpMessage?(newest) }
+    }
+
+    func sendHelpMessage(_ text: String, to pin: UUID) async throws {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        try await syncProfile()
+        let body = try JSONSerialization.data(withJSONObject: ["pin_id": pin.uuidString, "body": String(clean.prefix(280))])
+        try await rest("rest/v1/letsgo_help_messages", method: "POST", body: body, prefer: "return=minimal")
+        await loadHelpMessages(pin)
+    }
+
+    func reportHelpMessage(_ message: HelpMessage) async {
+        let body = try? JSONSerialization.data(withJSONObject: ["p_message": message.id.uuidString])
+        _ = try? await rest("rest/v1/rpc/letsgo_report_help_message", method: "POST", body: body)
+        helpMessages[message.pinId]?.removeAll { $0.id == message.id }
     }
 
     /// Guarda apodo, avatar y vehículo (sin posición si no se comparte) para firmar las publicaciones.
@@ -373,6 +432,7 @@ final class LetsGoCloud: ObservableObject {
         nearbyDrivers = []
         greetings = []
         knownPinIds = []
+        helpMessages = [:]
     }
 
     // MARK: - Realtime (canales de la zona y del conductor)

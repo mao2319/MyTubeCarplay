@@ -118,6 +118,7 @@ struct UtilityIcon: View {
         case .calendar: TimelineView(.everyMinute) { timeline in calendar(timeline.date) }
         case .weather: weatherIcon
         case .compass: compass
+        case .expenses: expenses
         }
     }
 
@@ -169,6 +170,21 @@ struct UtilityIcon: View {
                         .foregroundStyle(.white)
                 }
             }
+        }
+    }
+
+    private var expenses: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#4CD97B"), Color(hex: "#0B8F4D")], startPoint: .top, endPoint: .bottom)
+            Image(systemName: "creditcard.fill")
+                .font(.system(size: size * 0.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.2), radius: size * 0.03, y: size * 0.02)
+            Image(systemName: "dollarsign.circle.fill")
+                .font(.system(size: size * 0.26, weight: .bold))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, Color(hex: "#0B8F4D"))
+                .offset(x: size * 0.2, y: size * 0.2)
         }
     }
 
@@ -243,6 +259,7 @@ struct UtilityScreen: View {
         case .calendar: CalendarView()
         case .weather: WeatherScreen()
         case .compass: CompassView()
+        case .expenses: ExpensesView()
         }
     }
 }

@@ -241,7 +241,7 @@ struct Wallet: Codable, Equatable {
 // MARK: - Reportes en la vía (inspirados en las categorías habituales de apps de tráfico)
 
 enum IncidentKind: String, CaseIterable, Identifiable, Codable {
-    case traffic, police, accident, hazard, weather, camera, closure, roadside
+    case traffic, police, accident, hazard, weather, camera, closure, roadside, help
     var id: String { rawValue }
 
     var title: String {
@@ -254,6 +254,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .camera: String(localized: "Cámara")
         case .closure: String(localized: "Vía cerrada")
         case .roadside: String(localized: "Ayuda en la vía")
+        case .help: String(localized: "Necesita ayuda")
         }
     }
 
@@ -267,6 +268,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .camera: "camera.fill"
         case .closure: "xmark.octagon.fill"
         case .roadside: "wrench.and.screwdriver.fill"
+        case .help: "sos"
         }
     }
 
@@ -280,6 +282,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .camera: "#8E8E93"
         case .closure: "#D7261E"
         case .roadside: "#34C759"
+        case .help: "#FF3B30"
         }
     }
 
@@ -297,6 +300,9 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .closure: [("works", String(localized: "Por obras")), ("accident", String(localized: "Por accidente")), ("event", String(localized: "Por evento"))]
         case .roadside: [("flatTire", String(localized: "Llanta pinchada")), ("noFuel", String(localized: "Sin gasolina")), ("battery", String(localized: "Batería")),
                          ("medical", String(localized: "Emergencia médica"))]
+        case .help: [("flatTire", String(localized: "Estoy pinchado")), ("stranded", String(localized: "Estoy varado")), ("battery", String(localized: "Sin batería")),
+                     ("noStart", String(localized: "No prende")), ("noFuel", String(localized: "Sin gasolina")), ("overheated", String(localized: "Recalentado")),
+                     ("medical", String(localized: "Emergencia médica")), ("other", String(localized: "Otra ayuda"))]
         }
     }
 
@@ -330,16 +336,34 @@ struct MapPin: Codable, Identifiable, Equatable {
     let expiresAt: Date
     var confirmations: Int
     var dismissals: Int
+    /// Solicitud de ayuda urgente.
+    var urgent: Bool?
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, incident, subtype, body, latitude, longitude, confirmations, dismissals
+        case id, kind, incident, subtype, body, latitude, longitude, confirmations, dismissals, urgent
         case authorId = "author_id", authorName = "author_name", authorAvatar = "author_avatar"
         case audioPath = "audio_path", createdAt = "created_at", expiresAt = "expires_at"
     }
 
     var minutesLeft: Int { max(0, Int(expiresAt.timeIntervalSinceNow / 60)) }
+}
+
+/// Mensaje del chat de una solicitud de ayuda.
+struct HelpMessage: Codable, Identifiable, Equatable {
+    let id: UUID
+    let pinId: UUID
+    let authorId: UUID
+    let authorName: String
+    let authorAvatar: String
+    let body: String
+    let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id, body
+        case pinId = "pin_id", authorId = "author_id", authorName = "author_name", authorAvatar = "author_avatar", createdAt = "created_at"
+    }
 }
 
 /// Otro conductor cercano que comparte su posición.

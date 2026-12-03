@@ -22,12 +22,13 @@ struct LetsGoMapView: View {
     @Namespace private var mapScope
 
     enum MapSheet: Identifiable {
-        case report, chat, search, places, garage, settings, rules
-        case pin(MapPin), driver(NearbyDriver)
+        case report, chat, search, places, garage, settings, rules, help, tolls
+        case pin(MapPin), driver(NearbyDriver), helpChat(MapPin)
         var id: String {
             switch self {
             case .pin(let pin): "pin-\(pin.id)"
             case .driver(let driver): "driver-\(driver.id)"
+            case .helpChat(let pin): "help-\(pin.id)"
             default: "\(self)"
             }
         }
@@ -58,9 +59,15 @@ struct LetsGoMapView: View {
             // La ruta y el viaje siguen activos (y guardados) aunque se cierre el mapa.
             assistant.cancel()
             assistant.stopHandsFree()
-            cloud.stop()
+            // Con una solicitud de ayuda activa se siguen recibiendo mensajes.
+            if cloud.myHelp == nil { cloud.stop() }
             RoadFeatures.shared.stop()
             engine.stopIfIdle()
+        }
+        .onChange(of: assistant.wantsHelp) { _, wants in
+            guard wants else { return }
+            assistant.wantsHelp = false
+            if !isCar { openHelp() }
         }
         .sheet(item: $sheet) { sheet in
             MapSheetContent(sheet: sheet, recorder: recorder) { message in show(message) }
@@ -72,7 +79,7 @@ struct LetsGoMapView: View {
     private func detents(for sheet: MapSheet) -> Set<PresentationDetent> {
         switch sheet {
         case .pin, .driver, .chat: [.medium]
-        case .garage, .places, .search, .settings: [.large]
+        case .garage, .places, .search, .settings, .help, .helpChat: [.large]
         default: [.medium, .large]
         }
     }
@@ -98,9 +105,14 @@ struct LetsGoMapView: View {
 
     @MapContentBuilder
     private var routeContent: some MapContent {
-        if let route = engine.route {
-            MapPolyline(route.polyline)
-                .stroke(Color(hex: "#3FD0FF"), style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+        // Un color por tramo; el actual queda encima.
+        ForEach(Array(engine.legs.reversed())) { leg in
+            MapPolyline(leg.route.polyline)
+                .stroke(Color(hex: leg.colorHex), style: StrokeStyle(lineWidth: leg.id == engine.legs.first?.id ? 9 : 7, lineCap: .round, lineJoin: .round))
+        }
+        ForEach(Array(engine.legs.dropLast().enumerated()), id: \.element.id) { index, leg in
+            Marker(leg.place.name, monogram: Text("\(index + 1)"), coordinate: leg.place.coordinate)
+                .tint(Color(hex: leg.colorHex))
         }
         if let destination = engine.destination {
             Marker(destination.name, systemImage: "flag.checkered", coordinate: destination.coordinate)
@@ -115,6 +127,9 @@ struct LetsGoMapView: View {
             Annotation("", coordinate: feature.coordinate, anchor: .center) {
                 RoadFeatureMarker(feature: feature)
             }
+        }
+        ForEach(engine.tolls) { item in
+            Annotation("", coordinate: item.toll.coordinate, anchor: .center) { TollMarker(item: item) }
         }
     }
 
@@ -141,7 +156,11 @@ struct LetsGoMapView: View {
     private var pinsContent: some MapContent {
         ForEach(cloud.pins) { pin in
             Annotation("", coordinate: pin.coordinate, anchor: .bottom) {
-                PinMarker(pin: pin).onTapGesture { openPin(pin) }
+                if pin.incident == .help {
+                    HelpMarker(pin: pin).onTapGesture { openPin(pin) }
+                } else {
+                    PinMarker(pin: pin).onTapGesture { openPin(pin) }
+                }
             }
         }
     }
@@ -166,7 +185,12 @@ struct LetsGoMapView: View {
     }
 
     private func openPin(_ pin: MapPin) {
-        if !isCar { sheet = .pin(pin) }
+        if !isCar { sheet = pin.incident == .help ? .helpChat(pin) : .pin(pin) }
+    }
+
+    /// Pedir ayuda, o abrir el chat si ya hay una solicitud activa.
+    private func openHelp() {
+        if let mine = cloud.myHelp { sheet = .helpChat(mine) } else { requireRules(.help) }
     }
 
     private func openDriver(_ driver: NearbyDriver) {
@@ -185,6 +209,16 @@ struct LetsGoMapView: View {
             if let banner = engine.banner {
                 BannerView(text: banner)
             }
+            if !isCar, let mine = cloud.myHelp {
+                Button { sheet = .helpChat(mine) } label: {
+                    Label("Tu solicitud de ayuda está activa · Ver chat", systemImage: "sos")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 40)
+                        .background(Color(hex: "#FF3B30"), in: Capsule())
+                }
+            }
             if let toast {
                 BannerView(text: toast, symbol: "checkmark.circle.fill")
             }
@@ -194,7 +228,10 @@ struct LetsGoMapView: View {
                 Spacer()
                 if !isCar { sideButtons }
             }
-            if !isCar { bottomPanel }
+            if !isCar {
+                RouteStrip(engine: engine) { sheet = .tolls }
+                bottomPanel
+            }
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 10)
@@ -235,8 +272,6 @@ struct LetsGoMapView: View {
                 CommunityChip(drivers: cloud.nearbyDrivers.count, live: cloud.isLive, sharing: store.shareLocation)
             }
             if !isCar {
-                MapRoundButton(symbol: "mic.fill", tint: Color(hex: "#F23D5C")) { assistant.listen() }
-                    .accessibilityLabel(Text("Asistente Lets Go"))
                 MapRoundButton(symbol: "gearshape.fill") { sheet = .settings }
                     .accessibilityLabel(Text("Ajustes del mapa"))
             }
@@ -250,7 +285,7 @@ struct LetsGoMapView: View {
     /// Debajo de la cabecera: palabra clave (efecto Siri) al centro y brújula a la derecha.
     private var belowHeader: some View {
         ZStack {
-            if assistant.isWaitingForWakeWord && !assistant.isActive {
+            if (assistant.isWaitingForWakeWord || !store.handsFree) && !assistant.isActive {
                 SiriWakePill { assistant.listen() }
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
@@ -267,6 +302,9 @@ struct LetsGoMapView: View {
     /// Controles de la derecha dentro de un contenedor de vidrio líquido.
     private var sideButtons: some View {
         VStack(spacing: 4) {
+            MapRoundButton(symbol: "sos", tint: Color(hex: "#FF3B30")) { openHelp() }
+                .background(Color(hex: "#FF3B30").opacity(0.18), in: Circle())
+                .accessibilityLabel(Text("Pedir ayuda"))
             MapRoundButton(symbol: "location.north.line.fill") {
                 withAnimation { position = .userLocation(followsHeading: true, fallback: .automatic) }
             }
@@ -277,7 +315,7 @@ struct LetsGoMapView: View {
                 .accessibilityLabel(Text("Mensaje a la vía"))
             MapRoundButton(symbol: "car.side.fill", tint: Color(hex: "#F23D5C")) { sheet = .garage }
                 .accessibilityLabel(Text("Garaje"))
-            VStack(spacing: 0) {
+            VStack(spacing: 2) {
                 VoiceNoteButton(recorder: recorder) { file in
                     guard let file, let location = engine.location else { return }
                     Task {
@@ -295,14 +333,16 @@ struct LetsGoMapView: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Color.primary)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .frame(width: 62)
+                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 60)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, 8)
-        .frame(width: 66)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .padding(.horizontal, 8)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var bottomPanel: some View {

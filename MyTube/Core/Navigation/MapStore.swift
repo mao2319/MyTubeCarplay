@@ -107,7 +107,9 @@ final class MapStore: ObservableObject {
     struct ActiveTrip: Codable {
         var trip: TripRecord
         var destination: SavedPlace?
+        /// Formato anterior (una sola parada).
         var stop: SavedPlace?
+        var stops: [SavedPlace]?
     }
 
     var activeTrip: ActiveTrip? { Self.read(ActiveTrip.self, "activeTrip", in: directory) }
