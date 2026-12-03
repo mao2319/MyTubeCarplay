@@ -61,12 +61,7 @@ final class LetsGoCloud: ObservableObject {
     func start() {
         guard isConfigured, loop == nil else { return }
         restorePins()
-        // La identidad se conoce aunque no haya señal: así se reconoce mi solicitud de ayuda.
-        if userId == nil, let saved = KeychainStore.load(account: "letsgo.auth"),
-           let stored = try? JSONDecoder().decode(StoredSession.self, from: saved) {
-            refreshToken = stored.refreshToken
-            userId = stored.userId
-        }
+        restoreIdentity()
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.tick()
@@ -87,6 +82,7 @@ final class LetsGoCloud: ObservableObject {
         guard let location = NavigationEngine.shared.location else { return }
         do {
             _ = try await token()
+            await sendPendingClose()
             // Si falla publicar la posición, igual se cargan los reportes.
             if MapStore.shared.shareLocation { try? await publishPosition(location) }
             try await refresh(around: location.coordinate)
@@ -289,6 +285,10 @@ final class LetsGoCloud: ObservableObject {
         let firstLoad = knownPinIds.isEmpty
         knownPinIds.formUnion(loaded.map(\.id))
         pins = loaded
+        // Cierre aún sin enviar: no se vuelve a mostrar.
+        if let userId, let date = UserDefaults.standard.object(forKey: Self.closeHelpKey) as? Date {
+            pins = Self.withoutMyHelp(pins, userId: userId, before: date)
+        }
         savePins()
         if !firstLoad, !fresh.isEmpty { onNewPins?(fresh) }
     }
@@ -330,6 +330,14 @@ final class LetsGoCloud: ObservableObject {
         pins = saved.filter { $0.expiresAt > Date() }
     }
 
+    /// La identidad se conoce aunque no haya señal: así se reconoce mi solicitud de ayuda.
+    private func restoreIdentity() {
+        guard userId == nil, let saved = KeychainStore.load(account: "letsgo.auth"),
+              let stored = try? JSONDecoder().decode(StoredSession.self, from: saved) else { return }
+        refreshToken = stored.refreshToken
+        userId = stored.userId
+    }
+
     private func removeExpiredPins() {
         if pins.contains(where: { $0.expiresAt <= Date() }) { pins.removeAll { $0.expiresAt <= Date() } }
     }
@@ -366,6 +374,38 @@ final class LetsGoCloud: ObservableObject {
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if !clean.isEmpty { fields["body"] = String(clean.prefix(140)) }
         try await publish(fields)
+    }
+
+    /// Hora del viaje nuevo: las solicitudes de ayuda anteriores se cierran (se reintenta si no hay señal).
+    private static let closeHelpKey = "letsgo.closeHelpBefore"
+
+    /// Al iniciar un viaje otra vez, mi solicitud de ayuda ya no hace falta. Devuelve true si había una.
+    @discardableResult
+    func closeMyHelp(before date: Date = Date()) -> Bool {
+        restorePins()
+        restoreIdentity()
+        guard isConfigured, let userId else { return false }
+        let had = myHelp != nil
+        UserDefaults.standard.set(date, forKey: Self.closeHelpKey)
+        pins = Self.withoutMyHelp(pins, userId: userId, before: date)
+        savePins()
+        Task { await self.sendPendingClose() }
+        return had
+    }
+
+    static func withoutMyHelp(_ pins: [MapPin], userId: UUID, before date: Date) -> [MapPin] {
+        pins.filter { !($0.incident == .help && $0.authorId == userId && $0.createdAt <= date) }
+    }
+
+    private func sendPendingClose() async {
+        guard let date = UserDefaults.standard.object(forKey: Self.closeHelpKey) as? Date,
+              (try? await token()) != nil, let userId else { return }
+        let deleted = try? await rest("rest/v1/letsgo_pins", method: "DELETE", query: [
+            URLQueryItem(name: "author_id", value: "eq.\(userId.uuidString.lowercased())"),
+            URLQueryItem(name: "incident", value: "eq.help"),
+            URLQueryItem(name: "created_at", value: "lte.\(date.ISO8601Format())"),
+        ], prefer: "return=minimal")
+        if deleted != nil { UserDefaults.standard.removeObject(forKey: Self.closeHelpKey) }
     }
 
     private func refreshHelpChats() async {

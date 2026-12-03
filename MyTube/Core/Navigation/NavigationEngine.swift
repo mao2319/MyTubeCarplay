@@ -116,6 +116,10 @@ final class NavigationEngine: NSObject, ObservableObject {
                           vehicle: store.profile.vehicle)
         distanceSinceReward = 0
         rewardCount = 0
+        // Volvió a la vía: su solicitud de ayuda se retira del mapa.
+        if LetsGoCloud.shared.closeMyHelp() {
+            showBanner(language.t("Retiré tu solicitud de ayuda del mapa.", "Your help request was removed from the map."))
+        }
         if let place {
             await navigate(to: place)
         } else {

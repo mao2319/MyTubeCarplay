@@ -69,7 +69,7 @@ struct HelpRequestSheet: View {
                     .lineLimit(1...3)
                     .onChange(of: note) { _, value in if value.count > 140 { note = String(value.prefix(140)) } }
             } footer: {
-                Text("Tu ubicación actual se marca en el mapa por 3 horas. Los conductores cercanos con el mapa abierto la ven y pueden escribirte.")
+                Text("Tu ubicación actual se marca en el mapa por 3 horas. Los conductores cercanos con el mapa abierto la ven y pueden escribirte. Se retira al iniciar un viaje nuevo.")
             }
             Section {
                 Button(action: send) {

@@ -502,6 +502,21 @@ final class HelpPinPersistenceTests: XCTestCase {
         XCTAssertTrue(filter.contains("latitude.gte.4.35000"))
     }
 
+    func testNewTripRemovesOnlyMyPreviousHelp() throws {
+        func pin(_ author: String, _ incident: String, _ created: String) -> String {
+            #"{"id":"\#(UUID().uuidString)","author_id":"\#(author)","author_name":"P","author_avatar":"🐯","kind":"incident","incident":"\#(incident)","latitude":4.6,"longitude":-74.08,"created_at":"\#(created)","expires_at":"2099-12-03T06:06:10+00:00","confirmations":0,"dismissals":0}"#
+        }
+        let me = "33333333-3333-3333-3333-333333333333", other = "44444444-4444-4444-4444-444444444444"
+        let json = [pin(me, "help", "2026-12-03T03:00:00+00:00"), pin(me, "help", "2026-12-03T05:00:00+00:00"),
+                    pin(me, "hazard", "2026-12-03T03:00:00+00:00"), pin(other, "help", "2026-12-03T03:00:00+00:00")].joined(separator: ",")
+        let pins = try LetsGoCloud.decodePins(Data("[\(json)]".utf8))
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-03T04:00:00Z"))
+        let left = LetsGoCloud.withoutMyHelp(pins, userId: try XCTUnwrap(UUID(uuidString: me)), before: start)
+        XCTAssertEqual(pins.count, 4)
+        XCTAssertEqual(left.count, 3, "Solo se va mi ayuda anterior al viaje")
+        XCTAssertFalse(left.contains { $0.id == pins[0].id })
+    }
+
     func testOneBadPinDoesNotRemoveOthers() throws {
         let pin = """
         {"id":"11111111-1111-1111-1111-111111111111","author_id":"33333333-3333-3333-3333-333333333333","author_name":"Puma","author_avatar":"🐯","kind":"incident","incident":"help","subtype":"flatTire","body":null,"audio_path":null,"latitude":4.6,"longitude":-74.08,"created_at":"2026-12-03T03:06:10.123456+00:00","expires_at":"2099-12-03T06:06:10.123456+00:00","confirmations":0,"dismissals":0,"hidden":false,"urgent":true}

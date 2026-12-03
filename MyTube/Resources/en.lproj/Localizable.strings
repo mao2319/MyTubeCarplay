@@ -572,7 +572,7 @@
 "¿Qué te pasó?" = "What happened?";
 "Es urgente" = "It's urgent";
 "Nota (opcional): color del carro, kilómetro…" = "Note (optional): car color, kilometer…";
-"Tu ubicación actual se marca en el mapa por 3 horas. Los conductores cercanos con el mapa abierto la ven y pueden escribirte." = "Your current location is shown on the map for 3 hours. Nearby drivers with the map open can see it and message you.";
+"Tu ubicación actual se marca en el mapa por 3 horas. Los conductores cercanos con el mapa abierto la ven y pueden escribirte. Se retira al iniciar un viaje nuevo." = "Your current location is shown on the map for 3 hours. Nearby drivers with the map open can see it and message you. It's removed when you start a new trip.";
 "Pedir ayuda" = "Request help";
 "Necesito ayuda" = "I need help";
 "Aún no tengo tu ubicación. Inténtalo en unos segundos." = "I don't have your location yet. Try again in a few seconds.";
