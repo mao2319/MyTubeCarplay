@@ -12,6 +12,9 @@ struct SettingsView: View {
     @State private var showPaywall = false
     @State private var manageSubscriptions = false
     @State private var showRedeem = false
+    @State private var storeNotice: String?
+    @Environment(\.openURL) private var openURL
+    @ObservedObject private var map = MapStore.shared
 
     var body: some View {
         NavigationStack {
@@ -145,16 +148,14 @@ struct SettingsView: View {
                     Link(destination: URL(string: "mailto:\(AppInfo.supportEmail)")!) {
                         SettingsRow(title: "Soporte y sugerencias", systemImage: "envelope.fill", tint: .blue)
                     }
-                    Button {
-                        requestReview()
-                    } label: {
+                    Button(action: rate) {
                         SettingsRow(title: "Calificar la app", systemImage: "star.fill", tint: .yellow)
                     }
                     .foregroundStyle(.primary)
                 } header: {
                     Text("Acerca de")
                 } footer: {
-                    Text("Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Los juegos se actualizan desde el portal de Lets Go MyCar sin nuevas versiones de la app.")
+                    Text("Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Audiolibros: LibriVox (dominio público). Iconos de servicios: Microsoft Fluent Emoji (MIT). Los juegos se actualizan desde el portal de Lets Go MyCar sin nuevas versiones de la app.")
                 }
             }
             .navigationTitle("Configuración")
@@ -166,7 +167,37 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showPaywall) { PaywallView() }
             .manageSubscriptionsSheet(isPresented: $manageSubscriptions)
-            .offerCodeRedemption(isPresented: $showRedeem)
+            .offerCodeRedemption(isPresented: $showRedeem) { result in
+                if case .failure = result {
+                    storeNotice = String(localized: "No se pudo abrir el canje. Revisa tu conexión e inténtalo de nuevo.")
+                }
+            }
+            .alert("App Store", isPresented: Binding(get: { storeNotice != nil }, set: { if !$0 { storeNotice = nil } })) {
+                Button("Entendido", role: .cancel) {}
+            } message: {
+                Text(storeNotice ?? "")
+            }
+        }
+    }
+
+    /// Abre la página para escribir la reseña. La ventana de iOS (requestReview) no garantiza mostrarse
+    /// al tocar un botón, por eso solo se usa mientras la app no tenga página en el App Store.
+    private func rate() {
+        if let url = AppInfo.writeReviewURL {
+            openURL(url)
+        } else if store.access == .developer {
+            storeNotice = String(localized: "Podrás calificar la app cuando esté publicada en el App Store.")
+        } else {
+            requestReview()
+        }
+    }
+
+    /// Los códigos solo existen en la versión instalada desde el App Store.
+    private func redeem() {
+        if store.access == .developer {
+            storeNotice = String(localized: "Los códigos de oferta se canjean en la versión del App Store. Esta copia de la app no está conectada a la tienda.")
+        } else {
+            showRedeem = true
         }
     }
 
@@ -193,7 +224,7 @@ struct SettingsView: View {
                 Button("Gestionar suscripción") { manageSubscriptions = true }
             }
             Button("Restaurar compras") { Task { await store.restore() } }
-            Button("Canjear código de oferta") { showRedeem = true }
+            Button("Canjear código de oferta", action: redeem)
         }
     }
 
@@ -222,6 +253,10 @@ struct SettingsView: View {
                     Text(VoiceCatalog.voice(for: GameLanguage.current)?.name ?? "").foregroundStyle(.secondary).lineLimit(1)
                 }
             }
+            Toggle(isOn: $map.handsFree) {
+                SettingsRow(title: "Escuchar «Go» o «Lets Go»", systemImage: "mic.fill", tint: .red)
+            }
+            .onChange(of: map.handsFree) { _, _ in HomeAssistant.shared.handsFreeChanged() }
             VStack(alignment: .leading) {
                 SettingsRow(title: "Velocidad de la voz", systemImage: "gauge.with.dots.needle.67percent", tint: .teal)
                 Slider(value: $settings.voiceRate, in: 0.8...1.2, step: 0.05) {

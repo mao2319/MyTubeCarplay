@@ -11,6 +11,11 @@ import WebKit
 /// Datos de contacto y enlaces públicos. Reemplazar por los definitivos antes de publicar.
 enum AppInfo {
     static let name = "Lets Go MyCar"
+    /// Número de la app en App Store Connect. Complétalo al publicar ("1234567890").
+    static let appStoreID = ""
+    static var writeReviewURL: URL? {
+        appStoreID.isEmpty ? nil : URL(string: "https://apps.apple.com/app/id\(appStoreID)?action=write-review")
+    }
     static let supportEmail = "soporte@letsgomycar.app"
     static let privacyURL = URL(string: "https://capitalgames.vercel.app/letsgo/privacidad")!
     static let termsURL = URL(string: "https://capitalgames.vercel.app/letsgo/terminos")!
@@ -74,7 +79,7 @@ struct LegalDocumentView: View {
     **3. Comunidad de Lets Go Map**
     • Sin cuentas: se crea un identificador anónimo. Tu apodo, avatar y vehículo los eliges tú.
     • «Mostrarme a otros conductores» viene activado: mientras el mapa está abierto, otros conductores ven tu apodo, avatar, vehículo y posición redondeada a unos 10 metros. Puedes desactivarlo en Ajustes del mapa.
-    • Manos libres: con el mapa abierto, el micrófono espera la frase «Lets Go». El reconocimiento se hace en el iPhone cuando el idioma lo permite y no se graba ni se envía audio, salvo las notas de voz que tú publiques.
+    • Manos libres: con el inicio o el mapa en pantalla (o CarPlay conectado), el micrófono espera «Go» o «Lets Go». Se puede apagar en Configuración. El reconocimiento se hace en el iPhone cuando el idioma lo permite y no se graba ni se envía audio, salvo las notas de voz que tú publiques.
     • Los reportes, mensajes y notas de voz que publicas se ven en el mapa por 1 hora y luego se ocultan; se borran del servidor con «Eliminar todos mis datos».
     • Puedes reportar contenido y bloquear conductores; el equipo revisa los reportes en menos de 24 horas.
 
@@ -84,6 +89,7 @@ struct LegalDocumentView: View {
     • Apple (App Store, Apple Music/iTunes para avances de canciones, reconocimiento de voz).
     • Nuestro portal (capitalgames.vercel.app) solo para descargar preguntas, contenidos y la configuración de la app; no se envían datos personales.
     • OpenStreetMap (Overpass) para ubicar cámaras de velocidad y semáforos cercanos; se consulta con la zona aproximada, sin identificarte.
+    • LibriVox y archive.org para los audiolibros (dominio público); no se envían datos personales.
     • Open-Meteo para el clima: se envían solo coordenadas redondeadas (~1 km), sin identificarte.
     • Apple Intelligence: las preguntas libres al asistente se responden con el modelo de Apple en tu iPhone; no salen del dispositivo.
 
@@ -119,7 +125,7 @@ struct LegalDocumentView: View {
     **3. Lets Go Map community**
     • No accounts: an anonymous identifier is created. You choose your nickname, avatar and vehicle.
     • “Show me to other drivers” is on by default: while the map is open, other drivers see your nickname, avatar, vehicle and position rounded to about 10 meters. You can turn it off in Map Settings.
-    • Hands-free: with the map open, the microphone listens for “Lets Go”. Recognition runs on the iPhone when the language allows it, and no audio is recorded or sent except voice notes you post.
+    • Hands-free: with the home screen or map visible (or CarPlay connected), the microphone listens for “Go” or “Lets Go”. You can turn it off in Settings. Recognition runs on the iPhone when the language allows it, and no audio is recorded or sent except voice notes you post.
     • Reports, messages and voice notes you post are visible on the map for 1 hour and then hidden; they're deleted from the server with “Delete All My Data”.
     • You can report content and block drivers; the team reviews reports within 24 hours.
 
@@ -129,6 +135,7 @@ struct LegalDocumentView: View {
     • Apple (App Store, Apple Music/iTunes song previews, speech recognition).
     • Our portal (capitalgames.vercel.app) only to download game questions, content and app settings; no personal data is sent.
     • OpenStreetMap (Overpass) to locate nearby speed cameras and traffic lights; it's queried with your approximate area, without identifying you.
+    • LibriVox and archive.org for audiobooks (public domain); no personal data is sent.
     • Open-Meteo for the weather: only rounded coordinates (~1 km) are sent, without identifying you.
     • Apple Intelligence: open questions to the assistant are answered by Apple's model on your iPhone; they don't leave the device.
 

@@ -36,7 +36,26 @@ struct LetsGoConfig: Codable, Equatable {
         var karaoke: String?
     }
 
+    /// Monedas y diamantes de Lets Go Map (se administran en el portal).
+    struct Rewards: Codable, Equatable {
+        var enabled = true
+        /// Metros entre recompensas.
+        var spacing: Double = 300
+        /// Una de cada N es un diamante.
+        var diamondEvery = 5
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            enabled = (try? c.decode(Bool.self, forKey: .enabled)) ?? true
+            spacing = min(10_000, max(100, (try? c.decode(Double.self, forKey: .spacing)) ?? 300))
+            diamondEvery = min(100, max(1, (try? c.decode(Int.self, forKey: .diamondEvery)) ?? 5))
+        }
+    }
+
     var version = 0
+    var rewards = Rewards()
     var sections = Sections()
     var apps: [AppRule] = []
     var icons = Icons()
@@ -52,6 +71,7 @@ struct LetsGoConfig: Codable, Equatable {
         apps = (try? c.decode([AppRule].self, forKey: .apps)) ?? []
         icons = (try? c.decode(Icons.self, forKey: .icons)) ?? Icons()
         games = (try? c.decode([String: String].self, forKey: .games)) ?? [:]
+        rewards = (try? c.decode(Rewards.self, forKey: .rewards)) ?? Rewards()
     }
 }
 

@@ -25,13 +25,13 @@ struct RadioView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(directory.place?.title ?? String(localized: "Buscando tu ubicación…"))
                                 .font(.headline)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(Color.primary)
                             if let detail = directory.place?.detail, !detail.isEmpty {
-                                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                                Text(detail).font(.subheadline).foregroundStyle(Color.primary)
                             }
                         }
                         Spacer()
-                        Text("Cambiar").font(.subheadline.weight(.medium))
+                        Text("Cambiar").font(.subheadline.weight(.medium)).foregroundStyle(Color.primary)
                     }
                 }
             }
@@ -106,7 +106,7 @@ struct StationRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(station.name)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(isCurrent ? Color.accentColor : .primary)
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                 HStack(spacing: 6) {
                     if let distance {
@@ -118,7 +118,7 @@ struct StationRow: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary)
             }
             Spacer(minLength: 0)
             if isCurrent {
@@ -165,7 +165,7 @@ struct MiniPlayerBar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(station.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text(radio.isBuffering ? String(localized: "Conectando…") : String(localized: "En vivo"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Color.secondary)
                 }
                 Spacer()
                 Button { radio.togglePlayPause() } label: {
@@ -182,7 +182,7 @@ struct MiniPlayerBar: View {
                 }
                 .accessibilityLabel(Text("Detener"))
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.primary)
             .padding(.leading, 10)
             .padding(.trailing, 6)
             .padding(.vertical, 8)

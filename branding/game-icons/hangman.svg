@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
+<linearGradient id="bg-hangman" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E8BFF"/><stop offset="1" stop-color="#2B3BC4"/></linearGradient>
+<radialGradient id="glow-hangman" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="w-hangman" x1="0" y1="0" x2="0" y2="1" ><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#F1F0FA"/></linearGradient>
+<filter id="sh-hangman" x="-30%" y="-30%" width="160%" height="170%" filterUnits="objectBoundingBox"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#2B3BC4" flood-opacity=".55"/></filter>
+</defs><rect width="1024" height="1024" fill="url(#bg-hangman)"/><rect width="1024" height="1024" fill="url(#glow-hangman)"/><path d="M250 806H560M346 806V236H676V330" fill="none" stroke="url(#w-hangman)" stroke-width="52" stroke-linecap="round" stroke-linejoin="round" filter="url(#sh-hangman)"/><circle cx="676" cy="408" r="74" fill="url(#w-hangman)" filter="url(#sh-hangman)"/><path d="M676 490V630M676 530L590 590M676 530L762 590M676 630L606 730M676 630L746 730" fill="none" stroke="url(#w-hangman)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" filter="url(#sh-hangman)"/></svg>

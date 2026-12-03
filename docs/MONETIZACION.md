@@ -8,7 +8,7 @@
 |---|---|---|
 | Radio en vivo por ciudad o país | ✅ | ✅ |
 | Apps web (YouTube, TikTok…) | 1 (la primera del catálogo) | Ilimitadas |
-| Juegos de voz | Trivia, Ahorcado y Piedra, papel o tijera | Los 12 |
+| Juegos de voz | Trivia, Ahorcado y Piedra, papel o tijera | Los 14 |
 | Asistente «Lets Go» | ✅ | ✅ |
 | Karaoke | — | ✅ |
 | Ecualizador de 10 bandas | — | ✅ |

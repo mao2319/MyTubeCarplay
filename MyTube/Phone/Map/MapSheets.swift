@@ -175,79 +175,59 @@ struct ChatSheet: View {
 
 struct ServiceSearchSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var store = MapStore.shared
     @State private var query = ""
-    @State private var results: [MKMapItem] = []
-    @State private var loading = false
-    @State private var title = ""
 
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: 10)]
 
     var body: some View {
-        List {
-            Section {
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(ServiceKind.allCases) { service in
-                        Button {
-                            dismiss()
-                            Task {
-                                try? await Task.sleep(for: .milliseconds(600))
-                                await MapAssistant.shared.showResults(service: service, addAsStop: NavigationEngine.shared.routeTarget != nil)
-                            }
-                        } label: { ServiceTile(service: service) }
-                            .buttonStyle(PressableStyle())
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
-            }
-            if loading {
-                ProgressView().frame(maxWidth: .infinity)
-            }
-            if !results.isEmpty {
-                Section(title) {
-                    ForEach(results, id: \.self) { item in
-                        PlaceRow(item: item) {
-                            Task { await NavigationEngine.shared.navigate(to: SavedPlace(item: item)) }
-                            dismiss()
-                        }
-                    }
+        ScrollView {
+            LazyVGrid(columns: columns, spacing: 14) {
+                ForEach(ServiceKind.allCases) { service in
+                    Button { search(service) } label: { ServiceTile(service: service) }
+                        .buttonStyle(PressableStyle())
                 }
             }
+            .padding(16)
         }
         .searchable(text: $query, prompt: Text("Buscar cerca: montallantas, hotel…"))
-        .onSubmit(of: .search) { Task { await runText() } }
+        .onSubmit(of: .search) { searchText() }
         .navigationTitle("Servicios cerca")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func run(_ service: ServiceKind) async {
-        loading = true
-        title = service.title
-        results = await NavigationEngine.shared.search(service)
-        loading = false
-        announce()
+    private func search(_ service: ServiceKind) {
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            await MapAssistant.shared.showResults(service: service, addAsStop: NavigationEngine.shared.routeTarget != nil)
+        }
     }
 
-    private func runText() async {
+    private func searchText() {
         let text = query.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return }
-        if let service = ServiceKind.match(text) { return await run(service) }
-        loading = true
-        title = text
-        results = await NavigationEngine.shared.search(text: text)
-        loading = false
-        announce()
-    }
-
-    private func announce() {
-        let engine = NavigationEngine.shared
-        let lang = GameLanguage.current
-        guard let first = results.first, let distance = engine.distance(to: first.placemark.coordinate) else {
-            engine.say(lang.t("No encontré resultados cerca.", "I couldn't find anything nearby."))
-            return
+        if let service = ServiceKind.match(text) { return search(service) }
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            await MapAssistant.shared.showResults(text: text, addAsStop: NavigationEngine.shared.routeTarget != nil)
         }
-        engine.say(lang.t("El más cercano es \(first.name ?? title), a \(store.unit.spoken(distance, language: lang)).",
-                          "The closest is \(first.name ?? title), \(store.unit.spoken(distance, language: lang)) away."))
+    }
+}
+
+/// Icono 3D del servicio (Microsoft Fluent Emoji, licencia MIT).
+struct ServiceIcon: View {
+    let service: ServiceKind
+    var size: CGFloat = 46
+
+    var body: some View {
+        Image("service-\(service.rawValue)")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
+            .accessibilityHidden(true)
     }
 }
 
@@ -256,12 +236,8 @@ struct ServiceTile: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: service.symbol)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 46, height: 46)
-                .background(Color(hex: "#5E5CE6").gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text(service.title).font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+            ServiceIcon(service: service, size: 52)
+            Text(service.title).font(.caption.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 }
@@ -285,6 +261,7 @@ struct PlaceRow: View {
                 store.addFavorite(SavedPlace(item: item))
             } label: {
                 Image(systemName: store.isFavorite(item.placemark.coordinate) ? "star.fill" : "star")
+                    .foregroundStyle(.yellow)
             }
             .buttonStyle(.borderless)
             Button("Ir", action: onGo)
@@ -317,10 +294,9 @@ struct PlacesSheet: View {
             Section {
                 if let home = store.home {
                     Button { go(home) } label: {
-                        Label { VStack(alignment: .leading) { Text("Hogar").font(.headline); Text(home.address).font(.caption).foregroundStyle(.secondary) } }
+                        Label { VStack(alignment: .leading) { Text("Hogar").font(.headline).foregroundStyle(Color.primary); Text(home.address).font(.caption).foregroundStyle(Color.secondary) } }
                         icon: { Image(systemName: "house.fill").foregroundStyle(.green) }
                     }
-                    .foregroundStyle(.primary)
                 }
                 Button {
                     Task {
@@ -330,6 +306,7 @@ struct PlacesSheet: View {
                     }
                 } label: {
                     Label(store.home == nil ? "Fijar Hogar aquí" : "Cambiar Hogar a mi ubicación", systemImage: "house.badge.plus")
+                        .foregroundStyle(Color.primary)
                 }
                 Button {
                     Task {
@@ -339,6 +316,7 @@ struct PlacesSheet: View {
                     }
                 } label: {
                     Label("Guardar mi ubicación en favoritos", systemImage: "star.circle")
+                        .foregroundStyle(Color.primary)
                 }
             } header: {
                 Text("Hogar")
@@ -347,20 +325,19 @@ struct PlacesSheet: View {
             }
             Section("Favoritos") {
                 if store.favorites.isEmpty {
-                    Text("Toca ☆ en un resultado para guardarlo.").foregroundStyle(.secondary)
+                    Text("Toca ☆ en un resultado para guardarlo.").foregroundStyle(Color.secondary)
                 }
                 ForEach(store.favorites) { place in
                     Button { go(place) } label: {
-                        Label { VStack(alignment: .leading) { Text(place.name).font(.headline); Text(place.address).font(.caption).foregroundStyle(.secondary) } }
+                        Label { VStack(alignment: .leading) { Text(place.name).font(.headline).foregroundStyle(Color.primary); Text(place.address).font(.caption).foregroundStyle(Color.secondary) } }
                         icon: { Image(systemName: "star.fill").foregroundStyle(.yellow) }
                     }
-                    .foregroundStyle(.primary)
                 }
                 .onDelete { offsets in offsets.map { store.favorites[$0].id }.forEach(store.removeFavorite) }
             }
             Section("Historial de viajes") {
                 if store.trips.isEmpty {
-                    Text("Tus viajes aparecerán aquí con su duración y recompensas.").foregroundStyle(.secondary)
+                    Text("Tus viajes aparecerán aquí con su duración y recompensas.").foregroundStyle(Color.secondary)
                 }
                 ForEach(store.trips) { trip in TripRow(trip: trip) }
                     .onDelete { offsets in offsets.map { store.trips[$0].id }.forEach(store.deleteTrip) }
@@ -535,14 +512,15 @@ struct MapSettingsSheet: View {
                 Text("Se usa en los avisos de voz, la velocidad y las distancias del mapa.")
             }
             Section {
-                Toggle("Manos libres: escuchar «Lets Go»", isOn: $store.handsFree)
+                Toggle("Manos libres: escuchar «Go» o «Lets Go»", isOn: $store.handsFree)
                     .onChange(of: store.handsFree) { _, on in
                         if on { MapAssistant.shared.startHandsFree() } else { MapAssistant.shared.stopHandsFree() }
+                        HomeAssistant.shared.handsFreeChanged()
                     }
             } header: {
                 Text("Asistente")
             } footer: {
-                Text("Con el mapa abierto, di «Lets Go» y tu orden: «Lets Go, llévame a casa», «Lets Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
+                Text("Di «Go», «Hey Go» o «Lets Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
             }
             Section {
                 Toggle("Avisar cámaras de velocidad", isOn: $store.cameraAlerts)
@@ -551,27 +529,6 @@ struct MapSettingsSheet: View {
                 Text("Cámaras y semáforos")
             } footer: {
                 Text("Datos de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) y reportes de la comunidad.")
-            }
-            Section {
-                Toggle("Avisar lugares cercanos", isOn: $store.nearbyAlerts)
-                VStack(alignment: .leading) {
-                    Text("Radio de aviso: \(store.unit.short(store.alertRadius))")
-                    Slider(value: $store.alertRadius, in: 200...3_000, step: 100)
-                }
-            } header: {
-                Text("Avisos")
-            } footer: {
-                Text("Gasolineras, restaurantes, hoteles y policía delante de ti.")
-            }
-            Section {
-                VStack(alignment: .leading) {
-                    Text("Una moneda cada \(store.unit.short(store.rewardSpacing))")
-                    Slider(value: $store.rewardSpacing, in: 100...2_000, step: 50)
-                }
-            } header: {
-                Text("Recompensas")
-            } footer: {
-                Text("Cada quinta recompensa es un diamante.")
             }
             Section {
                 Toggle("Mostrarme a otros conductores", isOn: $store.shareLocation)

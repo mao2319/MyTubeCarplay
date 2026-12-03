@@ -19,6 +19,7 @@ struct LetsGoMapView: View {
     @State private var cameraHeading: Double = 0
     @State private var sheet: MapSheet?
     @State private var toast: String?
+    @Namespace private var mapScope
 
     enum MapSheet: Identifiable {
         case report, chat, search, places, garage, settings, rules
@@ -37,6 +38,7 @@ struct LetsGoMapView: View {
             mapLayer
             overlays
         }
+        .mapScope(mapScope)
         .onAppear {
             engine.start()
             CommunityAnnouncer.shared.attach()
@@ -60,9 +62,6 @@ struct LetsGoMapView: View {
             RoadFeatures.shared.stop()
             engine.stopIfIdle()
         }
-        .onChange(of: engine.restSuggestion) { _, value in
-            if value != nil { assistant.offerRest() }
-        }
         .sheet(item: $sheet) { sheet in
             MapSheetContent(sheet: sheet, recorder: recorder) { message in show(message) }
                 .presentationDetents(detents(for: sheet))
@@ -81,7 +80,7 @@ struct LetsGoMapView: View {
     // MARK: - Mapa
 
     private var mapLayer: some View {
-        Map(position: $position, interactionModes: .all) {
+        Map(position: $position, interactionModes: .all, scope: mapScope) {
             routeContent
             roadContent
             collectiblesContent
@@ -90,10 +89,7 @@ struct LetsGoMapView: View {
             selfContent
         }
         .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .including([.gasStation, .restaurant, .hotel, .police, .parking])))
-        .mapControls {
-            MapCompass()
-            MapScaleView()
-        }
+        .mapControls { MapScaleView() }
         .onMapCameraChange(frequency: .continuous) { context in
             cameraHeading = context.camera.heading
         }
@@ -182,6 +178,7 @@ struct LetsGoMapView: View {
     private var overlays: some View {
         VStack(spacing: 10) {
             topBar
+            belowHeader
             if let instruction = engine.nextInstruction {
                 InstructionCard(instruction: instruction, distance: engine.distanceToNextStep.map { store.unit.short($0) })
             }
@@ -207,7 +204,7 @@ struct LetsGoMapView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if assistant.isActive {
+            if assistant.isActive && assistant.results == nil {
                 AssistantCard(assistant: assistant)
                     .padding(.horizontal, 14)
                     .padding(.bottom, isCar ? 10 : 90)
@@ -216,7 +213,7 @@ struct LetsGoMapView: View {
         }
         .overlay { SiriEdgeGlow(voice: assistant.voice) }
         .animation(.spring(duration: 0.4), value: assistant.isActive)
-        .sheet(item: $assistant.results) { results in
+        .sheet(item: $assistant.results, onDismiss: { assistant.resultsClosed() }) { results in
             PlaceResultsSheet(results: results)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -225,49 +222,87 @@ struct LetsGoMapView: View {
         .animation(.spring(duration: 0.4), value: engine.nextInstruction)
     }
 
+    /// Cabecera en un solo control de vidrio líquido.
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 4) {
             if !isCar {
                 MapRoundButton(symbol: "xmark") { dismiss() }
+                    .accessibilityLabel(Text("Cerrar"))
             }
             WalletChip(coins: store.wallet.coins, diamonds: store.wallet.diamonds)
-            Spacer()
-            if assistant.isWaitingForWakeWord && !assistant.isActive {
-                WakeWordChip()
-            }
+            Spacer(minLength: 0)
             if cloud.isConfigured {
                 CommunityChip(drivers: cloud.nearbyDrivers.count, live: cloud.isLive, sharing: store.shareLocation)
             }
             if !isCar {
+                MapRoundButton(symbol: "mic.fill", tint: Color(hex: "#F23D5C")) { assistant.listen() }
+                    .accessibilityLabel(Text("Asistente Lets Go"))
                 MapRoundButton(symbol: "gearshape.fill") { sheet = .settings }
+                    .accessibilityLabel(Text("Ajustes del mapa"))
             }
         }
+        .padding(.horizontal, 6)
+        .frame(minHeight: 52)
+        .liquidGlass(in: Capsule())
         .padding(.top, 6)
     }
 
+    /// Debajo de la cabecera: palabra clave (efecto Siri) al centro y brújula a la derecha.
+    private var belowHeader: some View {
+        ZStack {
+            if assistant.isWaitingForWakeWord && !assistant.isActive {
+                SiriWakePill { assistant.listen() }
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+            HStack {
+                Spacer()
+                MapCompass(scope: mapScope)
+                    .mapControlVisibility(.visible)
+            }
+        }
+        .frame(minHeight: 44)
+        .animation(.spring(duration: 0.35), value: assistant.isWaitingForWakeWord)
+    }
+
+    /// Controles de la derecha dentro de un contenedor de vidrio líquido.
     private var sideButtons: some View {
-        VStack(spacing: 10) {
-            MapRoundButton(symbol: "waveform", tint: Color(hex: "#F23D5C")) { assistant.listen() }
-                .accessibilityLabel(Text("Asistente Lets Go"))
+        VStack(spacing: 4) {
             MapRoundButton(symbol: "location.north.line.fill") {
                 withAnimation { position = .userLocation(followsHeading: true, fallback: .automatic) }
             }
+            .accessibilityLabel(Text("Centrar en mi ubicación"))
             MapRoundButton(symbol: "exclamationmark.bubble.fill", tint: Color(hex: "#FF9F0A")) { requireRules(.report) }
+                .accessibilityLabel(Text("Reportar en la vía"))
             MapRoundButton(symbol: "text.bubble.fill", tint: Color(hex: "#5E5CE6")) { requireRules(.chat) }
-            VoiceNoteButton(recorder: recorder) { file in
-                guard let file, let location = engine.location else { return }
-                Task {
-                    do {
-                        try await cloud.publishAudio(file, at: location.coordinate)
-                        show(String(localized: "Nota de voz publicada por 1 hora"))
-                    } catch {
-                        show(error.localizedDescription)
+                .accessibilityLabel(Text("Mensaje a la vía"))
+            MapRoundButton(symbol: "car.side.fill", tint: Color(hex: "#F23D5C")) { sheet = .garage }
+                .accessibilityLabel(Text("Garaje"))
+            VStack(spacing: 0) {
+                VoiceNoteButton(recorder: recorder) { file in
+                    guard let file, let location = engine.location else { return }
+                    Task {
+                        do {
+                            try await cloud.publishAudio(file, at: location.coordinate)
+                            show(String(localized: "Nota de voz publicada por 1 hora"))
+                        } catch {
+                            show(error.localizedDescription)
+                        }
                     }
                 }
+                .disabled(!store.acceptedRules || !cloud.isConfigured)
+                Text("Mantener presionado")
+                    .font(.system(size: 9, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 62)
+                    .accessibilityHidden(true)
             }
-            .disabled(!store.acceptedRules || !cloud.isConfigured)
-            MapRoundButton(symbol: "car.side.fill", tint: Color(hex: "#F23D5C")) { sheet = .garage }
         }
+        .padding(.vertical, 8)
+        .frame(width: 66)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 
     private var bottomPanel: some View {
@@ -285,24 +320,28 @@ struct LetsGoMapView: View {
                         Label("¿A dónde vamos?", systemImage: "magnifyingglass")
                             .font(.headline)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .foregroundStyle(Color.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
-                            .background(.regularMaterial, in: Capsule())
+                            .frame(height: 50)
+                            .liquidGlass(in: Capsule())
                     }
-                    .foregroundStyle(.primary)
                     Button { sheet = .search } label: {
                         Image(systemName: "wrench.and.screwdriver.fill")
                             .font(.headline)
+                            .foregroundStyle(Color.primary)
                             .frame(width: 50, height: 50)
-                            .background(.regularMaterial, in: Circle())
+                            .liquidGlass(in: Circle())
                     }
-                    .foregroundStyle(.primary)
                     .accessibilityLabel(Text("Buscar servicios cerca"))
                     Button { Task { await engine.startTrip() } } label: {
                         Text("Iniciar")
                             .font(.headline)
+                            .lineLimit(1)
+                            .fixedSize()
                             .padding(.horizontal, 18)
-                            .frame(height: 50)
+                            .frame(height: 50, alignment: .center)
                             .background(Color(hex: "#F23D5C"), in: Capsule())
                             .foregroundStyle(.white)
                     }
@@ -329,25 +368,6 @@ struct LetsGoMapView: View {
 }
 
 // MARK: - Piezas del HUD
-
-/// Indicador de manos libres: el asistente espera "Lets Go".
-struct WakeWordChip: View {
-    @State private var pulse = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "mic.fill")
-                .foregroundStyle(Color(hex: "#F23D5C"))
-                .scaleEffect(pulse ? 1.15 : 0.9)
-            Text("«Lets Go»").font(.caption.weight(.bold))
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true } }
-        .accessibilityLabel(Text("Manos libres: di Lets Go y tu orden"))
-    }
-}
 
 /// Tarjeta del asistente (efecto Siri) mientras habla o escucha.
 struct AssistantCard: View {
@@ -378,55 +398,111 @@ struct PlaceResultsSheet: View {
     let results: PlaceResults
     @ObservedObject private var store = MapStore.shared
     @ObservedObject private var engine = NavigationEngine.shared
+    @ObservedObject private var assistant = MapAssistant.shared
+
+    /// La lista del asistente se va completando con tiempo y distancia por carretera.
+    private var items: [PlaceResult] { (assistant.results ?? results).items }
 
     var body: some View {
         NavigationStack {
-            List(results.items) { result in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(result.item.name ?? "").font(.headline)
-                            Text(result.item.placemark.title ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            if let time = result.travelTime {
-                                Text("\(max(1, Int(time / 60))) min").font(.headline).monospacedDigit()
-                            }
-                            if let distance = result.distance {
-                                Text(store.unit.short(distance)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                            }
-                        }
-                    }
-                    HStack(spacing: 10) {
-                        if engine.routeTarget != nil {
-                            Button { Task { await MapAssistant.shared.choose(result, asStop: true) } } label: {
-                                Label("Agregar parada", systemImage: "plus.circle.fill")
-                            }
-                            .buttonStyle(.borderedProminent)
-                            Button { Task { await MapAssistant.shared.choose(result, asStop: false) } } label: {
-                                Label("Nuevo destino", systemImage: "flag.checkered")
-                            }
-                            .buttonStyle(.bordered)
-                        } else {
-                            Button { Task { await MapAssistant.shared.choose(result, asStop: false) } } label: {
-                                Label("Iniciar viaje", systemImage: "car.fill")
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                        Spacer()
-                        Button { store.addFavorite(result.place) } label: {
-                            Image(systemName: store.isFavorite(result.item.placemark.coordinate) ? "star.fill" : "star")
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                    .controlSize(.small)
+            List {
+                if assistant.isActive {
+                    ChoiceListeningRow(voice: assistant.voice)
                 }
-                .padding(.vertical, 4)
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, result in
+                    PlaceResultRow(number: index + 1, result: result, navigating: engine.routeTarget != nil)
+                }
             }
             .navigationTitle(results.title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cerrar") { assistant.results = nil }
+                }
+            }
         }
+        .overlay { SiriEdgeGlow(voice: assistant.voice) }
+    }
+}
+
+/// Aviso de que se puede elegir con la voz.
+private struct ChoiceListeningRow: View {
+    @ObservedObject var voice: VoiceEngine
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SiriOrb(voice: voice, isFinished: false, size: 26)
+                .frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(voice.partialTranscript.isEmpty ? String(localized: "Elige con tu voz") : "“\(voice.partialTranscript)”")
+                    .font(.headline)
+                Text("Di «el primero», un número o el nombre del lugar")
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
+            }
+        }
+    }
+}
+
+private struct PlaceResultRow: View {
+    let number: Int
+    let result: PlaceResult
+    let navigating: Bool
+    @ObservedObject private var store = MapStore.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Text("\(number)")
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Color(hex: "#F23D5C").gradient, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(result.item.name ?? "").font(.headline)
+                    Text(result.item.placemark.title ?? "").font(.caption).foregroundStyle(Color.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let time = result.travelTime {
+                        Text("\(max(1, Int(time / 60))) min").font(.headline).monospacedDigit()
+                    }
+                    if let distance = result.distance {
+                        Text(store.unit.short(distance)).font(.caption).foregroundStyle(Color.secondary).monospacedDigit()
+                    }
+                }
+                Button { store.addFavorite(result.place) } label: {
+                    Image(systemName: store.isFavorite(result.item.placemark.coordinate) ? "star.fill" : "star")
+                        .foregroundStyle(.yellow)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("Guardar en favoritos"))
+            }
+            HStack(spacing: 10) {
+                if navigating {
+                    actionButton("Agregar parada", symbol: "plus.circle.fill", prominent: true, asStop: true)
+                    actionButton("Nuevo destino", symbol: "flag.checkered", prominent: false, asStop: false)
+                } else {
+                    actionButton("Iniciar viaje", symbol: "car.fill", prominent: true, asStop: false)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// Botón de ancho completo con icono y texto centrados en una línea.
+    private func actionButton(_ title: LocalizedStringKey, symbol: String, prominent: Bool, asStop: Bool) -> some View {
+        Button { Task { await MapAssistant.shared.choose(result, asStop: asStop) } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                Text(title).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(prominent ? Color.white : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .center)
+            .background(prominent ? Color(hex: "#F23D5C") : Color.secondary.opacity(0.18), in: Capsule())
+        }
+        .buttonStyle(.borderless)
     }
 }
 
@@ -483,9 +559,8 @@ struct MapRoundButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 50, height: 50)
-                .background(.regularMaterial, in: Circle())
-                .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
         .buttonStyle(PressableStyle())
     }
@@ -522,9 +597,9 @@ struct WalletChip: View {
         }
         .font(.subheadline.weight(.heavy))
         .monospacedDigit()
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 8)
         .contentTransition(.numericText())
     }
 }
@@ -541,9 +616,7 @@ struct CommunityChip: View {
             Text("\(drivers)")
         }
         .font(.caption.weight(.bold))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
+        .padding(.horizontal, 6)
         .accessibilityLabel(Text("Conductores cerca"))
     }
 }
@@ -721,21 +794,20 @@ struct VoiceNoteButton: View {
         ZStack {
             Circle()
                 .fill(recorder.isRecording ? Color(hex: "#FF453A") : Color(.systemBackground).opacity(0.001))
-                .background(.regularMaterial, in: Circle())
-                .frame(width: recorder.isRecording ? 64 : 50, height: recorder.isRecording ? 64 : 50)
+                .contentShape(Circle())
+                .frame(width: recorder.isRecording ? 60 : 44, height: recorder.isRecording ? 60 : 44)
             if recorder.isRecording {
                 Circle()
                     .trim(from: 0, to: recorder.elapsed / AudioNoteRecorder.maxSeconds)
                     .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 58, height: 58)
+                    .frame(width: 54, height: 54)
             }
             Image(systemName: "mic.fill")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(recorder.isRecording ? .white : Color(hex: "#BF5AF2"))
         }
         .opacity(isEnabled ? 1 : 0.4)
-        .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
         .gesture(
             LongPressGesture(minimumDuration: 0.2)
                 .onEnded { _ in Task { _ = await recorder.start() } }

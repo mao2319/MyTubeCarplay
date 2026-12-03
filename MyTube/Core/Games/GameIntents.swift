@@ -20,6 +20,8 @@ extension GameKind: AppEnum {
             .boom: DisplayRepresentation(title: "Boom"),
             .rps: DisplayRepresentation(title: "Piedra, papel o tijera"),
             .words: DisplayRepresentation(title: "Palabras encadenadas"),
+            .jokes: DisplayRepresentation(title: "Chistes"),
+            .audiobooks: DisplayRepresentation(title: "Audiolibros"),
             .karaoke: DisplayRepresentation(title: "Karaoke"),
             .assistant: DisplayRepresentation(title: "Asistente Lets Go"),
         ]

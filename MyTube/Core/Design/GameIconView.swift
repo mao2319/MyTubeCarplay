@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Icono ilustrado de cada juego (squircle de iOS). La misma vista se rasteriza para CarPlay.
+/// Icono de cada juego (Assets/GameIcons, se generan con branding/game-icons/build.py) en squircle de iOS. La misma vista se rasteriza para CarPlay.
 struct GameIconView: View {
     let kind: GameKind
     var size: CGFloat = 60
@@ -13,8 +13,7 @@ struct GameIconView: View {
             if let custom = remote ?? RemoteConfigStore.shared.gameIconURL(kind).flatMap({ IconProvider.shared.cachedImage(for: $0) }) {
                 Image(uiImage: custom).resizable().scaledToFill()
             } else {
-                kind.gradient
-                artwork
+                Image("game-\(kind.rawValue)").resizable().scaledToFill()
             }
         }
         .frame(width: size, height: size)
@@ -24,132 +23,6 @@ struct GameIconView: View {
         .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
             .strokeBorder(.white.opacity(0.12), lineWidth: max(0.5, size * 0.008)))
-    }
-
-    private var s: CGFloat { size }
-
-    @ViewBuilder
-    private var artwork: some View {
-        switch kind {
-        case .hangman:
-            HangmanDrawing(misses: 6, maxMisses: 6, lineWidth: s * 0.045, color: .white)
-                .padding(s * 0.18)
-        case .radio:
-            ZStack {
-                symbol("radio.fill", 0.48)
-                badge("globe.americas.fill", at: .bottomLeading, color: Color(hex: "#3FD0FF"))
-                badge("questionmark", at: .topTrailing, color: Color(hex: "#FFD60A"))
-            }
-        case .song:
-            ZStack {
-                symbol("music.note", 0.5)
-                badge("questionmark", at: .topTrailing, color: Color(hex: "#FFD60A"))
-            }
-        case .trivia:
-            TriviaWheelGlyph().padding(s * 0.12)
-        case .millionaire:
-            ZStack {
-                // Rayos de escenario
-                ForEach(0..<12, id: \.self) { i in
-                    Capsule()
-                        .fill(LinearGradient(colors: [Color(hex: "#FFD66B").opacity(0.55), .clear], startPoint: .bottom, endPoint: .top))
-                        .frame(width: s * 0.05, height: s * 0.5)
-                        .offset(y: -s * 0.25)
-                        .rotationEffect(.degrees(Double(i) * 30))
-                }
-                Circle()
-                    .fill(LinearGradient(colors: [Color(hex: "#FFE9A6"), Color(hex: "#E0A82E"), Color(hex: "#9A6A0C")], startPoint: .top, endPoint: .bottom))
-                    .frame(width: s * 0.58, height: s * 0.58)
-                    .overlay(Circle().strokeBorder(Color(hex: "#FFF4CC"), lineWidth: s * 0.025).padding(s * 0.04))
-                    .shadow(color: Color(hex: "#FFD60A").opacity(0.7), radius: s * 0.1)
-                Image(systemName: "diamond.fill")
-                    .font(.system(size: s * 0.2, weight: .bold))
-                    .foregroundStyle(LinearGradient(colors: [Color(hex: "#E8F7FF"), Color(hex: "#5AC8FA")], startPoint: .top, endPoint: .bottom))
-                    .offset(y: -s * 0.05)
-                Text("1B")
-                    .font(.system(size: s * 0.12, weight: .black, design: .rounded))
-                    .foregroundStyle(Color(hex: "#5A3E00"))
-                    .offset(y: s * 0.13)
-            }
-        case .genie:
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [.white.opacity(0.9), Color(hex: "#B98CFF").opacity(0.5), .clear],
-                                         center: .center, startRadius: 0, endRadius: s * 0.34))
-                    .frame(width: s * 0.66, height: s * 0.66)
-                symbol("person.fill.questionmark", 0.36, color: Color(hex: "#3B0A75"))
-                badge("sparkles", at: .topTrailing, color: Color(hex: "#FFD60A"))
-            }
-        case .film:
-            ZStack {
-                symbol("film", 0.46)
-                badge("music.note", at: .bottomTrailing, color: Color(hex: "#FF4FA3"))
-                badge("questionmark", at: .topTrailing, color: Color(hex: "#FFD60A"))
-            }
-        case .animals:
-            ZStack {
-                symbol("pawprint.fill", 0.44)
-                badge("magnifyingglass", at: .bottomTrailing, color: Color(hex: "#FFD60A"))
-            }
-        case .ispy:
-            ZStack {
-                symbol("binoculars.fill", 0.46)
-                badge("questionmark", at: .topTrailing, color: Color(hex: "#FFD60A"))
-            }
-        case .boom:
-            ZStack {
-                symbol("burst.fill", 0.74, color: Color(hex: "#FFD60A"))
-                Text("×÷")
-                    .font(.system(size: s * 0.22, weight: .black, design: .rounded))
-                    .foregroundStyle(Color(hex: "#B3261E"))
-            }
-        case .rps:
-            ZStack {
-                symbol("hand.raised.fill", 0.34).offset(x: -s * 0.14, y: s * 0.1).rotationEffect(.degrees(-12))
-                symbol("scissors", 0.3).offset(x: s * 0.16, y: -s * 0.12).rotationEffect(.degrees(20))
-                Circle().fill(.white).frame(width: s * 0.16, height: s * 0.16).offset(x: s * 0.16, y: s * 0.18)
-            }
-        case .words:
-            HStack(spacing: s * 0.02) {
-                letterTile("CA")
-                Image(systemName: "link")
-                    .font(.system(size: s * 0.16, weight: .bold))
-                    .foregroundStyle(.white)
-                letterTile("SA")
-            }
-        case .karaoke:
-            ZStack {
-                symbol("music.mic", 0.46)
-                badge("sparkles", at: .topTrailing, color: Color(hex: "#FFD60A"))
-            }
-        case .assistant:
-            symbol("waveform", 0.48)
-        }
-    }
-
-    private func symbol(_ name: String, _ scale: CGFloat, color: Color = .white) -> some View {
-        Image(systemName: name)
-            .font(.system(size: s * scale, weight: .semibold))
-            .foregroundStyle(color)
-            .shadow(color: .black.opacity(0.2), radius: s * 0.02, y: s * 0.01)
-    }
-
-    private func badge(_ name: String, at alignment: Alignment, color: Color) -> some View {
-        Image(systemName: name)
-            .font(.system(size: s * 0.17, weight: .heavy))
-            .foregroundStyle(color)
-            .shadow(color: .black.opacity(0.35), radius: s * 0.02)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-            .padding(s * 0.12)
-    }
-
-    private func letterTile(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: s * 0.16, weight: .heavy, design: .rounded))
-            .foregroundStyle(Color(hex: "#0A7D8C"))
-            .padding(.horizontal, s * 0.03)
-            .padding(.vertical, s * 0.02)
-            .background(.white, in: RoundedRectangle(cornerRadius: s * 0.05, style: .continuous))
     }
 
     /// Imagen para CarPlay.

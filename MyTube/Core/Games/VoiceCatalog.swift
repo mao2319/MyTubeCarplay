@@ -10,6 +10,8 @@ enum VoiceGender: String, CaseIterable, Identifiable, Codable {
 /// se descargan gratis en Ajustes › Accesibilidad › Contenido leído › Voces. Las voces de Siri
 /// no están disponibles para otras apps.
 enum VoiceCatalog {
+    static let defaultSpanishVoice = "Paulina"
+
     static func voices(for language: GameLanguage) -> [AVSpeechSynthesisVoice] {
         AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.hasPrefix(language.rawValue) && !$0.voiceTraits.contains(.isNoveltyVoice) }
@@ -41,6 +43,8 @@ enum VoiceCatalog {
         var score = voice.quality.rawValue * 10
         if voice.gender == gender { score += 100 }
         if voice.language == region { score += 5 }
+        // Voz por defecto en español: Paulina (mujer).
+        if gender == .female, voice.name.hasPrefix(defaultSpanishVoice) { score += 1_000 }
         return score
     }
 

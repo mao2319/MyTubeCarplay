@@ -32,7 +32,8 @@ final class VoiceEngine: NSObject, ObservableObject {
         synthesizer.delegate = self
     }
 
-    func prepare(language: GameLanguage) async {
+    /// `mixing`: convive con la música de otras apps (espera de la palabra clave).
+    func prepare(language: GameLanguage, mixing: Bool = false) async {
         self.language = language
         recognizer = SFSpeechRecognizer(locale: language.locale)
             ?? SFSpeechRecognizer(locale: Locale(identifier: language.fallbackLocaleIdentifier))
@@ -42,7 +43,9 @@ final class VoiceEngine: NSObject, ObservableObject {
         speechAvailable = speechStatus == .authorized && micGranted && (recognizer?.isAvailable ?? false)
 
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
+        if mixing { options.insert(.mixWithOthers) }
+        try? session.setCategory(.playAndRecord, mode: .default, options: options)
         try? session.setActive(true)
     }
 
@@ -72,13 +75,13 @@ final class VoiceEngine: NSObject, ObservableObject {
 
     /// Escucha una respuesta. Termina con 1,3 s de silencio tras hablar, con el tiempo límite,
     /// o cuando el usuario toca/escribe una respuesta (`submit`).
-    func listen(timeout: TimeInterval = 8) async -> String? {
+    func listen(timeout: TimeInterval = 8, useMicrophone: Bool = true) async -> String? {
         stopListening(result: nil)
         partialTranscript = ""
         activity = .listening
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
             listenContinuation = continuation
-            if speechAvailable { startRecognition() }
+            if speechAvailable && useMicrophone { startRecognition() }
             timeoutTimer = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(timeout))
                 guard !Task.isCancelled else { return }
@@ -107,7 +110,7 @@ final class VoiceEngine: NSObject, ObservableObject {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .search
-        request.contextualStrings = Array(GameText.optionLetters)
+        request.contextualStrings = Array(GameText.optionLetters) + ["Lets Go", "Hey Go", "Go"]
         if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
         self.request = request
 

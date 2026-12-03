@@ -20,9 +20,9 @@ struct PlaceResults: Identifiable {
     let addAsStop: Bool
 }
 
-/// Asistente de voz de Lets Go Map (con el efecto Siri): saluda al abrir el mapa, pregunta la ruta
-/// del día, entiende destinos, Hogar, favoritos y servicios ("busca un baño"), agrega paradas
-/// y ofrece un descanso después de 2 horas manejando.
+/// Asistente de voz de Lets Go Map (con el efecto Siri): saluda al abrir el mapa,
+/// entiende destinos, Hogar, favoritos y servicios ("busca un baño"), agrega paradas
+/// y deja elegir resultados con la voz. Solo habla de lugares cuando el conductor lo pide.
 @MainActor
 final class MapAssistant: ObservableObject {
     static let shared = MapAssistant()
@@ -45,33 +45,24 @@ final class MapAssistant: ObservableObject {
 
     // MARK: - Momentos en que habla
 
-    /// Al abrir el mapa: saludo y pregunta por la ruta (una vez cada 10 minutos como máximo).
+    /// Al abrir el mapa: solo el saludo según la hora (una vez cada 10 minutos como máximo).
     func greet() {
         if let greetedAt, Date().timeIntervalSince(greetedAt) < 600 { return }
         greetedAt = Date()
-        let name = store.profile.nickname
-        let text: String
-        if let target = engine.routeTarget {
-            text = lang.t("¡Hola de nuevo, \(name)! Seguimos hacia \(target.name). ¿Quieres agregar una parada o cambiar el destino?",
-                          "Welcome back, \(name)! We're still heading to \(target.name). Want to add a stop or change the destination?")
-        } else {
-            text = lang.t(Self.greetingES.randomElement()!.replacingOccurrences(of: "{name}", with: name),
-                          Self.greetingEN.randomElement()!.replacingOccurrences(of: "{name}", with: name))
+        engine.say(Self.greeting(hour: Calendar.current.component(.hour, from: Date()), lang))
+    }
+
+    static func greeting(hour: Int, _ lang: GameLanguage) -> String {
+        switch hour {
+        case 5..<12: return lang.t("¡Buenos días!", "Good morning!")
+        case 12..<19: return lang.t("¡Buenas tardes!", "Good afternoon!")
+        default: return lang.t("¡Buenas noches!", "Good evening!")
         }
-        converse(text)
     }
 
     /// Botón del micrófono en el mapa.
     func listen() {
         converse(lang.t("Te escucho. ¿A dónde vamos?", "I'm listening. Where to?"))
-    }
-
-    /// Después de 2 horas manejando.
-    func offerRest() {
-        let hours = Int((Date().timeIntervalSince(engine.trip?.startedAt ?? Date())) / 3600)
-        converse(lang.t("Llevas más de \(max(2, hours)) horas manejando. ¿Quieres que busque un baño, una estación de servicio o un restaurante?",
-                        "You've been driving for over \(max(2, hours)) hours. Want me to find a restroom, a gas station or a restaurant?"),
-                 restMode: true)
     }
 
     func cancel() {
@@ -94,7 +85,7 @@ final class MapAssistant: ObservableObject {
                     continue
                 }
                 // Tras una conversación el audio vuelve a solo reproducción: se reactiva el micrófono.
-                await self.wakeVoice.prepare(language: self.lang)
+                await self.wakeVoice.prepare(language: self.lang, mixing: true)
                 guard self.wakeVoice.speechAvailable else {
                     // Sin permiso de micrófono o voz: se reintenta más tarde.
                     try? await Task.sleep(for: .seconds(10))
@@ -122,31 +113,26 @@ final class MapAssistant: ObservableObject {
         isWaitingForWakeWord = false
     }
 
-    /// "Lets Go, llévame a casa" → "llévame a casa"; "Lets Go" solo → "" (pregunta qué necesita).
+    /// "Lets Go, llévame a casa" → "llevame a casa"; "Go" o "Hey Go" solos → "" (pregunta qué necesita).
+    /// "Go" suelto solo vale al comienzo, para no activarse a mitad de una conversación.
     static func wakeCommand(_ heard: String) -> String? {
-        let text = GameText.normalize(heard)
-        for wake in ["oye lets go", "hey lets go", "lets go", "let s go", "lets goo", "lest go", "lets gou", "oye mapa"] {
-            if let range = text.range(of: wake) {
-                return String(text[range.upperBound...]).trimmingCharacters(in: .whitespaces)
-            }
+        let words = GameText.normalize(heard).split(separator: " ").map(String.init)
+        for (i, word) in words.enumerated() {
+            let previous = i > 0 ? words[i - 1] : ""
+            let rest = words.dropFirst(i + 1).joined(separator: " ")
+            if word == "letsgo" { return rest }
+            if word == "mapa", previous == "oye" { return rest }
+            guard ["go", "gou", "goo"].contains(word) else { continue }
+            if i == 0 { return rest }
+            if ["lets", "let", "lest", "hey", "ey", "oye", "ok", "okay"].contains(previous) { return rest }
+            if previous == "s", i > 1, words[i - 2] == "let" { return rest }
         }
         return nil
     }
 
-    private static let greetingES = [
-        "¡Hola, {name}! ¿Cuál es la ruta de hoy?",
-        "¡Hola, {name}! ¿A dónde vamos hoy?",
-        "¡Buen día, {name}! Dime tu destino y te llevo.",
-    ]
-    private static let greetingEN = [
-        "Hi, {name}! What's today's route?",
-        "Hi, {name}! Where are we going today?",
-        "Hello, {name}! Tell me your destination and I'll take you there.",
-    ]
-
     // MARK: - Conversación
 
-    private func converse(_ text: String, restMode: Bool = false) {
+    private func converse(_ text: String) {
         guard !isActive else { return }
         task?.cancel()
         isActive = true
@@ -161,19 +147,25 @@ final class MapAssistant: ObservableObject {
             self.isActive = false
             guard !Task.isCancelled else { return }
             if let answer, !answer.isEmpty {
-                await self.handle(answer, restMode: restMode)
-            } else if !restMode {
+                await self.handle(answer)
+            } else {
                 self.engine.showBanner(self.lang.t("Cuando quieras, toca el micrófono y dime a dónde vamos.", "Whenever you're ready, tap the mic and tell me where to go."))
             }
         }
     }
 
-    func handle(_ answer: String, restMode: Bool = false) async {
+    func handle(_ answer: String) async {
         let text = GameText.normalize(answer)
         let navigating = engine.routeTarget != nil
 
         if ["no", "nada", "ninguno", "ninguna", "cancelar", "no gracias", "nothing", "no thanks", "cancel"].contains(text) {
-            engine.say(restMode ? lang.t("Está bien. Maneja con cuidado.", "Okay. Drive safely.") : lang.t("Perfecto. Aquí estoy cuando me necesites.", "Okay. I'm here when you need me."))
+            results = nil
+            engine.say(lang.t("Perfecto. Aquí estoy cuando me necesites.", "Okay. I'm here when you need me."))
+            return
+        }
+        if let list = results, let index = VoiceChoice.index(in: answer, names: list.items.map { $0.item.name ?? "" }) {
+            results = nil
+            await go(to: list.items[index].place, asStop: list.addAsStop)
             return
         }
         if ["solo manejar", "manejar", "viaje libre", "sin destino", "just drive", "free drive"].contains(where: { text.contains($0) }) {
@@ -189,7 +181,7 @@ final class MapAssistant: ObservableObject {
             return
         }
         if let favorite = store.favorites.first(where: { text.contains(GameText.normalize($0.name)) }) {
-            await go(to: favorite, asStop: navigating && (restMode || wantsStop(text)))
+            await go(to: favorite, asStop: navigating && wantsStop(text))
             return
         }
         if let service = ServiceKind.match(text) {
@@ -241,25 +233,120 @@ final class MapAssistant: ObservableObject {
             engine.say(lang.t("No encontré «\(title)» cerca.", "I couldn't find “\(title)” nearby."))
             return
         }
-        var list = PlaceResults(title: title, items: items.prefix(12).map { PlaceResult(item: $0, distance: engine.distance(to: $0.placemark.coordinate)) },
+        let list = PlaceResults(title: title, items: items.prefix(12).map { PlaceResult(item: $0, distance: engine.distance(to: $0.placemark.coordinate)) },
                                 addAsStop: addAsStop)
         results = list
-        let first = list.items[0]
-        engine.say(lang.t("Encontré \(list.items.count) resultados. El más cercano es \(first.item.name ?? title)\(first.distance.map { ", a " + store.unit.spoken($0, language: lang) } ?? ""). Elige uno en la pantalla.",
-                          "I found \(list.items.count) results. The closest is \(first.item.name ?? title)\(first.distance.map { ", " + store.unit.spoken($0, language: lang) + " away" } ?? ""). Pick one on the screen."))
-        // Tiempo y distancia por carretera de los primeros resultados.
-        for index in list.items.indices.prefix(6) {
-            if let estimate = await engine.estimate(to: list.items[index].place) {
-                list.items[index].distance = estimate.distance
-                list.items[index].travelTime = estimate.time
-                if results?.id == list.id { results = list }
+        Task { await self.loadEstimates(list.id) }
+        await askChoice(list)
+    }
+
+    /// Tiempo y distancia por carretera de los primeros resultados.
+    private func loadEstimates(_ id: UUID) async {
+        guard let current = results, current.id == id else { return }
+        for (index, item) in current.items.prefix(6).enumerated() {
+            let estimate = await engine.estimate(to: item.place)
+            guard results?.id == id else { return }
+            if let estimate {
+                results?.items[index].distance = estimate.distance
+                results?.items[index].travelTime = estimate.time
             }
         }
     }
 
+    /// Lee los primeros resultados y escucha cuál quiere el conductor ("el segundo", el nombre o "cancelar").
+    private func askChoice(_ list: PlaceResults) async {
+        guard !isActive else { return }
+        isActive = true
+        wakeVoice.submit("")
+        let names = list.items.map { $0.item.name ?? list.title }
+        var lines: [String] = []
+        for (index, item) in list.items.prefix(3).enumerated() {
+            var line = "\(index + 1): \(names[index])"
+            if let meters = item.distance {
+                let distance = store.unit.spoken(meters, language: lang)
+                line += lang.t(", a \(distance)", ", \(distance) away")
+            }
+            lines.append(line)
+        }
+        let spoken = lines.joined(separator: ". ")
+        var question = lang.t("Encontré \(list.items.count). \(spoken). ¿Cuál eliges?", "I found \(list.items.count). \(spoken). Which one?")
+        await voice.prepare(language: lang)
+        for _ in 0..<2 {
+            prompt = question
+            await voice.speak(question)
+            guard isActive, results?.id == list.id else { break }
+            let answer = await voice.listen(timeout: 8)
+            guard isActive, results?.id == list.id else { break }
+            guard let answer, !answer.isEmpty else { break } // la ventana queda abierta para tocar
+            let text = GameText.normalize(answer)
+            if ["no", "ninguno", "ninguna", "cancelar", "cancela", "cerrar", "cierra", "cancel", "close", "none"].contains(text) {
+                results = nil
+                break
+            }
+            if let index = VoiceChoice.index(in: answer, names: names) {
+                voice.stop()
+                isActive = false
+                results = nil
+                await go(to: list.items[index].place, asStop: list.addAsStop)
+                return
+            }
+            question = lang.t("No te entendí. Di el número o el nombre.", "I didn't get that. Say the number or the name.")
+        }
+        if isActive { voice.stop() }
+        isActive = false
+    }
+
+    /// La ventana de resultados se cerró: deja de escuchar la elección.
+    func resultsClosed() {
+        if isActive { cancel() }
+    }
+
     /// El conductor eligió un resultado en la ventana.
     func choose(_ result: PlaceResult, asStop: Bool) async {
+        if isActive {
+            voice.stop()
+            isActive = false
+        }
         results = nil
         await go(to: result.place, asStop: asStop)
+    }
+}
+
+/// Elegir de una lista con la voz: "el segundo", "la opción 3", "el más cercano" o el nombre.
+enum VoiceChoice {
+    private static let ordinals: [[String]] = [
+        ["primero", "primera", "primer", "uno", "una", "1", "mas cercano", "mas cercana", "first", "one", "closest", "nearest"],
+        ["segundo", "segunda", "dos", "2", "second", "two"],
+        ["tercero", "tercera", "tercer", "tres", "3", "third", "three"],
+        ["cuarto", "cuarta", "cuatro", "4", "fourth", "four"],
+        ["quinto", "quinta", "cinco", "5", "fifth", "five"],
+        ["sexto", "sexta", "seis", "6", "sixth", "six"],
+        ["septimo", "septima", "siete", "7", "seventh", "seven"],
+        ["octavo", "octava", "ocho", "8", "eighth", "eight"],
+        ["noveno", "novena", "nueve", "9", "ninth", "nine"],
+        ["decimo", "decima", "diez", "10", "tenth", "ten"],
+        ["once", "11", "eleven"],
+        ["doce", "12", "twelve"],
+    ]
+
+    static func index(in reply: String, names: [String]) -> Int? {
+        let text = " " + GameText.normalize(reply) + " "
+        let normalized = names.map { GameText.normalize($0) }
+        // Nombre completo primero.
+        if let exact = normalized.firstIndex(where: { $0.count >= 3 && text.contains(" \($0) ") }) { return exact }
+        // Una palabra que solo tenga uno de los nombres ("hotel" en todos no cuenta).
+        let tokens: [Set<String>] = normalized.map { name in
+            Set(name.split(separator: " ").map(String.init).filter { $0.count >= 4 })
+        }
+        var matches: [Int] = []
+        for (index, words) in tokens.enumerated() {
+            let unique = words.filter { word in tokens.filter { $0.contains(word) }.count == 1 }
+            if unique.contains(where: { text.contains(" \($0) ") }) { matches.append(index) }
+        }
+        if matches.count == 1 { return matches[0] }
+        for (index, words) in ordinals.enumerated() where index < names.count {
+            if words.contains(where: { text.contains(" \($0) ") }) { return index }
+        }
+        return nil
     }
 }

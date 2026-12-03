@@ -78,7 +78,6 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertTrue(reopened.shareLocation, "Mostrarse a otros conductores viene activado")
         XCTAssertTrue(reopened.autoPlayAudio)
         XCTAssertTrue(reopened.readCommunity)
-        XCTAssertTrue(reopened.nearbyAlerts)
         XCTAssertTrue(reopened.handsFree)
     }
 
@@ -193,5 +192,69 @@ final class HomeAssistantTests: XCTestCase {
         XCTAssertTrue((report?.spoken(day: 1, .es) ?? "").hasPrefix("Mañana en Bogotá"))
         let url = WeatherService.url(for: .init(latitude: 4.60971, longitude: -74.08175)).absoluteString
         XCTAssertTrue(url.contains("latitude=4.61") && url.contains("longitude=-74.08"), url)
+    }
+}
+
+@MainActor
+final class VoiceUpdatesTests: XCTestCase {
+    func testWakeWords() {
+        XCTAssertEqual(MapAssistant.wakeCommand("Go"), "")
+        XCTAssertEqual(MapAssistant.wakeCommand("Hey Go, busca un hotel"), "busca un hotel")
+        XCTAssertEqual(MapAssistant.wakeCommand("Hey Lets Go"), "")
+        XCTAssertEqual(MapAssistant.wakeCommand("Let's go, take me home"), "take me home")
+        XCTAssertNil(MapAssistant.wakeCommand("we should go home"))
+    }
+
+    func testGreetingByHour() {
+        XCTAssertEqual(MapAssistant.greeting(hour: 8, .es), "¡Buenos días!")
+        XCTAssertEqual(MapAssistant.greeting(hour: 15, .es), "¡Buenas tardes!")
+        XCTAssertEqual(MapAssistant.greeting(hour: 22, .es), "¡Buenas noches!")
+        XCTAssertEqual(MapAssistant.greeting(hour: 2, .es), "¡Buenas noches!")
+    }
+
+    func testChooseResultByVoice() {
+        let names = ["Hotel Tequendama", "Hotel Las Dos Palmas", "Hotel Dann"]
+        XCTAssertEqual(VoiceChoice.index(in: "el segundo", names: names), 1)
+        XCTAssertEqual(VoiceChoice.index(in: "el Tequendama por favor", names: names), 0)
+        XCTAssertEqual(VoiceChoice.index(in: "Hotel Dann", names: names), 2)
+        XCTAssertNil(VoiceChoice.index(in: "un hotel", names: names))
+        XCTAssertNil(VoiceChoice.index(in: "el quinto", names: names))
+    }
+
+    func testRewardsConfig() throws {
+        let json = #"{"rewards":{"enabled":false,"spacing":5,"diamondEvery":0}}"#
+        let config = try JSONDecoder().decode(LetsGoConfig.self, from: Data(json.utf8))
+        XCTAssertFalse(config.rewards.enabled)
+        XCTAssertEqual(config.rewards.spacing, 100)
+        XCTAssertEqual(config.rewards.diamondEvery, 1)
+        XCTAssertTrue(LetsGoConfig().rewards.enabled)
+    }
+
+    func testJokesAndAudiobooks() {
+        for language in GameLanguage.allCases {
+            XCTAssertGreaterThan(KnowledgeBase.jokes(language).count, 15)
+            XCTAssertGreaterThan(KnowledgeBase.audiobooks(language).count, 8)
+        }
+        XCTAssertTrue(JokesGame.matches("una abeja zumba nada más", "Zumba"))
+        XCTAssertFalse(JokesGame.matches("no sé", "Porque tiene muchos problemas"))
+        let books = KnowledgeBase.audiobooks(.es)
+        XCTAssertEqual(AudiobookLibrary.find("quiero la isla del tesoro", in: books)?.id, "isladeltesoro_1509_librivox")
+        XCTAssertNil(AudiobookLibrary.find("xyz", in: books))
+        let json = #"{"result":[{"name":"b_64kb.mp3","format":"64Kbps MP3"},{"name":"a_64kb.mp3","format":"64Kbps MP3"},{"name":"a.ogg","format":"Ogg Vorbis"}]}"#
+        XCTAssertEqual(AudiobookLibrary.parse(Data(json.utf8), id: "x").map(\.lastPathComponent), ["a_64kb.mp3", "b_64kb.mp3"])
+        XCTAssertEqual(LaunchCommand.parse("juega chistes", apps: []), .game(.jokes))
+        XCTAssertEqual(LaunchCommand.parse("pon audiolibros", apps: []), .game(.audiobooks))
+    }
+
+    func testGameAndServiceIconsExist() {
+        for kind in GameKind.allCases { XCTAssertNotNil(UIImage(named: "game-\(kind.rawValue)"), kind.rawValue) }
+        for service in ServiceKind.allCases { XCTAssertNotNil(UIImage(named: "service-\(service.rawValue)"), service.rawValue) }
+    }
+
+    func testDefaultSettings() {
+        let settings = AppSettings(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        XCTAssertFalse(settings.iridescentBorder)
+        XCTAssertTrue(settings.pauseWhileDriving)
+        XCTAssertEqual(settings.voiceGender, .female)
     }
 }

@@ -19,6 +19,7 @@ struct HomeView: View {
 
     @State private var openedApp: LinkedApp?
     @State private var showSettings = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var editingApp: LinkedApp?
     @State private var creatingApp = false
     @State private var showAdmin = false
@@ -98,6 +99,9 @@ struct HomeView: View {
             .overlay { HomeAssistantOverlay(assistant: assistant) }
             .sheet(item: $assistant.places) { places in NearbyPlacesSheet(places: places, assistant: assistant) }
             // El mapa, los juegos y las apps tienen su propio audio y asistente.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                assistant.setForeground(phase == .active)
+            }
             .onChange(of: isCovered) { _, covered in
                 if covered { assistant.suspend() } else { assistant.resume() }
             }
@@ -136,7 +140,7 @@ struct HomeView: View {
 
     /// Algo ocupa la pantalla completa encima del inicio.
     private var isCovered: Bool {
-        showMap || playingGame != nil || openedApp != nil || karaoke != nil
+        showMap || showSettings || showPaywall || playingGame != nil || openedApp != nil || karaoke != nil
     }
 
     private var appsSection: some View {

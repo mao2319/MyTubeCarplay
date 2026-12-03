@@ -26,6 +26,7 @@ struct RadioLocationView: View {
                 } label: {
                     HStack {
                         Label("Usar mi ubicación actual", systemImage: "location.fill")
+                            .foregroundStyle(Color.primary)
                         Spacer()
                         if directory.isUsingCurrentLocation {
                             Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
@@ -41,14 +42,14 @@ struct RadioLocationView: View {
                     if searching {
                         ProgressView()
                     } else if cityResults.isEmpty {
-                        Text("Sin resultados").foregroundStyle(.secondary)
+                        Text("Sin resultados").foregroundStyle(Color.secondary)
                     }
                     ForEach(cityResults, id: \.self) { place in
                         Button { select { await directory.choose(place) } } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(place.title).foregroundStyle(.primary)
+                                Text(place.title).foregroundStyle(Color.primary)
                                 if !place.detail.isEmpty {
-                                    Text(place.detail).font(.footnote).foregroundStyle(.secondary)
+                                    Text(place.detail).font(.footnote).foregroundStyle(Color.secondary)
                                 }
                             }
                         }
@@ -64,11 +65,11 @@ struct RadioLocationView: View {
                     Button { select { await directory.choose(country) } } label: {
                         HStack {
                             Text(country.flag)
-                            Text(country.localizedName).foregroundStyle(.primary)
+                            Text(country.localizedName).foregroundStyle(Color.primary)
                             Spacer()
                             Text("\(country.stationCount)")
                                 .font(.footnote.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                             if !directory.isUsingCurrentLocation,
                                directory.place?.countryCode == country.code,
                                directory.place?.city == nil {

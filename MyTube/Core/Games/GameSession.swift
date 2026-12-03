@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Juegos y experiencias de voz (iPhone y CarPlay).
 enum GameKind: String, CaseIterable, Identifiable, Sendable {
-    case trivia, millionaire, genie, hangman, song, film, radio, animals, ispy, boom, rps, words
+    case trivia, millionaire, genie, hangman, song, film, radio, animals, ispy, boom, rps, words, jokes, audiobooks
     case karaoke, assistant
 
     var id: String { rawValue }
@@ -25,6 +25,8 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .boom: String(localized: "Boom")
         case .rps: String(localized: "Piedra, papel o tijera")
         case .words: String(localized: "Palabras encadenadas")
+        case .jokes: String(localized: "Chistes")
+        case .audiobooks: String(localized: "Audiolibros")
         case .karaoke: String(localized: "Karaoke")
         case .assistant: String(localized: "Lets Go")
         }
@@ -44,6 +46,8 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .boom: String(localized: "Cálculo mental a contrarreloj")
         case .rps: String(localized: "Al mejor de 5 contra el asistente")
         case .words: String(localized: "Encadena palabras contra el asistente")
+        case .jokes: String(localized: "Adivina el remate o cuenta el tuyo")
+        case .audiobooks: String(localized: "Clásicos narrados, capítulo a capítulo")
         case .karaoke: String(localized: "Canta cualquier canción de Apple Music")
         case .assistant: String(localized: "Abre apps y juegos con tu voz")
         }
@@ -64,6 +68,8 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .boom: ["boom", "bum", "calculo", "matematicas", "tablas", "math"]
         case .rps: ["piedra papel o tijera", "piedra papel tijera", "piedra", "rock paper scissors", "rock paper"]
         case .words: ["palabras encadenadas", "encadenadas", "word chain", "words"]
+        case .jokes: ["chistes", "chiste", "cuentame un chiste", "jokes", "joke", "tell me a joke"]
+        case .audiobooks: ["audiolibros", "audiolibro", "audio libros", "audio libro", "audiobooks", "audiobook", "audio books"]
         case .karaoke: ["karaoke", "cantar", "sing"]
         case .assistant: []
         }
@@ -83,6 +89,8 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .boom: ["#FF453A", "#FF9F0A"]
         case .rps: ["#FFB340", "#FF6A00"]
         case .words: ["#00C7BE", "#0A7D8C"]
+        case .jokes: ["#FFD53D", "#FF9500"]
+        case .audiobooks: ["#FFB35C", "#E8590C"]
         case .karaoke: ["#FF3B6B", "#FF9F0A"]
         case .assistant: ["#F23D5C", "#7B2FF7"]
         }
@@ -107,6 +115,8 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .boom: return BoomGame()
         case .rps: return RockPaperScissorsGame()
         case .words: return WordChainGame()
+        case .jokes: return JokesGame()
+        case .audiobooks: return AudiobooksGame()
         case .karaoke: return KaraokeGame()
         case .assistant: return AssistantGame()
         }

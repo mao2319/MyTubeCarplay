@@ -1,0 +1,290 @@
+{
+ "version": 1,
+ "jokes": [
+  {
+   "l": "es",
+   "s": "¿Qué le dice un semáforo a otro?",
+   "p": "¡No me mires, que me estoy cambiando!"
+  },
+  {
+   "l": "es",
+   "s": "¿Qué hace una abeja en el gimnasio?",
+   "p": "¡Zum-ba!"
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el colmo de un electricista?",
+   "p": "Que su esposa se llame Luz y sus hijos le sigan la corriente."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice el número tres al treinta?",
+   "p": "Para ser como yo, tienes que ser sincero."
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el animal más antiguo?",
+   "p": "La cebra, porque todavía está en blanco y negro."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dijo un techo a otro techo?",
+   "p": "Te echo de menos."
+  },
+  {
+   "l": "es",
+   "s": "¿Por qué las focas miran siempre hacia arriba?",
+   "p": "¡Porque ahí están los focos!"
+  },
+  {
+   "l": "es",
+   "s": "¿Qué hace un pez?",
+   "p": "¡Nada!"
+  },
+  {
+   "l": "es",
+   "s": "¿Cómo se despiden los químicos?",
+   "p": "Ácido un placer."
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el café más peligroso del mundo?",
+   "p": "El ex-preso."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice una impresora a otra?",
+   "p": "¿Esa hoja es tuya o es impresión mía?"
+  },
+  {
+   "l": "es",
+   "s": "¿Por qué el libro de matemáticas está triste?",
+   "p": "Porque tiene muchos problemas."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice un pato a otro pato?",
+   "p": "Estamos empatados."
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el último animal que subió al arca de Noé?",
+   "p": "El del-fin."
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es la fruta más divertida?",
+   "p": "¡La naranja ja ja ja!"
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice una pared a otra pared?",
+   "p": "Nos vemos en la esquina."
+  },
+  {
+   "l": "es",
+   "s": "¿Cómo se dice espejo en chino?",
+   "p": "¡Aitoyó!"
+  },
+  {
+   "l": "es",
+   "s": "¿Qué hace un perro con un taladro?",
+   "p": "Taladrando."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué hace un mudo bailando?",
+   "p": "Una mudanza."
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el colmo de un jardinero?",
+   "p": "Que su novia se llame Rosa y lo deje plantado."
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el colmo de un astronauta?",
+   "p": "Quejarse de no tener espacio."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice un jaguar a otro jaguar?",
+   "p": "Jaguar you?"
+  },
+  {
+   "l": "es",
+   "s": "¿Por qué el tomate se puso rojo?",
+   "p": "¡Porque vio a la ensalada sin vestir!"
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dijo el cero al ocho?",
+   "p": "¡Qué bonito cinturón!"
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el baile favorito del tomate?",
+   "p": "¡La salsa!"
+  },
+  {
+   "l": "es",
+   "s": "¿Cómo se llama el campeón japonés de buceo?",
+   "p": "Tokofondo. ¿Y el subcampeón? Kasitoko."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice una taza a otra taza?",
+   "p": "¿Qué taza-ciendo?"
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el santo de los carros?",
+   "p": "San Frenando."
+  },
+  {
+   "l": "es",
+   "s": "¿Por qué las brujas usan escoba?",
+   "p": "Porque la aspiradora pesa mucho."
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice el uno al diez?",
+   "p": "Para ser como yo, tienes que perder el cero."
+  },
+  {
+   "l": "es",
+   "s": "¿Cuál es el pez que huele mucho?",
+   "p": "¡El peztoso!"
+  },
+  {
+   "l": "es",
+   "s": "¿Qué le dice un gusano a otro gusano?",
+   "p": "Me voy a dar una vuelta a la manzana."
+  },
+  {
+   "l": "es",
+   "s": "¿Por qué el esqueleto no fue a la fiesta?",
+   "p": "Porque no tenía cuerpo para ir."
+  },
+  {
+   "l": "en",
+   "s": "Why did the scarecrow win an award?",
+   "p": "Because he was outstanding in his field!"
+  },
+  {
+   "l": "en",
+   "s": "What do you call a fish with no eyes?",
+   "p": "A fsh!"
+  },
+  {
+   "l": "en",
+   "s": "Why don't skeletons fight each other?",
+   "p": "They don't have the guts."
+  },
+  {
+   "l": "en",
+   "s": "What do you call fake spaghetti?",
+   "p": "An impasta!"
+  },
+  {
+   "l": "en",
+   "s": "Why did the math book look sad?",
+   "p": "It had too many problems."
+  },
+  {
+   "l": "en",
+   "s": "What do you call cheese that isn't yours?",
+   "p": "Nacho cheese!"
+  },
+  {
+   "l": "en",
+   "s": "Why did the bicycle fall over?",
+   "p": "It was two-tired."
+  },
+  {
+   "l": "en",
+   "s": "What kind of car does a sheep like to drive?",
+   "p": "A Lamb-orghini!"
+  },
+  {
+   "l": "en",
+   "s": "What has four wheels and flies?",
+   "p": "A garbage truck!"
+  },
+  {
+   "l": "en",
+   "s": "Why can't your nose be twelve inches long?",
+   "p": "Because then it would be a foot."
+  },
+  {
+   "l": "en",
+   "s": "How does the ocean say hello?",
+   "p": "It waves!"
+  },
+  {
+   "l": "en",
+   "s": "What do you call a sleeping bull?",
+   "p": "A bulldozer!"
+  },
+  {
+   "l": "en",
+   "s": "Why did the cookie go to the doctor?",
+   "p": "It felt crummy."
+  },
+  {
+   "l": "en",
+   "s": "What did one wall say to the other?",
+   "p": "I'll meet you at the corner."
+  },
+  {
+   "l": "en",
+   "s": "What do you get from a pampered cow?",
+   "p": "Spoiled milk!"
+  },
+  {
+   "l": "en",
+   "s": "Why are ghosts such bad liars?",
+   "p": "You can see right through them."
+  },
+  {
+   "l": "en",
+   "s": "What do you call a bear with no teeth?",
+   "p": "A gummy bear!"
+  },
+  {
+   "l": "en",
+   "s": "Why did the golfer bring two pairs of pants?",
+   "p": "In case he got a hole in one."
+  },
+  {
+   "l": "en",
+   "s": "What do frogs order at a diner?",
+   "p": "French flies!"
+  },
+  {
+   "l": "en",
+   "s": "Why did the tomato turn red?",
+   "p": "It saw the salad dressing!"
+  },
+  {
+   "l": "en",
+   "s": "What time is it when a clock strikes thirteen?",
+   "p": "Time to get it fixed."
+  },
+  {
+   "l": "en",
+   "s": "What did the traffic light say to the car?",
+   "p": "Don't look, I'm changing!"
+  },
+  {
+   "l": "en",
+   "s": "Where do cars go for a swim?",
+   "p": "The car pool!"
+  },
+  {
+   "l": "en",
+   "s": "What do you call a dinosaur that crashes his car?",
+   "p": "Tyrannosaurus wrecks!"
+  }
+ ]
+}

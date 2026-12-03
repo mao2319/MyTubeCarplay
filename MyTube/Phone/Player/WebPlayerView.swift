@@ -39,6 +39,14 @@ struct WebPlayerView: View {
 
             controls
                 .opacity(controlsVisible ? 1 : 0)
+                .allowsHitTesting(controlsVisible)
+                .accessibilityHidden(!controlsVisible)
+                .animation(.easeInOut(duration: 0.25), value: controlsVisible)
+
+            showControlsButton
+                .opacity(controlsVisible ? 0 : 1)
+                .allowsHitTesting(!controlsVisible)
+                .accessibilityHidden(controlsVisible)
                 .animation(.easeInOut(duration: 0.25), value: controlsVisible)
         }
         .statusBarHidden()
@@ -55,14 +63,33 @@ struct WebPlayerView: View {
         }
     }
 
+    /// Todos los controles en una barra de vidrio líquido; si no caben (vertical), se desliza a los lados.
     private var controls: some View {
-        HStack(spacing: 12) {
-            GlassButton(systemImage: "xmark", label: "Salir de pantalla completa") {
-                dismiss()
+        HStack(spacing: 0) {
+            GlassButton(systemImage: "xmark", label: "Salir de pantalla completa") { dismiss() }
+            Divider().frame(height: 24).padding(.horizontal, 4)
+            ViewThatFits(in: .horizontal) {
+                actionButtons
+                ScrollView(.horizontal, showsIndicators: false) { actionButtons }
             }
-            Spacer()
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .environment(\.colorScheme, .dark)
+        .background(Color.black.opacity(0.35), in: Capsule())
+        .liquidGlass(in: Capsule())
+        .clipShape(Capsule())
+        .frame(maxWidth: 620)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .simultaneousGesture(DragGesture(minimumDistance: 1).onChanged { _ in scheduleHide() })
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 2) {
             GlassButton(systemImage: "chevron.backward", label: "Atrás") { session.goBack() }
                 .disabled(!session.canGoBack)
+                .opacity(session.canGoBack ? 1 : 0.4)
             GlassButton(systemImage: "arrow.clockwise", label: "Recargar") { session.reload() }
             GlassButton(systemImage: "gobackward.10", label: "Retroceder 10 segundos") { session.seek(by: -10) }
             GlassButton(systemImage: "playpause.fill", label: "Reproducir o pausar") { session.togglePlayback() }
@@ -73,8 +100,6 @@ struct WebPlayerView: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .environment(\.colorScheme, .dark)
                 }
                 .accessibilityLabel(Text("Compartir"))
             }
@@ -92,8 +117,22 @@ struct WebPlayerView: View {
                 }
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 16)
+    }
+
+    /// Cuando la barra se oculta queda este botón para volver a mostrarla.
+    private var showControlsButton: some View {
+        Button { showControls() } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 30)
+                .background(Color.black.opacity(0.35), in: Capsule())
+                .liquidGlass(in: Capsule())
+                .contentShape(Capsule())
+        }
+        .environment(\.colorScheme, .dark)
+        .padding(.top, 6)
+        .accessibilityLabel(Text("Mostrar controles"))
     }
 
     private func showControls() {
@@ -104,7 +143,7 @@ struct WebPlayerView: View {
     private func scheduleHide() {
         hideTask?.cancel()
         hideTask = Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(6))
             guard !Task.isCancelled else { return }
             controlsVisible = false
         }
@@ -122,8 +161,7 @@ struct GlassButton: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
-                .background(.ultraThinMaterial, in: Circle())
-                .environment(\.colorScheme, .dark)
+                .contentShape(Circle())
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(Text(label))

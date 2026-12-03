@@ -140,17 +140,25 @@ final class LetsGoCloud: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw CloudError.server(String(data: data, encoding: .utf8) ?? "") }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            let text = String(data: data, encoding: .utf8) ?? ""
+            // Supabase › Authentication › Sign In / Providers › "Allow anonymous sign-ins" está apagado.
+            if text.contains("anonymous_provider_disabled") || text.contains("Anonymous sign-ins are disabled") || text.contains("signup_disabled") {
+                throw CloudError.disabled
+            }
+            throw CloudError.server("")
+        }
         return try JSONDecoder().decode(AuthResponse.self, from: data)
     }
 
     // MARK: - REST
 
     enum CloudError: LocalizedError {
-        case notConfigured, server(String)
+        case notConfigured, disabled, server(String)
         var errorDescription: String? {
             switch self {
             case .notConfigured: String(localized: "La comunidad de Lets Go Map aún no está configurada.")
+            case .disabled: String(localized: "La comunidad aún no está activada. Inténtalo más tarde.")
             case .server(let message): message.isEmpty ? String(localized: "No se pudo conectar con la comunidad.") : message
             }
         }

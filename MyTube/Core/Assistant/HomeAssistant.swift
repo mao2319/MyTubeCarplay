@@ -36,6 +36,7 @@ final class HomeAssistant: ObservableObject {
     @Published var showsCard = false
 
     private var connected = false
+    private var foreground = false
     private var suspended = false
     private var greetedConnection = false
     private var task: Task<Void, Never>?
@@ -67,6 +68,7 @@ final class HomeAssistant: ObservableObject {
         greetedConnection = false
         stopHandsFree()
         cancel()
+        if foreground, !suspended { startHandsFree() }
     }
 
     /// Botón "Lets Go" del inicio.
@@ -108,7 +110,23 @@ final class HomeAssistant: ObservableObject {
     func resume() {
         guard suspended else { return }
         suspended = false
-        if connected { startHandsFree() }
+        if connected || foreground { startHandsFree() }
+    }
+
+    /// El inicio está en pantalla: espera "Go", "Hey Go" o "Lets Go" aunque no haya carro conectado.
+    func setForeground(_ active: Bool) {
+        foreground = active
+        if active {
+            if !suspended { startHandsFree() }
+        } else if !connected {
+            stopHandsFree()
+        }
+    }
+
+    /// Cambió el ajuste de manos libres.
+    func handsFreeChanged() {
+        stopHandsFree()
+        if !suspended, connected || foreground { startHandsFree() }
     }
 
     func cancel() {
@@ -133,12 +151,13 @@ final class HomeAssistant: ObservableObject {
             guard let self else { return }
             while !Task.isCancelled {
                 // Un juego o el karaoke (también en CarPlay) usan el micrófono: se espera.
-                if self.isActive || self.isThinking || self.voice.activity != .idle || GameCenter.shared.active != nil {
+                if self.isActive || self.isThinking || self.voice.activity != .idle || GameCenter.shared.active?.isFinished == false
+                    || (RadioPlayer.shared.isPlaying && !self.connected) {
                     self.isWaitingForWakeWord = false
                     try? await Task.sleep(for: .milliseconds(700))
                     continue
                 }
-                await self.wakeVoice.prepare(language: self.lang)
+                await self.wakeVoice.prepare(language: self.lang, mixing: true)
                 guard self.wakeVoice.speechAvailable else {
                     try? await Task.sleep(for: .seconds(10))
                     continue
@@ -151,6 +170,7 @@ final class HomeAssistant: ObservableObject {
                 if command.isEmpty {
                     self.converse(self.lang.t("¿Sí? Te escucho.", "Yes? I'm listening."))
                 } else {
+                    self.isThinking = true
                     self.run { await self.handle(command) }
                 }
             }
@@ -176,6 +196,7 @@ final class HomeAssistant: ObservableObject {
     /// Habla y escucha la respuesta del conductor.
     private func converse(_ text: String) {
         guard !isActive else { return }
+        isActive = true
         run { [weak self] in await self?.speakAndListen(text) }
     }
 
@@ -185,11 +206,11 @@ final class HomeAssistant: ObservableObject {
         prompt = text
         await voice.prepare(language: lang)
         await voice.speak(text)
-        guard !Task.isCancelled else { isActive = false; return }
+        guard !Task.isCancelled else { return } // cancel() ya limpió el estado
         let answer = await voice.listen(timeout: 8)
+        guard !Task.isCancelled else { return }
         voice.stop()
         isActive = false
-        guard !Task.isCancelled else { return }
         guard let answer, !answer.isEmpty else {
             followUp = nil
             scheduleHide()
@@ -368,12 +389,13 @@ final class HomeAssistant: ObservableObject {
                 if places?.id == list.id { places = list }
             }
         }
-        let top = Array(list.items.prefix(3))
+        let options = list.items
+        let top = Array(options.prefix(3))
         let summary = await recommendation(for: top, service: service)
         await ask(summary) { [weak self] reply in
             guard let self else { return }
-            if let pick = Self.choice(in: reply, from: top) {
-                await self.go(to: pick)
+            if let index = VoiceChoice.index(in: reply, names: options.map { $0.item.name ?? "" }) {
+                await self.go(to: options[index])
             } else if case .cancel = Self.intent(for: reply) {
                 await self.say(self.lang.t("Listo. La lista queda en pantalla.", "Okay. The list stays on screen."))
             } else {
@@ -401,23 +423,6 @@ final class HomeAssistant: ObservableObject {
         let list = top.enumerated().map { "\(ordinals[$0.offset]): \(describe($0.element))" }.joined(separator: ". ")
         return lang.t("Encontré \(places?.items.count ?? top.count) opciones de \(service.title.lowercased()) cerca. \(list). ¿A cuál te llevo?",
                       "I found \(places?.items.count ?? top.count) \(service.title.lowercased()) options nearby. \(list). Which one should I take you to?")
-    }
-
-    /// "el primero", "la dos", "el más cercano", o el nombre del lugar.
-    static func choice(in reply: String, from options: [PlaceResult]) -> PlaceResult? {
-        let text = " " + GameText.normalize(reply) + " "
-        let ordinals: [[String]] = [
-            ["primero", "primera", "uno", "1", "mas cercano", "mas cercana", "first", "one", "closest", "nearest"],
-            ["segundo", "segunda", "dos", "2", "second", "two"],
-            ["tercero", "tercera", "tres", "3", "third", "three"],
-        ]
-        for (index, words) in ordinals.enumerated() where index < options.count {
-            if words.contains(where: { text.contains(" \($0) ") }) { return options[index] }
-        }
-        return options.first { option in
-            let name = GameText.normalize(option.item.name ?? "")
-            return name.count >= 3 && (text.contains(name) || name.split(separator: " ").contains { $0.count >= 4 && text.contains(" \($0) ") })
-        }
     }
 
     func go(to result: PlaceResult) async {

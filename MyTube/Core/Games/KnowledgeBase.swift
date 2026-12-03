@@ -31,6 +31,8 @@ enum KnowledgeBase {
         case "animals": return (try? decoder.decode(AnimalFile.self, from: data))?.animals.isEmpty == false
         case "films": return (try? decoder.decode(FilmFile.self, from: data))?.films.isEmpty == false
         case "ispy": return (try? decoder.decode(ISpyFile.self, from: data))?.things.isEmpty == false
+        case "jokes": return (try? decoder.decode(JokeFile.self, from: data))?.jokes.isEmpty == false
+        case "audiobooks": return (try? decoder.decode(AudiobookFile.self, from: data))?.books.isEmpty == false
         default: return false
         }
     }
@@ -38,7 +40,7 @@ enum KnowledgeBase {
     /// Versión de cada archivo (se muestra en Configuración › Acerca de).
     static var versions: [String: Int] {
         var result: [String: Int] = [:]
-        for name in ["trivia", "millionaire", "hangman", "genie", "animals", "films", "ispy"] {
+        for name in KnowledgeSync.files {
             if let file = load(name, as: VersionOnly.self) { result[name] = max(file.version, KnowledgeSync.cachedVersion(name)) }
         }
         return result
@@ -136,6 +138,32 @@ enum KnowledgeBase {
     static var films: [Film] {
         guard let file = load("films", as: FilmFile.self) else { return [] }
         return file.films.map { Film(es: $0.es, en: $0.en, searchTerm: $0.q, emoji: $0.e) }
+    }
+
+    // MARK: - Chistes y audiolibros
+
+    private struct JokeFile: Decodable {
+        struct Item: Decodable { let l: String; let s: String; let p: String }
+        let version: Int
+        let jokes: [Item]
+    }
+
+    static func jokes(_ language: GameLanguage) -> [Joke] {
+        guard let file = load("jokes", as: JokeFile.self) else { return [] }
+        return file.jokes.filter { $0.l == language.rawValue }.map { Joke(setup: $0.s, punchline: $0.p) }
+    }
+
+    private struct AudiobookFile: Decodable {
+        struct Item: Decodable { let l: String; let id: String; let t: String; let a: String; let e: String }
+        let version: Int
+        let books: [Item]
+    }
+
+    static func audiobooks(_ language: GameLanguage) -> [Audiobook] {
+        guard let file = load("audiobooks", as: AudiobookFile.self) else { return [] }
+        return file.books
+            .filter { $0.l == language.rawValue && $0.id.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil }
+            .map { Audiobook(id: $0.id, title: $0.t, author: $0.a, emoji: $0.e) }
     }
 
     // MARK: - Veo veo

@@ -1,0 +1,201 @@
+{
+ "version": 1,
+ "books": [
+  {
+   "l": "es",
+   "id": "don_quijote_vol1_0706_librivox",
+   "t": "Don Quijote",
+   "a": "Miguel de Cervantes",
+   "e": "🐴"
+  },
+  {
+   "l": "es",
+   "id": "fabulas_esopo_01_librivox",
+   "t": "Las fábulas de Esopo",
+   "a": "Esopo",
+   "e": "🦊"
+  },
+  {
+   "l": "es",
+   "id": "cuentos_grimm_01_1109_librivox",
+   "t": "Cuentos de hadas",
+   "a": "Hermanos Grimm",
+   "e": "🏰"
+  },
+  {
+   "l": "es",
+   "id": "la_odisea_1501_librivox",
+   "t": "La Odisea",
+   "a": "Homero",
+   "e": "⛵️"
+  },
+  {
+   "l": "es",
+   "id": "20000leguas_1602_librivox",
+   "t": "20.000 leguas de viaje submarino",
+   "a": "Julio Verne",
+   "e": "🐙"
+  },
+  {
+   "l": "es",
+   "id": "lazarillo_0912_librivox",
+   "t": "Lazarillo de Tormes",
+   "a": "Anónimo",
+   "e": "🥖"
+  },
+  {
+   "l": "es",
+   "id": "edad_de_oro_1001_librivox",
+   "t": "La Edad de Oro",
+   "a": "José Martí",
+   "e": "📖"
+  },
+  {
+   "l": "es",
+   "id": "sabuesodelosbaskerville_1512_librivox",
+   "t": "El sabueso de los Baskerville",
+   "a": "Arthur Conan Doyle",
+   "e": "🔎"
+  },
+  {
+   "l": "es",
+   "id": "isladeltesoro_1509_librivox",
+   "t": "La isla del tesoro",
+   "a": "Robert Louis Stevenson",
+   "e": "🏴"
+  },
+  {
+   "l": "es",
+   "id": "lavueltaalmundoenochentadias_1504_librivox",
+   "t": "La vuelta al mundo en ochenta días",
+   "a": "Julio Verne",
+   "e": "🎈"
+  },
+  {
+   "l": "es",
+   "id": "antologia_de_cuentos_fantasticos_1905_librivox",
+   "t": "Antología de cuentos fantásticos",
+   "a": "Varios autores",
+   "e": "👻"
+  },
+  {
+   "l": "es",
+   "id": "novelas_ejemplares_1110_librivox",
+   "t": "Novelas ejemplares",
+   "a": "Miguel de Cervantes",
+   "e": "🪶"
+  },
+  {
+   "l": "es",
+   "id": "trafalgar_0909_librivox",
+   "t": "Trafalgar",
+   "a": "Benito Pérez Galdós",
+   "e": "⚓️"
+  },
+  {
+   "l": "es",
+   "id": "aventurasde_arturogordonpym_1812_librivox",
+   "t": "Aventuras de Arturo Gordon Pym",
+   "a": "Edgar Allan Poe",
+   "e": "🌊"
+  },
+  {
+   "l": "es",
+   "id": "canasybarro_1703_librivox",
+   "t": "Cañas y barro",
+   "a": "Vicente Blasco Ibáñez",
+   "e": "🌾"
+  },
+  {
+   "l": "es",
+   "id": "abelsanchez_1904_librivox",
+   "t": "Abel Sánchez",
+   "a": "Miguel de Unamuno",
+   "e": "🎭"
+  },
+  {
+   "l": "en",
+   "id": "alice_in_wonderland_librivox",
+   "t": "Alice's Adventures in Wonderland",
+   "a": "Lewis Carroll",
+   "e": "🐇"
+  },
+  {
+   "l": "en",
+   "id": "adventures_holmes",
+   "t": "The Adventures of Sherlock Holmes",
+   "a": "Arthur Conan Doyle",
+   "e": "🔎"
+  },
+  {
+   "l": "en",
+   "id": "tom_sawyer_librivox",
+   "t": "The Adventures of Tom Sawyer",
+   "a": "Mark Twain",
+   "e": "🎣"
+  },
+  {
+   "l": "en",
+   "id": "pride_and_prejudice_librivox",
+   "t": "Pride and Prejudice",
+   "a": "Jane Austen",
+   "e": "💌"
+  },
+  {
+   "l": "en",
+   "id": "dracula_librivox",
+   "t": "Dracula",
+   "a": "Bram Stoker",
+   "e": "🦇"
+  },
+  {
+   "l": "en",
+   "id": "peter_pan_0707_librivox",
+   "t": "Peter Pan",
+   "a": "J. M. Barrie",
+   "e": "🧚"
+  },
+  {
+   "l": "en",
+   "id": "secret_garden_librivox",
+   "t": "The Secret Garden",
+   "a": "Frances Hodgson Burnett",
+   "e": "🌹"
+  },
+  {
+   "l": "en",
+   "id": "odyssey_butler_librivox",
+   "t": "The Odyssey",
+   "a": "Homer",
+   "e": "⛵️"
+  },
+  {
+   "l": "en",
+   "id": "grimms_english_librivox",
+   "t": "Grimms' Fairy Tales",
+   "a": "Brothers Grimm",
+   "e": "🏰"
+  },
+  {
+   "l": "en",
+   "id": "art_of_war_librivox",
+   "t": "The Art of War",
+   "a": "Sun Tzu",
+   "e": "⚔️"
+  },
+  {
+   "l": "en",
+   "id": "count_monte_cristo_0711_librivox",
+   "t": "The Count of Monte Cristo",
+   "a": "Alexandre Dumas",
+   "e": "🗝️"
+  },
+  {
+   "l": "en",
+   "id": "moby_dick_librivox",
+   "t": "Moby Dick",
+   "a": "Herman Melville",
+   "e": "🐳"
+  }
+ ]
+}

@@ -56,7 +56,7 @@ Notas:
 
 ## Juegos de voz
 
-Son 12 juegos para jugar hablando, en el iPhone y en CarPlay. Cada uno tiene su propia escena animada, efectos de sonido generados en el iPhone y el efecto Siri: una esfera que reacciona a la voz y un brillo en los bordes de la pantalla mientras el asistente escucha.
+Son 14 juegos para jugar hablando, en el iPhone y en CarPlay. Cada uno tiene su propia escena animada, efectos de sonido generados en el iPhone y el efecto Siri: una esfera que reacciona a la voz y un brillo en los bordes de la pantalla mientras el asistente escucha.
 
 | Juego | Experiencia |
 |---|---|

@@ -43,7 +43,7 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        iridescentBorder = defaults.object(forKey: Keys.iridescent) as? Bool ?? true
+        iridescentBorder = defaults.object(forKey: Keys.iridescent) as? Bool ?? false
         pauseWhileDriving = defaults.object(forKey: Keys.pauseDriving) as? Bool ?? true
         gameLanguage = defaults.string(forKey: Keys.gameLanguage).flatMap(GameLanguage.init(rawValue:))
         voiceGender = defaults.string(forKey: Keys.voiceGender).flatMap(VoiceGender.init(rawValue:)) ?? .female
@@ -57,7 +57,7 @@ final class AppSettings: ObservableObject {
 
     /// Valores iniciales (usado por "Eliminar todos mis datos").
     func resetToDefaults() {
-        iridescentBorder = true
+        iridescentBorder = false
         pauseWhileDriving = true
         gameLanguage = nil
         voiceGender = .female

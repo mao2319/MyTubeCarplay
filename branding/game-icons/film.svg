@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
+<linearGradient id="bg-film" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A59"/><stop offset="1" stop-color="#C8102E"/></linearGradient>
+<radialGradient id="glow-film" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="w-film" x1="0" y1="0" x2="0" y2="1" ><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#F1F0FA"/></linearGradient>
+<filter id="sh-film" x="-30%" y="-30%" width="160%" height="170%" filterUnits="objectBoundingBox"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#C8102E" flood-opacity=".55"/></filter>
+</defs><rect width="1024" height="1024" fill="url(#bg-film)"/><rect width="1024" height="1024" fill="url(#glow-film)"/><g transform="rotate(-9 290 400)"><rect x="236" y="282" width="560" height="112" rx="34" fill="url(#w-film)" filter="url(#sh-film)"/><path d="M330 282H402L358 394H286Z" fill="#C8203A"/><path d="M486 282H558L514 394H442Z" fill="#C8203A"/><path d="M642 282H714L670 394H598Z" fill="#C8203A"/></g><rect x="236" y="408" width="560" height="372" rx="56" fill="url(#w-film)" filter="url(#sh-film)"/><path d="M462 506 Q462 478 488 492 L632 572 Q658 590 632 606 L488 688 Q462 700 462 672Z" fill="#D3223C"/></svg>

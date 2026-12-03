@@ -16,7 +16,6 @@ final class NavigationEngine: NSObject, ObservableObject {
     /// Parada intermedia (restaurante, baño…) antes del destino.
     @Published private(set) var stop: SavedPlace? { didSet { persist() } }
     /// Se activa cuando el conductor lleva más de 2 horas manejando (el asistente ofrece un descanso).
-    @Published private(set) var restSuggestion: Date?
     @Published private(set) var nextInstruction: String?
     @Published private(set) var distanceToNextStep: CLLocationDistance?
     @Published private(set) var remainingDistance: CLLocationDistance?
@@ -38,15 +37,9 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var offRouteCount = 0
     private var distanceSinceReward: CLLocationDistance = 0
     private var rewardCount = 0
-    private var lastAlertCheck: (Date, CLLocation)?
-    private var announcedPlaces: [String: Date] = [:]
     private var bannerTask: Task<Void, Never>?
     private var restored = false
     private var lastPersist = Date.distantPast
-    private var stoppedSince: Date?
-    private var drivingSince: Date?
-    private var lastRestOffer: Date?
-    static let restAfter: TimeInterval = 2 * 3600
 
     var language: GameLanguage { GameLanguage.current }
     var isNavigating: Bool { route != nil }
@@ -100,8 +93,6 @@ final class NavigationEngine: NSObject, ObservableObject {
                           vehicle: store.profile.vehicle)
         distanceSinceReward = 0
         rewardCount = 0
-        drivingSince = Date()
-        lastRestOffer = nil
         if let place {
             await navigate(to: place)
         } else {
@@ -200,9 +191,14 @@ final class NavigationEngine: NSObject, ObservableObject {
         }
     }
 
-    /// Monedas cada X metros sobre la ruta; cada quinta es un diamante.
+    /// Monedas y diamantes sobre la ruta según la configuración del portal.
     private func placeCollectibles(along route: MKRoute) {
-        let spacing = max(100, store.rewardSpacing)
+        let rewards = RemoteConfigStore.shared.config.rewards
+        guard rewards.enabled else {
+            collectibles = []
+            return
+        }
+        let spacing = rewards.spacing
         let points = route.polyline.points()
         var items: [Collectible] = []
         var accumulated: CLLocationDistance = 0
@@ -213,7 +209,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             if accumulated >= spacing {
                 accumulated = 0
                 count += 1
-                items.append(Collectible(kind: count % 5 == 0 ? .diamond : .coin, coordinate: b.coordinate))
+                items.append(Collectible(kind: count % rewards.diamondEvery == 0 ? .diamond : .coin, coordinate: b.coordinate))
             }
         }
         collectibles = items
@@ -238,7 +234,6 @@ final class NavigationEngine: NSObject, ObservableObject {
             }
         }
         collectNearby(newLocation)
-        trackDrivingTime()
         if isNavigating {
             updateProgress()
         } else if routeTarget != nil, !isCalculating, restored {
@@ -246,17 +241,17 @@ final class NavigationEngine: NSObject, ObservableObject {
             restored = false
             Task { await calculateRoute(announce: true) }
         }
-        Task { await checkNearbyPlaces(newLocation) }
     }
 
     /// Sin ruta, las recompensas llegan por distancia recorrida.
     private func rewardByDistance(_ moved: CLLocationDistance) {
-        guard !isNavigating else { return }
+        let rewards = RemoteConfigStore.shared.config.rewards
+        guard !isNavigating, rewards.enabled else { return }
         distanceSinceReward += moved
-        if distanceSinceReward >= max(100, store.rewardSpacing) {
+        if distanceSinceReward >= rewards.spacing {
             distanceSinceReward = 0
             rewardCount += 1
-            award(rewardCount % 5 == 0 ? .diamond : .coin)
+            award(rewardCount % rewards.diamondEvery == 0 ? .diamond : .coin)
         }
     }
 
@@ -381,24 +376,6 @@ final class NavigationEngine: NSObject, ObservableObject {
         return p.distance(to: MKMapPoint(x: a.x + t * dx, y: a.y + t * dy))
     }
 
-    // MARK: - Descanso (más de 2 horas manejando)
-
-    private func trackDrivingTime() {
-        guard isTripActive else { return }
-        if speed < 1 {
-            if stoppedSince == nil { stoppedSince = Date() }
-            // Una pausa de 15 minutos cuenta como descanso.
-            if let stoppedSince, Date().timeIntervalSince(stoppedSince) > 15 * 60 { drivingSince = Date() }
-            return
-        }
-        stoppedSince = nil
-        if drivingSince == nil { drivingSince = trip?.startedAt ?? Date() }
-        guard let drivingSince, Date().timeIntervalSince(drivingSince) > Self.restAfter else { return }
-        if let lastRestOffer, Date().timeIntervalSince(lastRestOffer) < 45 * 60 { return }
-        lastRestOffer = Date()
-        restSuggestion = Date()
-    }
-
     // MARK: - Viaje guardado
 
     private func persist() {
@@ -420,46 +397,9 @@ final class NavigationEngine: NSObject, ObservableObject {
         trip = active.trip
         destination = active.destination
         stop = active.stop
-        drivingSince = active.trip.startedAt
         restored = true
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
-    }
-
-    // MARK: - Lugares cercanos (gasolinera, restaurante, hotel, policía)
-
-    private func checkNearbyPlaces(_ location: CLLocation) async {
-        guard store.nearbyAlerts else { return }
-        if let check = lastAlertCheck, Date().timeIntervalSince(check.0) < 45, location.distance(from: check.1) < 400 { return }
-        lastAlertCheck = (Date(), location)
-
-        let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: max(300, store.alertRadius))
-        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.gasStation, .restaurant, .hotel, .police])
-        guard let response = try? await MKLocalSearch(request: request).start() else { return }
-
-        let now = Date()
-        announcedPlaces = announcedPlaces.filter { now.timeIntervalSince($0.value) < 20 * 60 }
-        for category in [MKPointOfInterestCategory.police, .gasStation, .hotel, .restaurant] {
-            let candidates = response.mapItems
-                .filter { $0.pointOfInterestCategory == category }
-                .map { (item: $0, distance: CLLocation(latitude: $0.placemark.coordinate.latitude, longitude: $0.placemark.coordinate.longitude).distance(from: location)) }
-                .filter { isAhead($0.item.placemark.coordinate, from: location) }
-                .sorted { $0.distance < $1.distance }
-            guard let nearest = candidates.first, nearest.distance <= store.alertRadius else { continue }
-            let key = "\(nearest.item.name ?? "")-\(category.rawValue)"
-            guard announcedPlaces[key] == nil else { continue }
-            announcedPlaces[key] = now
-            say(Self.placeAlert(category, name: nearest.item.name, distance: store.unit.spoken(nearest.distance, language: language), language: language))
-            break // un aviso por vez
-        }
-    }
-
-    /// Solo lugares delante (±70° del rumbo) cuando el auto se mueve.
-    private func isAhead(_ coordinate: CLLocationCoordinate2D, from location: CLLocation) -> Bool {
-        guard speed > 3 else { return true }
-        let bearing = Self.bearing(from: location.coordinate, to: coordinate)
-        let diff = abs(((bearing - heading) + 540).truncatingRemainder(dividingBy: 360) - 180)
-        return diff < 70
     }
 
     static func bearing(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Double {
@@ -468,18 +408,6 @@ final class NavigationEngine: NSObject, ObservableObject {
         let y = sin(dLon) * cos(lat2)
         let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
         return (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
-    }
-
-    static func placeAlert(_ category: MKPointOfInterestCategory, name: String?, distance: String, language: GameLanguage) -> String {
-        let place: String
-        switch category {
-        case .gasStation: place = language.t("una gasolinera", "a gas station")
-        case .restaurant: place = language.t("un restaurante", "a restaurant")
-        case .hotel: place = language.t("un hotel", "a hotel")
-        default: place = language.t("policía", "police")
-        }
-        let named = name.map { " (\($0))" } ?? ""
-        return language.t("Hay \(place)\(named) a \(distance).", "There's \(place)\(named) \(distance) away.")
     }
 
     // MARK: - Voz y avisos

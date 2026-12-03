@@ -11,8 +11,8 @@ struct HomeAssistantOverlay: View {
             SiriEdgeGlow(voice: assistant.voice)
             VStack {
                 if assistant.isWaitingForWakeWord && !assistant.showsCard {
-                    WakeWordChip()
-                        .padding(.top, 4)
+                    SiriWakePill { assistant.activate() }
+                        .padding(.top, 6)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 Spacer()
@@ -143,11 +143,7 @@ struct NearbyPlacesSheet: View {
             List {
                 ForEach(Array(places.items.enumerated()), id: \.element.id) { index, result in
                     HStack(spacing: 12) {
-                        ZStack {
-                            Circle().fill(Color(hex: "#F23D5C").gradient)
-                            Image(systemName: places.service?.symbol ?? "mappin").foregroundStyle(.white)
-                        }
-                        .frame(width: 40, height: 40)
+                        if let service = places.service { ServiceIcon(service: service, size: 42) }
                         VStack(alignment: .leading, spacing: 3) {
                             Text("\(index + 1). \(result.item.name ?? "")").font(.headline).lineLimit(2)
                             if let address = result.item.placemark.thoroughfare {

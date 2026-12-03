@@ -8,12 +8,6 @@ final class MapStore: ObservableObject {
 
     @Published var profile: DriverProfile { didSet { save(profile, "profile") } }
     @Published var unit: DistanceUnit { didSet { save(unit, "unit") } }
-    /// Avisos de voz de lugares cercanos (gasolineras, restaurantes, hoteles, policía).
-    @Published var nearbyAlerts: Bool { didSet { save(nearbyAlerts, "nearbyAlerts") } }
-    /// Distancia máxima para avisar de un lugar cercano (metros).
-    @Published var alertRadius: Double { didSet { save(alertRadius, "alertRadius") } }
-    /// Metros entre monedas en el camino.
-    @Published var rewardSpacing: Double { didSet { save(rewardSpacing, "rewardSpacing") } }
     /// Compartir mi posición con otros conductores (desactivado por defecto).
     @Published var shareLocation: Bool { didSet { save(shareLocation, "shareLocation") } }
     /// Leer en voz alta reportes, mensajes y saludos cercanos.
@@ -46,9 +40,6 @@ final class MapStore: ObservableObject {
         self.directory = base
         profile = Self.read(DriverProfile.self, "profile", in: base) ?? .random
         unit = Self.read(DistanceUnit.self, "unit", in: base) ?? (Locale.current.measurementSystem == .us ? .imperial : .metric)
-        nearbyAlerts = Self.read(Bool.self, "nearbyAlerts", in: base) ?? true
-        alertRadius = Self.read(Double.self, "alertRadius", in: base) ?? 800
-        rewardSpacing = Self.read(Double.self, "rewardSpacing", in: base) ?? 300
         shareLocation = Self.read(Bool.self, "shareLocation", in: base) ?? true
         readCommunity = Self.read(Bool.self, "readCommunity", in: base) ?? true
         autoPlayAudio = Self.read(Bool.self, "autoPlayAudio", in: base) ?? true
