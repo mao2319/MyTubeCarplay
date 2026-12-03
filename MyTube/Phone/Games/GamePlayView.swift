@@ -19,7 +19,13 @@ struct GamePlayView: View {
                 Spacer(minLength: 0)
                 GameStageView(session: session, voice: session.voice)
                 Spacer(minLength: 0)
-                optionButtons
+                if isPlayingBook {
+                    BookControls(options: session.options) { session.voice.submit($0) }
+                } else if session.kind == .audiobooks {
+                    bookChoices
+                } else {
+                    optionButtons
+                }
                 if case .bomb(let bomb) = session.visual, !bomb.exploded, !bomb.problem.isEmpty, session.options.isEmpty, !session.isFinished {
                     NumberPad { session.voice.submit($0) }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -52,6 +58,31 @@ struct GamePlayView: View {
             }
         }
         .padding(.top, 8)
+    }
+
+    /// Audiolibro sonando: pausar, siguiente, anterior, otro libro y salir.
+    private var isPlayingBook: Bool { session.kind == .audiobooks && session.options.count == 5 }
+
+    /// Títulos para elegir, en dos columnas para que quepan en cualquier iPhone.
+    private var bookChoices: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
+                Button {
+                    session.voice.submit(index < GameText.optionLetters.count ? GameText.optionLetters[index] : option)
+                } label: {
+                    Text(option)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(PressableStyle())
+                .foregroundStyle(.white)
+            }
+        }
     }
 
     @ViewBuilder
@@ -89,6 +120,8 @@ struct GamePlayView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(.white.opacity(0.2))
+        } else if isPlayingBook {
+            EmptyView()
         } else if case .bomb = session.visual {
             EmptyView()
         } else if showKeyboard {
@@ -131,6 +164,53 @@ struct GamePlayView: View {
         guard !text.isEmpty else { return }
         session.voice.submit(text)
         typed = ""
+    }
+}
+
+/// Controles compactos del audiolibro (orden: pausar o continuar, siguiente, anterior, otro libro, salir).
+private struct BookControls: View {
+    let options: [String]
+    let onTap: (String) -> Void
+
+    private var isPaused: Bool { options[0] == GameLanguage.current.t("Continuar", "Resume") }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 26) {
+                control("backward.end.fill", options[2], size: 22, frame: 56)
+                control(isPaused ? "play.fill" : "pause.fill", options[0], size: 32, frame: 76)
+                control("forward.end.fill", options[1], size: 22, frame: 56)
+            }
+            HStack(spacing: 12) {
+                pill(options[3], symbol: "books.vertical.fill")
+                pill(options[4], symbol: "xmark")
+            }
+        }
+    }
+
+    private func control(_ symbol: String, _ option: String, size: CGFloat, frame: CGFloat) -> some View {
+        Button { onTap(option) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .frame(width: frame, height: frame)
+                .liquidGlass(in: Circle())
+        }
+        .buttonStyle(PressableStyle())
+        .foregroundStyle(.white)
+        .accessibilityLabel(Text(option))
+    }
+
+    private func pill(_ option: String, symbol: String) -> some View {
+        Button { onTap(option) } label: {
+            Label(option, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .liquidGlass(in: Capsule())
+        }
+        .buttonStyle(PressableStyle())
+        .foregroundStyle(.white)
     }
 }
 
@@ -193,9 +273,10 @@ struct GameStageView: View {
                     .frame(maxWidth: isWideScene ? 420 : 220, maxHeight: 260)
                 VStack(alignment: .leading, spacing: 8) {
                     texts(alignment: .leading)
-                    if !session.options.isEmpty {
+                    // En el auto, los controles del audiolibro no se tocan: no se listan.
+                    if !session.options.isEmpty, !(isBook && session.options.count == 5) {
                         VStack(alignment: .leading, spacing: 3) {
-                            ForEach(session.options, id: \.self) { Text($0).font(.headline) }
+                            ForEach(session.options, id: \.self) { Text($0).font(.headline).lineLimit(1).minimumScaleFactor(0.6) }
                         }
                     }
                     SiriOrb(voice: voice, isFinished: session.isFinished, size: 44)
@@ -203,16 +284,18 @@ struct GameStageView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
-            VStack(spacing: 16) {
-                GameVisualView(visual: session.visual, kind: session.kind, compact: false) { session.voice.submit($0) }
-                    .frame(maxHeight: isWideScene ? 460 : 300)
+            VStack(spacing: isBook ? 10 : 16) {
+                GameVisualView(visual: session.visual, kind: session.kind, compact: isBook) { session.voice.submit($0) }
+                    .frame(maxHeight: isBook ? 140 : (isWideScene ? 460 : 300))
                 texts(alignment: .center)
-                SiriOrb(voice: voice, isFinished: session.isFinished, size: isBomb ? 40 : 70)
-                    .padding(.top, isBomb ? 0 : 6)
+                SiriOrb(voice: voice, isFinished: session.isFinished, size: isBomb || isBook ? 40 : 70)
+                    .padding(.top, isBomb || isBook ? 0 : 6)
                 TranscriptLine(voice: voice, language: session.language)
             }
         }
     }
+
+    private var isBook: Bool { session.kind == .audiobooks }
 
     private var isBomb: Bool {
         if case .bomb = session.visual { return true }
@@ -231,7 +314,7 @@ struct GameStageView: View {
     private func texts(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 6) {
             Text(session.headline)
-                .font(.system(size: isCar ? 28 : 30, weight: .bold, design: .rounded))
+                .font(.system(size: isCar ? 28 : (isBook ? 24 : 30), weight: .bold, design: .rounded))
                 .multilineTextAlignment(alignment == .center ? .center : .leading)
                 .minimumScaleFactor(0.4)
                 .lineLimit(3)

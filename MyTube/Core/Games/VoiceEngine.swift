@@ -78,7 +78,7 @@ final class VoiceEngine: NSObject, ObservableObject {
     func listen(timeout: TimeInterval = 8, useMicrophone: Bool = true) async -> String? {
         stopListening(result: nil)
         partialTranscript = ""
-        activity = .listening
+        activity = useMicrophone ? .listening : .idle
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
             listenContinuation = continuation
             if speechAvailable && useMicrophone { startRecognition() }
