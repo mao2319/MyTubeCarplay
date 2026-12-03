@@ -347,22 +347,26 @@ struct MapPin: Codable, Identifiable, Equatable {
         case audioPath = "audio_path", createdAt = "created_at", expiresAt = "expires_at"
     }
 
+    /// Otros conductores pueden responder con texto o voz.
+    var allowsReplies: Bool { kind != .incident || incident == .help }
+
     var minutesLeft: Int { max(0, Int(expiresAt.timeIntervalSinceNow / 60)) }
 }
 
-/// Mensaje del chat de una solicitud de ayuda.
+/// Respuesta (texto o voz) a una solicitud de ayuda, mensaje o nota de voz.
 struct HelpMessage: Codable, Identifiable, Equatable {
     let id: UUID
     let pinId: UUID
     let authorId: UUID
     let authorName: String
     let authorAvatar: String
-    let body: String
+    let body: String?
+    var audioPath: String?
     let createdAt: Date
 
     enum CodingKeys: String, CodingKey {
         case id, body
-        case pinId = "pin_id", authorId = "author_id", authorName = "author_name", authorAvatar = "author_avatar", createdAt = "created_at"
+        case pinId = "pin_id", authorId = "author_id", authorName = "author_name", authorAvatar = "author_avatar", audioPath = "audio_path", createdAt = "created_at"
     }
 }
 

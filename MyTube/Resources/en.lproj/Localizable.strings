@@ -272,13 +272,11 @@
 "¿Viaje este fin de semana?" = "Road trip this weekend?";
 "Prepara la radio, el karaoke y los juegos de voz para el camino." = "Get the radio, karaoke and voice games ready for the road.";
 "Premium · Desbloquéalo en el iPhone" = "Premium · Unlock it on iPhone";
-"Entendido" = "Got It";
 "Función Premium. Desbloquéala en Lets Go MyCar en tu iPhone." = "Premium feature. Unlock it in Lets Go MyCar on your iPhone.";
 "Retroceder 10 segundos" = "Back 10 Seconds";
 "Reproducir o pausar" = "Play or Pause";
 "Adelantar 10 segundos" = "Forward 10 Seconds";
 "Compartir" = "Share";
-"Destino" = "Destination";
 "Abrir en Lets Go" = "Open in Lets Go";
 "Abre una app, la radio, el karaoke o un juego de Lets Go MyCar." = "Opens an app, the radio, karaoke or a game in Lets Go MyCar.";
 "Qué abrir" = "What to Open";
@@ -445,7 +443,6 @@
 "Sigue ahí (%lld)" = "Still there (%lld)";
 "Ya no está (%lld)" = "Not there (%lld)";
 "¡Gracias! Lo quitaremos si otros lo confirman" = "Thanks! We'll remove it if others confirm";
-"Eliminar mi publicación" = "Delete my post";
 "Reportar contenido inapropiado" = "Report inappropriate content";
 "Reporte enviado. El equipo lo revisará." = "Report sent. The team will review it.";
 "Bloquear a %@" = "Block %@";
@@ -680,3 +677,28 @@
 "Duración" = "Duration";
 "Rutas" = "Routes";
 "Efecto de lluvia" = "Rain effect";
+
+/* Respuestas, historial y viajes */
+"Destino" = "Destination";
+"Hoy serían %@ y %@ entre esos puntos." = "Today it would take %@ and %@ between those points.";
+"Ir a %@" = "Go to %@";
+"Este viaje no guardó su destino." = "This trip didn't save its destination.";
+"Reportes" = "Reports";
+"Míos" = "Mine";
+"Cerca ahora" = "Nearby now";
+"Sin reportes" = "No reports";
+"No se pudo cargar" = "Couldn't load";
+"Revisa tu conexión e inténtalo de nuevo." = "Check your connection and try again.";
+"Aquí verás reportes, mensajes y notas de voz." = "You'll see reports, messages and voice notes here.";
+"Historial de reportes" = "Report history";
+"Vencido" = "Expired";
+"Entendido" = "Got it";
+"Voy para allá" = "Heading there";
+"¿Dónde exactamente?" = "Where exactly?";
+"Sé el primero en responder. Los conductores cercanos pueden leer las respuestas." = "Be the first to reply. Nearby drivers can read the replies.";
+"¿Eliminar tu publicación?" = "Delete your post?";
+"Se quitará del mapa junto con sus respuestas." = "It will be removed from the map along with its replies.";
+"Suelta para enviar" = "Release to send";
+"Mantén presionado para responder con voz" = "Hold to reply with your voice";
+"La nota fue muy corta. Mantén presionado mientras hablas." = "The note was too short. Hold while you speak.";
+"Eliminar mi publicación" = "Delete my post";

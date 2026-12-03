@@ -25,6 +25,10 @@ final class LetsGoCloud: ObservableObject {
     /// Mi solicitud de ayuda activa.
     var myHelp: MapPin? { pins.first { $0.incident == .help && $0.authorId == userId && $0.expiresAt > Date() } }
     var onHelpMessage: ((HelpMessage) -> Void)?
+    /// Última conversación anunciada: "Go, responde voy en camino".
+    var lastThread: UUID?
+    /// Conversaciones en las que respondí (para avisar lo nuevo).
+    private var joinedThreads = Set<UUID>()
     @Published var lastError: String?
 
     /// Se llama cuando aparecen pines nuevos (para leerlos en voz alta).
@@ -358,12 +362,17 @@ final class LetsGoCloud: ObservableObject {
     }
 
     func publishAudio(_ file: URL, at coordinate: CLLocationCoordinate2D) async throws {
+        let path = try await uploadAudio(file)
+        try await publish(["kind": "audio", "audio_path": path, "latitude": coordinate.latitude, "longitude": coordinate.longitude])
+    }
+
+    private func uploadAudio(_ file: URL) async throws -> String {
         _ = try await token()
         guard let userId else { throw CloudError.notConfigured }
         let path = "\(userId.uuidString.lowercased())/\(UUID().uuidString.lowercased()).m4a"
         let data = try Data(contentsOf: file)
         try await rest("storage/v1/object/letsgo-audio/\(path)", method: "POST", body: data, contentType: "audio/mp4")
-        try await publish(["kind": "audio", "audio_path": path, "latitude": coordinate.latitude, "longitude": coordinate.longitude])
+        return path
     }
 
     // MARK: - Solicitudes de ayuda
@@ -409,12 +418,16 @@ final class LetsGoCloud: ObservableObject {
     }
 
     private func refreshHelpChats() async {
-        for id in Set([myHelp?.id, watchedHelp].compactMap { $0 }) { await loadHelpMessages(id) }
+        let now = Date()
+        let mine = pins.filter { $0.authorId == userId && $0.allowsReplies && $0.expiresAt > now }.prefix(6).map(\.id)
+        let alive = Set(pins.filter { $0.expiresAt > now }.map(\.id))
+        joinedThreads.formIntersection(alive)
+        for id in Set(mine + Array(joinedThreads.prefix(6)) + [watchedHelp].compactMap { $0 }) { await loadHelpMessages(id) }
     }
 
     func loadHelpMessages(_ pin: UUID) async {
         guard let data = try? await rest("rest/v1/letsgo_help_messages", query: [
-            URLQueryItem(name: "select", value: "id,pin_id,author_id,author_name,author_avatar,body,created_at"),
+            URLQueryItem(name: "select", value: "*"),
             URLQueryItem(name: "pin_id", value: "eq.\(pin.uuidString)"),
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "200"),
@@ -436,7 +449,23 @@ final class LetsGoCloud: ObservableObject {
         try await syncProfile()
         let body = try JSONSerialization.data(withJSONObject: ["pin_id": pin.uuidString, "body": String(clean.prefix(280))])
         try await rest("rest/v1/letsgo_help_messages", method: "POST", body: body, prefer: "return=minimal")
+        joinedThreads.insert(pin)
         await loadHelpMessages(pin)
+    }
+
+    /// Responder con voz.
+    func sendAudioReply(_ file: URL, to pin: UUID) async throws {
+        try await syncProfile()
+        let path = try await uploadAudio(file)
+        let body = try JSONSerialization.data(withJSONObject: ["pin_id": pin.uuidString, "audio_path": path])
+        try await rest("rest/v1/letsgo_help_messages", method: "POST", body: body, prefer: "return=minimal")
+        joinedThreads.insert(pin)
+        await loadHelpMessages(pin)
+    }
+
+    /// Mis reportes, también los vencidos.
+    func myPins() async throws -> [MapPin] {
+        try Self.decodePins(try await rest("rest/v1/rpc/letsgo_my_pins", method: "POST", body: Data("{}".utf8)))
     }
 
     func reportHelpMessage(_ message: HelpMessage) async {
@@ -484,8 +513,12 @@ final class LetsGoCloud: ObservableObject {
     /// Descarga la nota de voz a un archivo temporal para reproducirla.
     func downloadAudio(_ pin: MapPin) async throws -> URL {
         guard let path = pin.audioPath else { throw CloudError.server("") }
+        return try await downloadAudio(path: path, id: pin.id)
+    }
+
+    func downloadAudio(path: String, id: UUID) async throws -> URL {
         let data = try await rest("storage/v1/object/authenticated/letsgo-audio/\(path)")
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(pin.id.uuidString).m4a")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(id.uuidString).m4a")
         try data.write(to: file, options: .atomic)
         return file
     }

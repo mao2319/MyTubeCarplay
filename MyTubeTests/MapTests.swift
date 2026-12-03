@@ -570,3 +570,28 @@ final class RouteOptionsTests: XCTestCase {
         for id in ["sos"] + IncidentKind.help.subtypes.map(\.id) { XCTAssertNotNil(UIImage(named: "help-\(id)"), id) }
     }
 }
+
+@MainActor
+final class ReplyTests: XCTestCase {
+    func testReplyByVoice() {
+        XCTAssertEqual(MapAssistant.replyText(in: "Responde que voy en camino"), "voy en camino")
+        XCTAssertEqual(MapAssistant.replyText(in: "contesta gracias"), "gracias")
+        XCTAssertEqual(MapAssistant.replyText(in: "responder"), "")
+        XCTAssertNil(MapAssistant.replyText(in: "llévame a casa"))
+    }
+
+    func testAudioReplyDecodes() throws {
+        let json = #"{"id":"11111111-1111-1111-1111-111111111111","pin_id":"22222222-2222-2222-2222-222222222222","author_id":"33333333-3333-3333-3333-333333333333","author_name":"P","author_avatar":"🐯","body":null,"audio_path":"a/b.m4a","created_at":0}"#
+        let message = try JSONDecoder().decode(HelpMessage.self, from: Data(json.utf8))
+        XCTAssertNil(message.body)
+        XCTAssertEqual(message.audioPath, "a/b.m4a")
+    }
+
+    func testWhichReportsAllowReplies() throws {
+        func pin(_ kind: String, _ incident: String) -> String {
+            #"{"id":"\#(UUID().uuidString)","author_id":"33333333-3333-3333-3333-333333333333","author_name":"P","author_avatar":"🐯","kind":"\#(kind)","incident":\#(incident),"body":"x","latitude":4.6,"longitude":-74.08,"created_at":"2026-12-03T03:00:00+00:00","expires_at":"2099-12-03T06:06:10+00:00","confirmations":0,"dismissals":0}"#
+        }
+        let json = [pin("chat", "null"), pin("audio", "null"), pin("incident", "\"help\""), pin("incident", "\"police\"")].joined(separator: ",")
+        XCTAssertEqual(try LetsGoCloud.decodePins(Data("[\(json)]".utf8)).map(\.allowsReplies), [true, true, true, false])
+    }
+}

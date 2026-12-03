@@ -6,10 +6,28 @@ struct MapSheetContent: View {
     let sheet: LetsGoMapView.MapSheet
     @ObservedObject var recorder: AudioNoteRecorder
     let show: (String) -> Void
+    /// Abre un reporte desde el historial.
+    let open: (MapPin) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    /// Hojas sin botón propio de cerrar.
+    private var needsClose: Bool {
+        switch sheet {
+        case .helpChat, .tolls: false
+        default: true
+        }
+    }
 
     var body: some View {
         NavigationStack {
-            content
+            content.toolbar {
+                if needsClose {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary) }
+                            .accessibilityLabel(Text("Cerrar"))
+                    }
+                }
+            }
         }
     }
 
@@ -24,7 +42,10 @@ struct MapSheetContent: View {
         case .settings: MapSettingsSheet()
         case .rules: CommunityRulesSheet()
         case .help: HelpRequestSheet(show: show)
-        case .helpChat(let pin): HelpChatSheet(pin: pin, show: show)
+        case .helpChat(let pin): HelpChatSheet(pin: pin, recorder: recorder, show: show)
+        case .expenses: ExpensesView().navigationTitle("Gastos").navigationBarTitleDisplayMode(.inline)
+        case .calendar: CalendarView().navigationTitle("Calendario").navigationBarTitleDisplayMode(.inline)
+        case .history: ReportHistorySheet(open: open)
         case .tolls: TollsSheet()
         case .pin(let pin): PinDetailSheet(pin: pin, show: show)
         case .driver(let driver): DriverSheet(driver: driver, show: show)
@@ -363,7 +384,9 @@ struct PlacesSheet: View {
                 if store.trips.isEmpty {
                     Text("Tus viajes aparecerán aquí con su duración y distancia.").foregroundStyle(Color.secondary)
                 }
-                ForEach(store.trips) { trip in TripRow(trip: trip) }
+                ForEach(store.trips) { trip in
+                    NavigationLink { TripDetailView(trip: trip) { place in go(place) } } label: { TripRow(trip: trip) }
+                }
                     .onDelete { offsets in offsets.map { store.trips[$0].id }.forEach(store.deleteTrip) }
             }
         }

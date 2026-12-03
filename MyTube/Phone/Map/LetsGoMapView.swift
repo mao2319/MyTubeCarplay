@@ -33,7 +33,7 @@ struct LetsGoMapView: View {
     @Namespace private var mapScope
 
     enum MapSheet: Identifiable {
-        case report, chat, search, places, garage, settings, rules, help, tolls
+        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history
         case pin(MapPin), driver(NearbyDriver), helpChat(MapPin)
         var id: String {
             switch self {
@@ -84,8 +84,13 @@ struct LetsGoMapView: View {
             assistant.wantsHelp = false
             if !isCar { openHelp() }
         }
+        .onChange(of: sheet?.id) { _, id in
+            // Gastos y las conversaciones usan el micrófono.
+            let usesMicrophone = id.map { $0 == "expenses" || $0.hasPrefix("help-") } ?? false
+            if usesMicrophone { assistant.stopHandsFree() } else if !isCar { assistant.startHandsFree() }
+        }
         .sheet(item: $sheet) { sheet in
-            MapSheetContent(sheet: sheet, recorder: recorder) { message in show(message) }
+            MapSheetContent(sheet: sheet, recorder: recorder, show: { message in show(message) }, open: { pin in openFromHistory(pin) })
                 .presentationDetents(detents(for: sheet))
                 .presentationDragIndicator(.visible)
         }
@@ -94,7 +99,7 @@ struct LetsGoMapView: View {
     private func detents(for sheet: MapSheet) -> Set<PresentationDetent> {
         switch sheet {
         case .pin, .driver, .chat: [.medium]
-        case .garage, .places, .search, .settings, .help, .helpChat: [.large]
+        case .garage, .places, .search, .settings, .help, .helpChat, .expenses, .history, .calendar: [.large]
         default: [.medium, .large]
         }
     }
@@ -290,7 +295,16 @@ struct LetsGoMapView: View {
     }
 
     private func openPin(_ pin: MapPin) {
-        if !isCar { sheet = pin.incident == .help ? .helpChat(pin) : .pin(pin) }
+        if !isCar { sheet = pin.allowsReplies ? .helpChat(pin) : .pin(pin) }
+    }
+
+    /// Desde el historial: se cierra la lista y se abre el reporte.
+    private func openFromHistory(_ pin: MapPin) {
+        sheet = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            openPin(pin)
+        }
     }
 
     /// Pedir ayuda, o abrir el chat si ya hay una solicitud activa.
@@ -389,6 +403,8 @@ struct LetsGoMapView: View {
                 CommunityChip(drivers: cloud.nearbyDrivers.count, live: cloud.isLive, sharing: store.shareLocation)
             }
             if !isCar {
+                MapRoundButton(symbol: "clock.arrow.circlepath") { sheet = .history }
+                    .accessibilityLabel(Text("Historial de reportes"))
                 MapRoundButton(symbol: "gearshape.fill") { sheet = .settings }
                     .accessibilityLabel(Text("Ajustes del mapa"))
             }
@@ -407,6 +423,8 @@ struct LetsGoMapView: View {
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
             HStack {
+                Button { if !isCar { sheet = .calendar } } label: { TodayTile() }
+                    .buttonStyle(PressableStyle())
                 if let report = weather.report { WeatherChip(report: report) }
                 Spacer()
                 MapCompass(scope: mapScope)
@@ -451,6 +469,7 @@ struct LetsGoMapView: View {
                     .frame(width: 30, height: 30)
                     .background(Color(hex: "#FF9F0A").gradient, in: Circle())
             }
+            MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 30) }
             MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { sideSymbol("car.side.fill", Color(hex: "#F23D5C")) }
             voiceNote
         }

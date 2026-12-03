@@ -149,9 +149,10 @@ private struct EmergencyCallSection: View {
     }
 }
 
-/// Chat de una solicitud de ayuda.
+/// Conversación de una solicitud de ayuda, un mensaje o una nota de voz: se responde con texto o voz.
 struct HelpChatSheet: View {
     let pin: MapPin
+    @ObservedObject var recorder: AudioNoteRecorder
     let show: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var cloud = LetsGoCloud.shared
@@ -162,10 +163,12 @@ struct HelpChatSheet: View {
     @State private var confirmClose = false
 
     private var isMine: Bool { pin.authorId == cloud.userId }
+    private var isHelp: Bool { pin.incident == .help }
     private var messages: [HelpMessage] { (cloud.helpMessages[pin.id] ?? []).filter { !store.blockedDrivers.contains($0.authorId) } }
 
     private var quickReplies: [String] {
-        isMine ? [String(localized: "¿Cuánto tardas?"), String(localized: "Estoy a la derecha"), String(localized: "¡Gracias!")]
+        if !isHelp { return [String(localized: "¡Gracias!"), String(localized: "Entendido"), String(localized: "Voy para allá"), String(localized: "¿Dónde exactamente?")] }
+        return isMine ? [String(localized: "¿Cuánto tardas?"), String(localized: "Estoy a la derecha"), String(localized: "¡Gracias!")]
                : [String(localized: "Voy en camino"), String(localized: "Tengo cables"), String(localized: "Tengo repuesto"), String(localized: "¿Qué necesitas?")]
     }
 
@@ -176,7 +179,7 @@ struct HelpChatSheet: View {
                 ScrollView {
                     LazyVStack(spacing: 8) {
                         if messages.isEmpty {
-                            Text("Aún no hay mensajes. Los conductores cercanos pueden leer este chat.")
+                            Text(isHelp ? "Aún no hay mensajes. Los conductores cercanos pueden leer este chat." : "Sé el primero en responder. Los conductores cercanos pueden leer las respuestas.")
                                 .font(.footnote).foregroundStyle(Color.secondary).multilineTextAlignment(.center).padding(.top, 24)
                         }
                         ForEach(messages) { message in bubble(message).id(message.id) }
@@ -189,7 +192,7 @@ struct HelpChatSheet: View {
             }
             composer
         }
-        .navigationTitle(isMine ? String(localized: "Mi solicitud de ayuda") : String(localized: "\(pin.authorName) necesita ayuda"))
+        .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
@@ -197,16 +200,17 @@ struct HelpChatSheet: View {
                 ToolbarItem(placement: .primaryAction) { moreMenu }
             }
         }
-        .confirmationDialog("¿Cerrar tu solicitud de ayuda?", isPresented: $confirmClose, titleVisibility: .visible) {
-            Button("Ya me ayudaron", role: .destructive) {
+        .confirmationDialog(isHelp ? "¿Cerrar tu solicitud de ayuda?" : "¿Eliminar tu publicación?", isPresented: $confirmClose, titleVisibility: .visible) {
+            Button(isHelp ? "Ya me ayudaron" : "Eliminar", role: .destructive) {
                 Task { await cloud.deletePin(pin) }
                 dismiss()
             }
         } message: {
-            Text("Se quitará del mapa junto con su chat.")
+            Text("Se quitará del mapa junto con sus respuestas.")
         }
         .task {
             cloud.watchedHelp = pin.id
+            cloud.lastThread = pin.id
             await cloud.loadHelpMessages(pin.id)
         }
         .onDisappear { cloud.watchedHelp = nil }
@@ -215,25 +219,32 @@ struct HelpChatSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                HelpIcon(subtype: pin.subtype, size: 48)
+                headerIcon
                 VStack(alignment: .leading, spacing: 2) {
-                    Text([IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title,
-                          pin.urgent == true ? String(localized: "urgente") : nil].compactMap { $0 }.joined(separator: " · "))
-                        .font(.headline)
-                    if let body = pin.body { Text(body).font(.subheadline) }
+                    Text(headerTitle).font(.headline)
+                    if isHelp, let body = pin.body { Text(body).font(.subheadline) }
                     if !isMine, let distance = NavigationEngine.shared.distance(to: pin.coordinate) {
                         Text("A \(store.unit.short(distance)) · quedan \(pin.minutesLeft) min").font(.caption).foregroundStyle(Color.secondary)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            if isMine {
-                Button { confirmClose = true } label: {
-                    Label("Ya me ayudaron", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity)
+            if pin.kind == .audio {
+                Button { Task { await CommunityAnnouncer.shared.play(pin) } } label: {
+                    Label("Escuchar nota de voz", systemImage: "play.circle.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.green)
-            } else {
+                .tint(Color(hex: "#BF5AF2"))
+            }
+            if isMine {
+                Button { confirmClose = true } label: {
+                    Label(isHelp ? "Ya me ayudaron" : "Eliminar mi publicación", systemImage: isHelp ? "checkmark.circle.fill" : "trash").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(isHelp ? .green : .red)
+            } else if isHelp {
                 Button(action: goHelp) {
                     Label("Ir a ayudar", systemImage: "car.fill").frame(maxWidth: .infinity)
                 }
@@ -242,6 +253,29 @@ struct HelpChatSheet: View {
         }
         .padding(14)
         .background(.regularMaterial)
+    }
+
+    private var screenTitle: String {
+        if isHelp { return isMine ? String(localized: "Mi solicitud de ayuda") : String(localized: "\(pin.authorName) necesita ayuda") }
+        return pin.kind == .audio ? String(localized: "Nota de voz") : String(localized: "Mensaje")
+    }
+
+    private var headerTitle: String {
+        if isHelp {
+            let what = IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title
+            return pin.urgent == true ? what + " · " + String(localized: "urgente") : what
+        }
+        if let body = pin.body { return body }
+        return "\(pin.authorAvatar) \(pin.authorName)"
+    }
+
+    @ViewBuilder
+    private var headerIcon: some View {
+        if isHelp {
+            HelpIcon(subtype: pin.subtype, size: 48)
+        } else {
+            Text(pin.authorAvatar).font(.system(size: 36)).frame(width: 48, height: 48)
+        }
     }
 
     private func goHelp() {
@@ -281,7 +315,19 @@ struct HelpChatSheet: View {
             if mine { Spacer(minLength: 50) }
             VStack(alignment: .leading, spacing: 2) {
                 if !mine { Text("\(message.authorAvatar) \(message.authorName)").font(.caption.weight(.semibold)).foregroundStyle(Color.secondary) }
-                Text(message.body).foregroundStyle(mine ? Color.white : Color.primary)
+                if let body = message.body { Text(body).foregroundStyle(mine ? Color.white : Color.primary) }
+                if message.audioPath != nil {
+                    Button { Task { await CommunityAnnouncer.shared.play(message) } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "play.circle.fill").font(.system(size: 30))
+                            Image(systemName: "waveform").font(.title3)
+                            Text("Nota de voz").font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(mine ? Color.white : Color(hex: "#BF5AF2"))
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
                 Text(message.createdAt, style: .time).font(.caption2).foregroundStyle(mine ? Color.white.opacity(0.7) : Color.secondary)
             }
             .padding(.horizontal, 12)
@@ -320,9 +366,38 @@ struct HelpChatSheet: View {
                     .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel(Text("Enviar"))
             }
+            HStack(spacing: 10) {
+                VoiceNoteButton(recorder: recorder) { file in sendAudio(file) }
+                    .frame(width: 64, height: 64)
+                    .background(Color(hex: "#BF5AF2").opacity(0.18), in: Circle())
+                    .disabled(sending)
+                Text(recorder.isRecording ? "Suelta para enviar" : "Mantén presionado para responder con voz")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+                if sending { ProgressView() }
+            }
         }
         .padding(12)
         .background(.regularMaterial)
+    }
+
+    private func sendAudio(_ file: URL?) {
+        guard !sending else { return }
+        guard let file else {
+            errorText = String(localized: "La nota fue muy corta. Mantén presionado mientras hablas.")
+            return
+        }
+        sending = true
+        errorText = nil
+        Task {
+            do {
+                try await cloud.sendAudioReply(file, to: pin.id)
+            } catch {
+                errorText = error.localizedDescription
+            }
+            sending = false
+        }
     }
 
     private func send(_ body: String) {

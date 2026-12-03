@@ -67,6 +67,43 @@ final class MapAssistant: ObservableObject {
         converse(lang.t("Te escucho. ¿A dónde vamos?", "I'm listening. Where to?"))
     }
 
+    /// "responde voy en camino" → "voy en camino"; "responder" → "" (pregunta qué decir).
+    static func replyText(in spoken: String) -> String? {
+        let words = spoken.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ").map(String.init)
+        guard let first = words.first, ["responde", "responder", "respondele", "contesta", "contestar", "contestale", "reply", "answer"].contains(GameText.normalize(first)) else { return nil }
+        var rest = Array(words.dropFirst())
+        if let next = rest.first, ["que", "that", "con"].contains(GameText.normalize(next)) { rest.removeFirst() }
+        return rest.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters)
+    }
+
+    private func sendReply(_ text: String) async {
+        guard let thread = LetsGoCloud.shared.lastThread else {
+            engine.say(lang.t("No hay ningún mensaje para responder.", "There's no message to reply to."))
+            return
+        }
+        var message = text
+        if message.isEmpty {
+            guard !isActive else { return }
+            isActive = true
+            wakeVoice.submit("")
+            prompt = lang.t("¿Qué le respondo?", "What should I reply?")
+            await voice.prepare(language: lang)
+            await voice.speak(prompt)
+            guard isActive else { return }
+            message = await voice.listen(timeout: 10) ?? ""
+            guard isActive else { return }
+            voice.stop()
+            isActive = false
+        }
+        guard !message.isEmpty else { return }
+        do {
+            try await LetsGoCloud.shared.sendHelpMessage(message, to: thread)
+            engine.say(lang.t("Respuesta enviada.", "Reply sent."))
+        } catch {
+            engine.say(lang.t("No se pudo enviar la respuesta.", "The reply couldn't be sent."))
+        }
+    }
+
     /// Al terminar el viaje: "¿Quieres saber los gastos registrados del viaje?" (solo si hay).
     func offerExpenses(of trip: UUID) {
         let list = ExpenseStore.shared.ofTrip(trip)
@@ -191,6 +228,10 @@ final class MapAssistant: ObservableObject {
 
         if let reply = ExpenseAssistant.respond(to: answer, lang) {
             engine.say(reply)
+            return
+        }
+        if let reply = Self.replyText(in: answer) {
+            await sendReply(reply)
             return
         }
         if ["necesito ayuda", "pedir ayuda", "estoy varad", "estoy pinchad", "no prende", "sin bateria", "need help", "stranded", "flat tire"].contains(where: { text.contains($0) }) {

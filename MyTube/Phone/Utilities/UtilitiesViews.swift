@@ -188,18 +188,27 @@ struct UtilityIcon: View {
         }
     }
 
+    /// Billetera con tarjetas.
     private var expenses: some View {
-        ZStack {
-            LinearGradient(colors: [Color(hex: "#4CD97B"), Color(hex: "#0B8F4D")], startPoint: .top, endPoint: .bottom)
-            Image(systemName: "creditcard.fill")
-                .font(.system(size: size * 0.5, weight: .semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.2), radius: size * 0.03, y: size * 0.02)
-            Image(systemName: "dollarsign.circle.fill")
-                .font(.system(size: size * 0.26, weight: .bold))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, Color(hex: "#0B8F4D"))
-                .offset(x: size * 0.2, y: size * 0.2)
+        let cards = ["#2F80ED", "#FFC02E", "#34C759", "#FF5A5F"]
+        return ZStack {
+            LinearGradient(colors: [Color(hex: "#3A3A3F"), Color(hex: "#141416")], startPoint: .top, endPoint: .bottom)
+            ZStack(alignment: .top) {
+                ForEach(Array(cards.enumerated()), id: \.offset) { index, hex in
+                    RoundedRectangle(cornerRadius: size * 0.07, style: .continuous)
+                        .fill(LinearGradient(colors: [Color(hex: hex), Color(hex: hex).opacity(0.85)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: size * 0.66, height: size * 0.4)
+                        .offset(y: CGFloat(index) * size * 0.095)
+                }
+                UnevenRoundedRectangle(topLeadingRadius: size * 0.04, bottomLeadingRadius: size * 0.1, bottomTrailingRadius: size * 0.1, topTrailingRadius: size * 0.04)
+                    .fill(LinearGradient(colors: [Color(hex: "#F4F4F6"), Color(hex: "#C9C9D0")], startPoint: .top, endPoint: .bottom))
+                    .frame(width: size * 0.66, height: size * 0.28)
+                    .overlay(alignment: .top) {
+                        Capsule().fill(Color(hex: "#FF5A5F")).frame(width: size * 0.24, height: size * 0.1).offset(y: -size * 0.02)
+                    }
+                    .offset(y: size * 0.4)
+            }
+            .frame(width: size * 0.66, height: size * 0.68, alignment: .top)
         }
     }
 

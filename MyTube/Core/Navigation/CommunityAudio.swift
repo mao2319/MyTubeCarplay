@@ -72,7 +72,19 @@ final class CommunityAnnouncer {
         LetsGoCloud.shared.onNewPins = { [weak self] pins in self?.handle(pins) }
         LetsGoCloud.shared.onHelpMessage = { message in
             let lang = GameLanguage.current
-            NavigationEngine.shared.say(lang.t("\(message.authorName) te escribe por la ayuda: \(message.body)", "\(message.authorName) about the help request: \(message.body)"))
+            LetsGoCloud.shared.lastThread = message.pinId
+            if let body = message.body {
+                NavigationEngine.shared.say(lang.t("\(message.authorName) respondió: \(body)", "\(message.authorName) replied: \(body)"))
+            } else {
+                NavigationEngine.shared.say(lang.t("\(message.authorName) respondió con una nota de voz.", "\(message.authorName) replied with a voice note."))
+                // En el chat abierto la escucha quien la toque.
+                if MapStore.shared.autoPlayAudio, LetsGoCloud.shared.watchedHelp != message.pinId {
+                    Task {
+                        try? await Task.sleep(for: .seconds(3))
+                        await CommunityAnnouncer.shared.play(message)
+                    }
+                }
+            }
         }
         LetsGoCloud.shared.onGreeting = { greeting in
             let lang = GameLanguage.current
@@ -104,6 +116,7 @@ final class CommunityAnnouncer {
     private func announce(_ pin: MapPin) async {
         let engine = NavigationEngine.shared
         let lang = GameLanguage.current
+        if pin.allowsReplies { LetsGoCloud.shared.lastThread = pin.id }
         let distance = engine.distance(to: pin.coordinate).map { MapStore.shared.unit.spoken($0, language: lang) } ?? ""
         switch pin.kind {
         case .incident:
@@ -128,6 +141,15 @@ final class CommunityAnnouncer {
 
     func play(_ pin: MapPin) async {
         guard let file = try? await LetsGoCloud.shared.downloadAudio(pin) else { return }
+        playFile(file)
+    }
+
+    func play(_ message: HelpMessage) async {
+        guard let path = message.audioPath, let file = try? await LetsGoCloud.shared.downloadAudio(path: path, id: message.id) else { return }
+        playFile(file)
+    }
+
+    private func playFile(_ file: URL) {
         try? AVAudioSession.sharedInstance().setActive(true)
         player = try? AVAudioPlayer(contentsOf: file)
         player?.play()
