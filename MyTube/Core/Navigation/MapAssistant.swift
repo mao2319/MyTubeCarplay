@@ -197,6 +197,10 @@ final class MapAssistant: ObservableObject {
             wantsHelp = true
             return
         }
+        if ["trafico", "trancon", "traffic"].contains(where: { text.contains($0) }), !["reporta", "report"].contains(where: { text.contains($0) }) {
+            engine.announceTraffic()
+            return
+        }
         if ["peaje", "toll"].contains(where: { text.contains($0) }) {
             engine.announceTolls()
             return

@@ -95,7 +95,8 @@ struct LetsGoMapView: View {
             driversContent
             selfContent
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .including([.gasStation, .restaurant, .hotel, .police, .parking])))
+        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .including([.gasStation, .restaurant, .hotel, .police, .parking]),
+                            showsTraffic: store.showTraffic))
         .mapControls { MapScaleView() }
         .onMapCameraChange(frequency: .continuous) { context in
             cameraHeading = context.camera.heading
@@ -108,7 +109,7 @@ struct LetsGoMapView: View {
         // Un color por tramo; el actual queda encima.
         ForEach(Array(engine.legs.reversed())) { leg in
             MapPolyline(leg.route.polyline)
-                .stroke(Color(hex: leg.colorHex), style: StrokeStyle(lineWidth: leg.id == engine.legs.first?.id ? 9 : 7, lineCap: .round, lineJoin: .round))
+                .stroke(Color(hex: leg.colorHex).opacity(store.showTraffic ? 0.6 : 1), style: StrokeStyle(lineWidth: leg.id == engine.legs.first?.id ? 9 : 7, lineCap: .round, lineJoin: .round))
         }
         ForEach(Array(engine.legs.dropLast().enumerated()), id: \.element.id) { index, leg in
             Marker(leg.place.name, monogram: Text("\(index + 1)"), coordinate: leg.place.coordinate)
@@ -309,6 +310,11 @@ struct LetsGoMapView: View {
                 withAnimation { position = .userLocation(followsHeading: true, fallback: .automatic) }
             }
             .accessibilityLabel(Text("Centrar en mi ubicación"))
+            MapRoundButton(symbol: "car.2.fill", tint: store.showTraffic ? Color(hex: "#34C759") : Color.secondary) {
+                store.showTraffic.toggle()
+                show(store.showTraffic ? String(localized: "Tráfico en vivo activado") : String(localized: "Tráfico en vivo desactivado"))
+            }
+            .accessibilityLabel(Text("Tráfico en vivo"))
             MapRoundButton(symbol: "exclamationmark.bubble.fill", tint: Color(hex: "#FF9F0A")) { requireRules(.report) }
                 .accessibilityLabel(Text("Reportar en la vía"))
             MapRoundButton(symbol: "text.bubble.fill", tint: Color(hex: "#5E5CE6")) { requireRules(.chat) }

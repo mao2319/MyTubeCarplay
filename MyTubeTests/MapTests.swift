@@ -454,3 +454,15 @@ final class SpeedCameraTests: XCTestCase {
         XCTAssertEqual(repeated.count, near.count, "Una cámara en ambas fuentes cuenta una vez")
     }
 }
+
+@MainActor
+final class TrafficTests: XCTestCase {
+    func testTrafficFactor() {
+        XCTAssertEqual(NavigationEngine.trafficFactor(planned: 600, current: 900), 1.5)
+        XCTAssertEqual(NavigationEngine.trafficFactor(planned: 600, current: 60_000), 5)
+        XCTAssertEqual(NavigationEngine.trafficFactor(planned: 600, current: 1), 0.5)
+        XCTAssertEqual(NavigationEngine.trafficFactor(planned: 0, current: 900), 1)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("map-\(UUID().uuidString)")
+        XCTAssertTrue(MapStore(directory: dir).showTraffic, "El tráfico viene activado")
+    }
+}

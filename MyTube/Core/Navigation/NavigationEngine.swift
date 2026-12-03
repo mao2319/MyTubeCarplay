@@ -58,6 +58,11 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var legColors: [UUID: Int] = [:]
     /// Descarta cálculos de ruta que quedaron viejos.
     private var routeRequest = 0
+    /// Tiempo real con tráfico ÷ tiempo previsto al calcular la ruta.
+    private var trafficFactor = 1.0
+    private var lastTrafficCheck = Date.distantPast
+    private var checkingTraffic = false
+    static let trafficInterval: TimeInterval = 180
 
     var language: GameLanguage { GameLanguage.current }
     var isNavigating: Bool { route != nil }
@@ -186,6 +191,28 @@ final class NavigationEngine: NSObject, ObservableObject {
         await calculateRoute(announce: false)
     }
 
+    /// "¿Cómo está el tráfico?": consulta el tiempo actual hasta el próximo punto de la ruta.
+    func announceTraffic() {
+        guard let target = routeTarget, let route else {
+            say(language.t("Inicia una ruta y te digo cómo está el tráfico.", "Start a route and I'll tell you about traffic."))
+            return
+        }
+        let averageSpeed = route.distance / max(route.expectedTravelTime, 1)
+        Task { [weak self] in
+            guard let self else { return }
+            guard let fresh = await self.estimate(to: target) else {
+                self.say(self.language.t("No pude consultar el tráfico ahora.", "I couldn't check traffic right now."))
+                return
+            }
+            let minutes = max(1, Int(fresh.time / 60))
+            let extra = Int((fresh.time - fresh.distance / max(averageSpeed, 1)) / 60)
+            let state = extra >= 5 ? self.language.t("Hay demoras de unos \(extra) minutos.", "There are delays of about \(extra) minutes.")
+                                   : self.language.t("Sin demoras nuevas.", "No new delays.")
+            self.say(self.language.t("Faltan unos \(minutes) minutos a \(target.name) con el tráfico actual. \(state)",
+                                     "About \(minutes) minutes to \(target.name) in current traffic. \(state)"))
+        }
+    }
+
     /// "¿Cuántos peajes hay?"
     func announceTolls() {
         say(TollBook.spoken(tolls, unknown: hasUnknownTolls, language))
@@ -232,6 +259,8 @@ final class NavigationEngine: NSObject, ObservableObject {
         guard let current = fresh.first?.route else { return }
         legs = fresh
         route = current
+        trafficFactor = 1
+        lastTrafficCheck = Date()
         stepIndex = current.steps.firstIndex { !$0.instructions.isEmpty } ?? 0
         announcedStep = (-1, -1)
         offRouteCount = 0
@@ -319,6 +348,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         collectNearby(newLocation)
         if isNavigating {
             updateProgress()
+            checkTraffic()
         } else if routeTarget != nil, !isCalculating, restored {
             // Ruta guardada: se recalcula al tener la primera posición.
             restored = false
@@ -386,7 +416,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         let laterLegs = legs.dropFirst()
         remainingDistance = distance + rest + laterLegs.reduce(0) { $0 + $1.route.distance }
         let averageSpeed = route.distance / max(route.expectedTravelTime, 1)
-        eta = Date().addingTimeInterval((distance + rest) / max(averageSpeed, 1) + laterLegs.reduce(0) { $0 + $1.route.expectedTravelTime })
+        eta = Date().addingTimeInterval((distance + rest) / max(averageSpeed, 1) * trafficFactor + laterLegs.reduce(0) { $0 + $1.route.expectedTravelTime })
 
         announceStep(index: stepIndex, instruction: step.instructions, distance: distance)
 
@@ -422,6 +452,42 @@ final class NavigationEngine: NSObject, ObservableObject {
         } else {
             offRouteCount = 0
         }
+    }
+
+    // MARK: - Tráfico
+
+    /// Cada 3 minutos pide a Apple el tiempo actual con tráfico del tramo. Si se demora bastante más,
+    /// avisa y vuelve a calcular la ruta por si hay una mejor.
+    private func checkTraffic() {
+        guard store.showTraffic, !checkingTraffic, !isCalculating, let target = routeTarget, let route, let remaining = remainingDistance,
+              Date().timeIntervalSince(lastTrafficCheck) > Self.trafficInterval else { return }
+        lastTrafficCheck = Date()
+        let laterDistance = legs.dropFirst().reduce(0) { $0 + $1.route.distance }
+        let legDistance = max(0, remaining - laterDistance)
+        let planned = legDistance / max(route.distance / max(route.expectedTravelTime, 1), 1)
+        guard planned > 120 else { return }
+        let request = routeRequest
+        let previous = trafficFactor
+        checkingTraffic = true
+        Task { [weak self] in
+            let fresh = await self?.estimate(to: target)
+            guard let self else { return }
+            self.checkingTraffic = false
+            guard let fresh, request == self.routeRequest else { return }
+            self.trafficFactor = Self.trafficFactor(planned: planned, current: fresh.time)
+            let extra = planned * (self.trafficFactor - previous)
+            guard extra >= 300 else { return }
+            let minutes = Int((extra / 60).rounded())
+            self.say(self.language.t("Hay más tráfico: unos \(minutes) minutos más. Busco la mejor ruta.",
+                                     "Traffic is heavier: about \(minutes) more minutes. Looking for the best route."))
+            await self.calculateRoute(announce: false, onlyCurrentLeg: true)
+        }
+    }
+
+    /// Entre 0,5 y 5, para que un dato raro no descuadre la llegada.
+    nonisolated static func trafficFactor(planned: TimeInterval, current: TimeInterval) -> Double {
+        guard planned > 0, current > 0 else { return 1 }
+        return min(5, max(0.5, current / planned))
     }
 
     /// Avisos a 500 m, 150 m y al llegar al giro.

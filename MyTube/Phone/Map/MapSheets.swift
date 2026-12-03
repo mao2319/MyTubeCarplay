@@ -526,6 +526,11 @@ struct MapSettingsSheet: View {
                 Text("Di «Go», «Hey Go» o «Lets Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
             }
             Section {
+                Toggle("Tráfico en vivo", isOn: $store.showTraffic)
+            } footer: {
+                Text("Colorea las vías según el tráfico de Apple Maps, ajusta la hora de llegada y busca otra ruta si hay demoras. Necesita internet y no está disponible en todas las zonas.")
+            }
+            Section {
                 Toggle("Avisar cámaras de velocidad", isOn: $store.cameraAlerts)
                 Toggle("Avisar semáforos", isOn: $store.trafficLightAlerts)
             } header: {
