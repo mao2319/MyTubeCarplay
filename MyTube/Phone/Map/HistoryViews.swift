@@ -39,7 +39,9 @@ struct TripDetailView: View {
 
     private var start: CLLocationCoordinate2D { .init(latitude: trip.startLatitude, longitude: trip.startLongitude) }
 
+    /// El destino que se buscaba; si el viaje no tenía destino, donde terminó.
     private var end: SavedPlace? {
+        if let planned = trip.plannedPlace { return planned }
         guard let latitude = trip.endLatitude, let longitude = trip.endLongitude else { return nil }
         return SavedPlace(name: trip.endName ?? String(localized: "Destino"), address: "", coordinate: .init(latitude: latitude, longitude: longitude))
     }
@@ -60,6 +62,10 @@ struct TripDetailView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 TripRow(trip: trip)
+                if trip.arrived == false, trip.plannedPlace != nil, let stoppedAt = trip.endName {
+                    Label("Terminaste antes de llegar, en \(stoppedAt).", systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(Color.secondary)
+                }
                 if let route {
                     Text("Hoy serían \(RouteOptions.duration(route.expectedTravelTime)) y \(store.unit.short(route.distance)) entre esos puntos.")
                         .font(.footnote).foregroundStyle(Color.secondary)
@@ -161,7 +167,7 @@ struct ReportHistoryRow: View {
             icon
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline).foregroundStyle(Color.primary).lineLimit(2)
-                Text("\(pin.authorAvatar) \(pin.authorName) · \(pin.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                Text("\(DriverAvatar.emoji(pin.authorAvatar)) \(pin.authorName) · \(pin.createdAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(Color.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -180,6 +186,8 @@ struct ReportHistoryRow: View {
     private var icon: some View {
         if pin.incident == .help {
             HelpIcon(subtype: pin.subtype, size: 40)
+        } else if pin.kind == .incident, let incident = pin.incident {
+            ReportIcon(kind: incident, size: 40)
         } else {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .bold))

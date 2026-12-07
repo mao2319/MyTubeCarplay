@@ -1,0 +1,67 @@
+{
+ "version": 1,
+ "cities": [
+  {
+   "n": "Bogotá",
+   "lat": 4.6533,
+   "lng": -74.0836,
+   "r": 28,
+   "start": "06:00",
+   "end": "21:00",
+   "mode": "parity",
+   "odd": [
+    6,
+    7,
+    8,
+    9,
+    0
+   ],
+   "even": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "veh": [
+    "car"
+   ],
+   "src": "Secretaría Distrital de Movilidad, diciembre de 2026: lunes a viernes de 6 a. m. a 9 p. m.; días impares circulan 1-5, días pares 6-0."
+  },
+  {
+   "n": "Medellín",
+   "lat": 6.2476,
+   "lng": -75.5658,
+   "r": 22,
+   "start": "05:00",
+   "end": "20:00",
+   "mode": "weekday",
+   "mon": [
+    5,
+    8
+   ],
+   "tue": [
+    1,
+    4
+   ],
+   "wed": [
+    0,
+    2
+   ],
+   "thu": [
+    3,
+    6
+   ],
+   "fri": [
+    7,
+    9
+   ],
+   "veh": [
+    "car",
+    "moto"
+   ],
+   "motoDigit": "first",
+   "src": "Decreto 1720211767 de 2026 (2.º semestre, desde el 3 de agosto). Verificar dígito de motos en el decreto."
+  }
+ ]
+}

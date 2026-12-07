@@ -34,6 +34,7 @@ enum KnowledgeBase {
         case "ispy": return (try? decoder.decode(ISpyFile.self, from: data))?.things.isEmpty == false
         case "jokes": return (try? decoder.decode(JokeFile.self, from: data))?.jokes.isEmpty == false
         case "audiobooks": return (try? decoder.decode(AudiobookFile.self, from: data))?.books.isEmpty == false
+        case "picoyplaca": return (try? decoder.decode(PicoFile.self, from: data))?.cities.isEmpty == false
         case "tolls": return (try? decoder.decode(TollFile.self, from: data))?.tolls.isEmpty == false
         default: return false
         }
@@ -167,6 +168,15 @@ enum KnowledgeBase {
             .filter { $0.l == language.rawValue && $0.id.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil }
             .map { Audiobook(id: $0.id, title: $0.t, author: $0.a, emoji: $0.e) }
     }
+
+    // MARK: - Pico y placa (se administra en el portal)
+
+    private struct PicoFile: Decodable {
+        let version: Int
+        let cities: [PicoYPlacaCity]
+    }
+
+    static var picoYPlaca: [PicoYPlacaCity] { load("picoyplaca", as: PicoFile.self)?.cities ?? [] }
 
     // MARK: - Peajes (Lets Go Map)
 

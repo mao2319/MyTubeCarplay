@@ -111,10 +111,21 @@ final class ExpenseStore: ObservableObject {
         amount.formatted(.currency(code: currency).precision(.fractionLength(0...2)))
     }
 
+    /// Para la voz: "diecinueve mil pesos".
+    static func spoken(_ amount: Double, _ lang: GameLanguage) -> String {
+        let words = NumberWords.spoken(amount, lang)
+        switch currency {
+        case "COP", "MXN", "ARS", "CLP": return words + lang.t(" pesos", " pesos")
+        case "USD": return words + lang.t(" dólares", " dollars")
+        case "EUR": return words + " euros"
+        default: return words + " " + currency
+        }
+    }
+
     static func summary(_ list: [Expense], _ lang: GameLanguage) -> String {
         guard !list.isEmpty else { return lang.t("No hay gastos registrados.", "There are no expenses.") }
-        let total = format(list.reduce(0) { $0 + $1.amount })
-        let items = list.reversed().prefix(8).map { "\($0.concept), \(format($0.amount))" }.joined(separator: "; ")
+        let total = spoken(list.reduce(0) { $0 + $1.amount }, lang)
+        let items = list.reversed().prefix(8).map { "\($0.concept), \(spoken($0.amount, lang))" }.joined(separator: "; ")
         let count = list.count == 1 ? lang.t("un gasto", "one expense") : lang.t("\(list.count) gastos", "\(list.count) expenses")
         return lang.t("Registraste \(count) por \(total): \(items).", "You logged \(count) for \(total): \(items).")
     }
@@ -208,14 +219,14 @@ enum ExpenseAssistant {
         switch command {
         case .add(let concept, let category, let amount):
             store.add(Expense(concept: concept, category: category, amount: amount, tripId: trip))
-            return lang.t("Registré \(concept) por \(ExpenseStore.format(amount)).", "Logged \(concept) for \(ExpenseStore.format(amount)).")
+            return lang.t("Registré \(concept) por \(ExpenseStore.spoken(amount, lang)).", "Logged \(concept) for \(ExpenseStore.spoken(amount, lang)).")
         case .missingAmount:
             return lang.t("No entendí el valor. Dilo así: registra peaje de Chinauta por 16.100 pesos.",
                           "I didn't get the amount. Say it like this: log toll for 16,100 pesos.")
         case .deleteLast:
             guard let last = store.expenses.first else { return lang.t("No hay gastos registrados.", "There are no expenses.") }
             store.delete(last.id)
-            return lang.t("Eliminé \(last.concept) por \(ExpenseStore.format(last.amount)).", "Deleted \(last.concept) for \(ExpenseStore.format(last.amount)).")
+            return lang.t("Eliminé \(last.concept) por \(ExpenseStore.spoken(last.amount, lang)).", "Deleted \(last.concept) for \(ExpenseStore.spoken(last.amount, lang)).")
         case .summary:
             if let trip { return ExpenseStore.summary(store.ofTrip(trip), lang) }
             let month = store.expenses.filter { Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .month) }

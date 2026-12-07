@@ -93,6 +93,12 @@ struct DriverProfile: Codable, Equatable {
     var avatar: String
     var vehicle: VehicleKind
     var colorHex: String
+    /// Placa y marca: solo se guardan en este iPhone (pico y placa), no se comparten.
+    var plate: String?
+    var brand: String?
+
+    /// Avatares 3D de conductor ("f:man"); los emojis siguen sirviendo.
+    static let driverAvatars = ["man", "woman", "person", "beard", "curly", "red", "curlyman", "blonde", "white", "bald", "older", "turban"]
 
     static let avatars = ["😎", "🤠", "😀", "🧑‍🚀", "👩‍✈️", "🧑‍✈️", "🦸", "🦸‍♀️", "🧙", "🥷", "👨‍🔧", "👩‍🔧",
                           "🐶", "🐱", "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🤖", "👽", "👻", "🎃"]
@@ -214,6 +220,17 @@ struct TripRecord: Codable, Identifiable, Equatable {
     var coins = 0
     var diamonds = 0
     var vehicle: VehicleKind = .car
+    /// Destino que se buscaba (aunque el viaje termine antes de llegar).
+    var plannedName: String?
+    var plannedLatitude: Double?
+    var plannedLongitude: Double?
+    /// Llegó al destino.
+    var arrived: Bool?
+
+    var plannedPlace: SavedPlace? {
+        guard let plannedLatitude, let plannedLongitude else { return nil }
+        return SavedPlace(name: plannedName ?? String(localized: "Destino"), address: "", coordinate: .init(latitude: plannedLatitude, longitude: plannedLongitude))
+    }
 
     var duration: TimeInterval { (endedAt ?? Date()).timeIntervalSince(startedAt) }
 
@@ -241,7 +258,7 @@ struct Wallet: Codable, Equatable {
 // MARK: - Reportes en la vía (inspirados en las categorías habituales de apps de tráfico)
 
 enum IncidentKind: String, CaseIterable, Identifiable, Codable {
-    case traffic, police, accident, hazard, weather, camera, closure, roadside, help
+    case traffic, police, accident, hazard, weather, camera, closure, roadside, help, suspicious, trafficLight
     var id: String { rawValue }
 
     var title: String {
@@ -255,6 +272,8 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .closure: String(localized: "Vía cerrada")
         case .roadside: String(localized: "Ayuda en la vía")
         case .help: String(localized: "Necesita ayuda")
+        case .suspicious: String(localized: "Persona sospechosa")
+        case .trafficLight: String(localized: "Semáforo")
         }
     }
 
@@ -269,6 +288,8 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .closure: "xmark.octagon.fill"
         case .roadside: "wrench.and.screwdriver.fill"
         case .help: "sos"
+        case .suspicious: "person.fill.questionmark"
+        case .trafficLight: "light.beacon.max.fill"
         }
     }
 
@@ -283,6 +304,8 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .closure: "#D7261E"
         case .roadside: "#34C759"
         case .help: "#FF3B30"
+        case .suspicious: "#1C1C1E"
+        case .trafficLight: "#FF9F0A"
         }
     }
 
@@ -303,6 +326,9 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .help: [("flatTire", String(localized: "Estoy pinchado")), ("stranded", String(localized: "Estoy varado")), ("battery", String(localized: "Sin batería")),
                      ("noStart", String(localized: "No prende")), ("noFuel", String(localized: "Sin gasolina")), ("overheated", String(localized: "Recalentado")),
                      ("medical", String(localized: "Emergencia médica")), ("other", String(localized: "Otra ayuda"))]
+        case .suspicious: [("person", String(localized: "Persona sospechosa")), ("robbery", String(localized: "Robo en la zona")),
+                           ("motorbike", String(localized: "Moto sospechosa")), ("trafficLightRobbery", String(localized: "Atracos en semáforo"))]
+        case .trafficLight: [("off", String(localized: "Apagado")), ("blinking", String(localized: "Intermitente")), ("broken", String(localized: "Dañado"))]
         }
     }
 
@@ -348,7 +374,7 @@ struct MapPin: Codable, Identifiable, Equatable {
     }
 
     /// Otros conductores pueden responder con texto o voz.
-    var allowsReplies: Bool { kind != .incident || incident == .help }
+    var allowsReplies: Bool { true }
 
     var minutesLeft: Int { max(0, Int(expiresAt.timeIntervalSinceNow / 60)) }
 }
@@ -524,5 +550,23 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
             (.police, ["policia", "police", "cai"]),
         ]
         return table.first { entry in entry.1.contains { t.contains($0) } }?.0
+    }
+}
+
+/// Avatar del conductor: 3D ("f:man") o emoji.
+enum DriverAvatar {
+    static func isImage(_ avatar: String) -> Bool { avatar.hasPrefix("f:") }
+
+    /// Para textos ("👨 Puma22"): los avatares 3D se muestran con un emoji parecido.
+    static func emoji(_ avatar: String) -> String {
+        guard isImage(avatar) else { return avatar }
+        switch avatar.dropFirst(2) {
+        case "woman", "curly", "red", "blonde": return "👩"
+        case "older": return "🧓"
+        case "turban": return "👳‍♀️"
+        case "beard": return "🧔"
+        case "person": return "🧑"
+        default: return "👨"
+        }
     }
 }

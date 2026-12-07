@@ -25,9 +25,9 @@ enum RouteOptions {
     }
 
     /// Principal, alternativas y sin peajes, de la más rápida a la más lenta.
-    static func load(from origin: CLLocationCoordinate2D, to place: SavedPlace, vehicle: VehicleKind) async -> [RouteOption] {
-        async let usual = directions(from: origin, to: place, avoidTolls: false)
-        async let tollFree = directions(from: origin, to: place, avoidTolls: true)
+    static func load(from origin: CLLocationCoordinate2D, to place: SavedPlace, vehicle: VehicleKind, mode: TravelMode = .car) async -> [RouteOption] {
+        async let usual = directions(from: origin, to: place, avoidTolls: false, mode: mode)
+        async let tollFree = mode == .walk ? [] : directions(from: origin, to: place, avoidTolls: true, mode: mode)
         let candidates: [(MKRoute, Bool)] = await usual.map { ($0, false) } + tollFree.map { ($0, true) }
         let book = KnowledgeBase.tolls
         var result: [RouteOption] = []
@@ -45,14 +45,41 @@ enum RouteOptions {
         return Array(result.sorted { $0.time < $1.time }.prefix(limit))
     }
 
-    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool) async -> [MKRoute] {
+    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool, mode: TravelMode) async -> [MKRoute] {
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: origin))
         request.destination = place.mapItem
-        request.transportType = .automobile
+        request.transportType = mode == .walk ? .walking : .automobile
         request.requestsAlternateRoutes = !avoidTolls
         if avoidTolls { request.tollPreference = .avoid }
         return (try? await MKDirections(request: request).calculate().routes) ?? []
+    }
+
+    /// Tiempo estimado en bicicleta o transporte público (la ruta se ve en Apple Maps).
+    static func estimate(from origin: CLLocationCoordinate2D, to place: SavedPlace, mode: TravelMode) async -> TimeInterval? {
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: origin))
+        request.destination = place.mapItem
+        // Apple no da tiempos de bicicleta a otras apps: se estima con la ruta a pie (unas 3,5 veces más rápida).
+        request.transportType = mode == .transit ? .transit : .walking
+        guard let response = try? await MKDirections(request: request).calculateETA() else { return nil }
+        return mode == .bike ? response.expectedTravelTime / 3.5 : response.expectedTravelTime
+    }
+
+    /// Abre la ruta en Apple Maps (bicicleta, TransMilenio, SITP, metro…).
+    @MainActor
+    static func openInMaps(_ place: SavedPlace, mode: TravelMode) {
+        place.mapItem.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: mode.appleMapsMode])
+    }
+
+    /// Enlace para compartir un destino (abre Apple Maps en iPhone y Google Maps en otros teléfonos por web).
+    static func shareURL(_ place: SavedPlace) -> URL {
+        var components = URLComponents(string: "https://maps.apple.com/")!
+        components.queryItems = [
+            URLQueryItem(name: "daddr", value: String(format: "%.6f,%.6f", locale: Locale(identifier: "en_US_POSIX"), place.latitude, place.longitude)),
+            URLQueryItem(name: "q", value: place.name),
+        ]
+        return components.url!
     }
 
     /// "1 h 25 min"

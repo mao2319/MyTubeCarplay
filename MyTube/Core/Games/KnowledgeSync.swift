@@ -25,7 +25,7 @@ final class KnowledgeSync: ObservableObject {
         return URL(string: "https://capitalgames.vercel.app/api/letsgo/knowledge")!
     }
 
-    nonisolated static let files = ["trivia", "millionaire", "hangman", "genie", "animals", "films", "ispy", "jokes", "audiobooks", "tolls"]
+    nonisolated static let files = ["trivia", "millionaire", "hangman", "genie", "animals", "films", "ispy", "jokes", "audiobooks", "tolls", "picoyplaca"]
     nonisolated static let interval: TimeInterval = 12 * 3600
 
     @Published private(set) var lastSync: Date?

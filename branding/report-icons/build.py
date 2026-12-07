@@ -1,0 +1,117 @@
+"""Iconos de reportes y avatares de conductor.
+- Microsoft Fluent Emoji 3D (licencia MIT) cuando existe.
+- Propios (estilo 3D parecido) cuando no: persona sospechosa con antifaz y cámara de velocidad.
+Uso: python build.py  (requiere Edge y Pillow)."""
+import io, json, pathlib, subprocess, urllib.parse
+from PIL import Image
+
+HERE = pathlib.Path(__file__).parent
+ROOT = HERE.parent.parent / "MyTube/Resources/Assets.xcassets"
+EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+FLUENT = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"
+
+REPORTS = {
+    "traffic": "Automobile/3D/automobile_3d.png",
+    "police": "Police officer/Default/3D/police_officer_3d_default.png",
+    "accident": "Collision/3D/collision_3d.png",
+    "hazard": "Warning/3D/warning_3d.png",
+    "weather": "Cloud with rain/3D/cloud_with_rain_3d.png",
+    "closure": "No entry/3D/no_entry_3d.png",
+    "roadside": "Hammer and wrench/3D/hammer_and_wrench_3d.png",
+    "trafficLight": "Vertical traffic light/3D/vertical_traffic_light_3d.png",
+    "help": "Sos button/3D/sos_button_3d.png",
+    "star": "Glowing star/3D/glowing_star_3d.png",
+}
+AVATARS = {
+    "man": "Man", "woman": "Woman", "person": "Person", "beard": "Man beard", "curly": "Woman curly hair",
+    "red": "Woman red hair", "curlyman": "Man curly hair", "blonde": "Woman blonde hair", "white": "Man white hair",
+    "bald": "Man bald", "older": "Older person", "turban": "Woman wearing turban",
+}
+
+SVG = {
+    # Persona con gorra y antifaz negro.
+    "suspicious": """
+<defs>
+ <radialGradient id="skin" cx=".42" cy=".35" r=".75"><stop offset="0" stop-color="#FFD9B3"/><stop offset=".7" stop-color="#F2B27C"/><stop offset="1" stop-color="#C98352"/></radialGradient>
+ <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6170"/><stop offset="1" stop-color="#1F232B"/></linearGradient>
+ <linearGradient id="mask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B3F4A"/><stop offset="1" stop-color="#0B0C10"/></linearGradient>
+ <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A5060"/><stop offset="1" stop-color="#14161C"/></linearGradient>
+ <filter id="sh"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".35"/></filter>
+</defs>
+<g filter="url(#sh)">
+ <path d="M150 960 Q160 700 512 660 Q864 700 874 960Z" fill="url(#hood)"/>
+ <circle cx="512" cy="470" r="250" fill="url(#skin)"/>
+ <path d="M262 420 Q270 190 512 180 Q754 190 762 420 Q640 360 512 360 Q384 360 262 420Z" fill="url(#cap)"/>
+ <path d="M300 440 Q512 400 724 440 L744 470 Q512 440 280 470Z" fill="#2A2E37"/>
+ <path d="M272 470 Q512 420 752 470 Q760 560 690 580 Q600 600 560 540 Q512 520 464 540 Q424 600 334 580 Q264 560 272 470Z" fill="url(#mask)"/>
+ <ellipse cx="404" cy="510" rx="56" ry="30" fill="#F4F4F6"/><circle cx="414" cy="512" r="20" fill="#20232B"/>
+ <ellipse cx="620" cy="510" rx="56" ry="30" fill="#F4F4F6"/><circle cx="630" cy="512" r="20" fill="#20232B"/>
+ <path d="M440 640 Q512 610 584 640" fill="none" stroke="#9A5B33" stroke-width="16" stroke-linecap="round"/>
+ <path d="M300 300 Q360 240 470 230" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="18" stroke-linecap="round"/>
+</g>""",
+    # Cámara de velocidad en poste con flash y velocímetro.
+    "camera": """
+<defs>
+ <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset=".55" stop-color="#F5B400"/><stop offset="1" stop-color="#B87900"/></linearGradient>
+ <linearGradient id="pole" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6B7180"/><stop offset=".5" stop-color="#C9CED8"/><stop offset="1" stop-color="#5A606D"/></linearGradient>
+ <radialGradient id="lens" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#7FD3FF"/><stop offset=".45" stop-color="#1D3E6E"/><stop offset="1" stop-color="#05070C"/></radialGradient>
+ <linearGradient id="dial" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DADDE4"/></linearGradient>
+ <filter id="sh"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#000" flood-opacity=".35"/></filter>
+</defs>
+<g filter="url(#sh)">
+ <rect x="476" y="560" width="72" height="400" rx="20" fill="url(#pole)"/>
+ <rect x="372" y="930" width="280" height="50" rx="25" fill="#4B505C"/>
+ <rect x="170" y="250" width="560" height="330" rx="70" fill="url(#body)"/>
+ <path d="M730 330 L860 280 L860 530 L730 480Z" fill="#E5A300"/>
+ <rect x="170" y="250" width="560" height="80" rx="40" fill="#fff" fill-opacity=".22"/>
+ <circle cx="560" cy="415" r="112" fill="#2A2E37"/><circle cx="560" cy="415" r="86" fill="url(#lens)"/>
+ <circle cx="530" cy="385" r="22" fill="#fff" fill-opacity=".75"/>
+ <circle cx="300" cy="415" r="92" fill="url(#dial)" stroke="#E53935" stroke-width="22"/>
+ <path d="M240 445 A70 70 0 0 1 360 445" fill="none" stroke="#9AA1AE" stroke-width="10" stroke-linecap="round"/>
+ <path d="M300 430 L345 375" stroke="#E53935" stroke-width="14" stroke-linecap="round"/>
+ <circle cx="300" cy="430" r="14" fill="#2A2E37"/>
+ <path d="M820 170 L870 110 M870 230 L950 210 M760 150 L760 80" stroke="#FFE27A" stroke-width="26" stroke-linecap="round"/>
+</g>""",
+}
+
+
+def save(name, image, folder):
+    target = ROOT / folder
+    target.mkdir(exist_ok=True)
+    (target / "Contents.json").write_text('{"info":{"author":"xcode","version":1}}')
+    image = image.convert("RGBA")
+    image.thumbnail((256, 256), Image.LANCZOS)
+    d = target / f"{name}.imageset"
+    d.mkdir(exist_ok=True)
+    image.save(d / f"{name}.png", optimize=True)
+    (d / "Contents.json").write_text(json.dumps({"images": [{"filename": f"{name}.png", "idiom": "universal"}], "info": {"author": "xcode", "version": 1}}))
+
+
+def fluent(path):
+    data = subprocess.run(["curl", "-sfL", FLUENT + urllib.parse.quote(path)], capture_output=True, check=True).stdout
+    return Image.open(io.BytesIO(data))
+
+
+def render(body):
+    page = HERE / "_t.html"
+    shot = HERE / "_t.png"
+    page.write_text(f'<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="512" height="512">{body}</svg>', encoding="utf-8")
+    subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--default-background-color=00000000",
+                    "--window-size=512,512", f"--screenshot={shot}", page.as_uri()], check=True, capture_output=True, timeout=90)
+    image = Image.open(shot).convert("RGBA")
+    page.unlink()
+    shot.unlink()
+    return image
+
+
+if __name__ == "__main__":
+    for key, path in REPORTS.items():
+        save(f"report-{key}", fluent(path), "ReportIcons")
+    for key, body in SVG.items():
+        image = render(body)
+        image.save(HERE / f"{key}.png")
+        save(f"report-{key}", image, "ReportIcons")
+    for key, name in AVATARS.items():
+        file = name.lower().replace(" ", "_")
+        save(f"avatar-{key}", fluent(f"{name}/Default/3D/{file}_3d_default.png"), "DriverAvatars")
+    print("ok")

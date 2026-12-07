@@ -74,11 +74,11 @@ final class CommunityAnnouncer {
             let lang = GameLanguage.current
             LetsGoCloud.shared.lastThread = message.pinId
             if let body = message.body {
-                NavigationEngine.shared.say(lang.t("\(message.authorName) respondió: \(body)", "\(message.authorName) replied: \(body)"))
+                NavigationEngine.shared.say(lang.t("\(message.authorName) respondió: \(body)", "\(message.authorName) replied: \(body)"), .social)
             } else {
-                NavigationEngine.shared.say(lang.t("\(message.authorName) respondió con una nota de voz.", "\(message.authorName) replied with a voice note."))
+                NavigationEngine.shared.say(lang.t("\(message.authorName) respondió con una nota de voz.", "\(message.authorName) replied with a voice note."), .social)
                 // En el chat abierto la escucha quien la toque.
-                if MapStore.shared.autoPlayAudio, LetsGoCloud.shared.watchedHelp != message.pinId {
+                if MapStore.shared.autoPlayAudio, MapStore.shared.voiceMode == .all, LetsGoCloud.shared.watchedHelp != message.pinId {
                     Task {
                         try? await Task.sleep(for: .seconds(3))
                         await CommunityAnnouncer.shared.play(message)
@@ -89,7 +89,7 @@ final class CommunityAnnouncer {
         LetsGoCloud.shared.onGreeting = { greeting in
             let lang = GameLanguage.current
             let text = Greeting.options.first { $0.emoji == greeting.emoji }.map { lang.t($0.es, $0.en) } ?? greeting.emoji
-            NavigationEngine.shared.say(lang.t("\(greeting.fromName) te saluda: \(text)", "\(greeting.fromName) says: \(text)"))
+            NavigationEngine.shared.say(lang.t("\(greeting.fromName) te saluda: \(text)", "\(greeting.fromName) says: \(text)"), .social)
         }
     }
 
@@ -125,17 +125,17 @@ final class CommunityAnnouncer {
                 let what = kind.subtypeTitle(pin.subtype)?.lowercased() ?? ""
                 let urgent = pin.urgent == true ? lang.t(" urgente", " urgently") : ""
                 engine.say(lang.t("\(pin.authorName) necesita ayuda\(urgent) a \(distance): \(what). Toca SOS en el mapa para escribirle.",
-                                  "\(pin.authorName) needs help\(urgent), \(distance) away: \(what). Tap SOS on the map to message them."))
+                                  "\(pin.authorName) needs help\(urgent), \(distance) away: \(what). Tap SOS on the map to message them."), .alert)
                 return
             }
             engine.say(lang.t("Atención: \(kind.spokenName(pin.subtype, language: lang)) reportado a \(distance).",
-                              "Heads up: \(kind.spokenName(pin.subtype, language: lang)) reported \(distance) away."))
+                              "Heads up: \(kind.spokenName(pin.subtype, language: lang)) reported \(distance) away."), .alert)
         case .chat:
             engine.say(lang.t("Mensaje de \(pin.authorName) a \(distance): \(pin.body ?? "")",
-                              "Message from \(pin.authorName), \(distance) away: \(pin.body ?? "")"))
+                              "Message from \(pin.authorName), \(distance) away: \(pin.body ?? "")"), .social)
         case .audio:
-            engine.say(lang.t("Nota de voz de \(pin.authorName) a \(distance).", "Voice note from \(pin.authorName), \(distance) away."))
-            if MapStore.shared.autoPlayAudio { await play(pin) }
+            engine.say(lang.t("Nota de voz de \(pin.authorName) a \(distance).", "Voice note from \(pin.authorName), \(distance) away."), .social)
+            if MapStore.shared.autoPlayAudio, MapStore.shared.voiceMode == .all { await play(pin) }
         }
     }
 

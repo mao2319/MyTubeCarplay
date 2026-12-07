@@ -1,3 +1,4 @@
+import Combine
 import MapKit
 import SwiftUI
 
@@ -17,6 +18,8 @@ struct LetsGoMapView: View {
     /// Avisos que el conductor quitó deslizando.
     @State private var dismissedInstruction: String?
     @State private var dismissedHelp: UUID?
+    /// Para el modo día/noche automático.
+    @State private var clock = Date()
     @StateObject private var recorder = AudioNoteRecorder()
     @Environment(\.dismiss) private var dismiss
 
@@ -54,6 +57,8 @@ struct LetsGoMapView: View {
             overlays
         }
         .animation(.easeInOut(duration: 1), value: rainIntensity)
+        .environment(\.colorScheme, store.appearance.isNight(at: clock) ? .dark : .light)
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { clock = $0 }
         .mapScope(mapScope)
         .onAppear {
             engine.start()
@@ -347,12 +352,32 @@ struct LetsGoMapView: View {
             }
             Spacer()
             HStack(alignment: .bottom) {
-                Speedometer(speed: store.unit.speed(engine.speed), unit: store.unit.speedLabel)
+                VStack(alignment: .leading, spacing: 10) {
+                    if !following, !isCar {
+                        Button {
+                            following = true
+                            follow()
+                        } label: {
+                            Label("Centrar", systemImage: "location.north.line.fill")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Color.primary)
+                                .padding(.horizontal, 14)
+                                .frame(height: 42)
+                                .liquidGlass(in: Capsule())
+                        }
+                        .transition(.scale.combined(with: .opacity))
+                    }
+                    speedometer
+                }
+                .animation(.spring(duration: 0.3), value: following)
                 Spacer()
                 if !isCar { sideButtons }
             }
             if !isCar {
-                if engine.showsOptions {
+                if engine.destination != nil, !store.travelMode.routesInApp {
+                    ExternalRouteCard(engine: engine)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if engine.showsOptions {
                     RouteOptionsCard(engine: engine) { engine.showsOptions = false }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
@@ -395,8 +420,10 @@ struct LetsGoMapView: View {
                 MapRoundButton(symbol: "xmark") { dismiss() }
                     .accessibilityLabel(Text("Cerrar"))
             }
-            if remote.config.rewards.enabled {
-                WalletChip(coins: store.wallet.coins, diamonds: store.wallet.diamonds)
+            ViewThatFits(in: .horizontal) {
+                headerInfo(time: true, weather: true)
+                headerInfo(time: true, weather: false)
+                headerInfo(time: false, weather: false)
             }
             Spacer(minLength: 0)
             if cloud.isConfigured {
@@ -415,6 +442,19 @@ struct LetsGoMapView: View {
         .padding(.top, 6)
     }
 
+    private var speedometer: some View {
+        Speedometer(speed: store.unit.speed(engine.speed), unit: store.unit.speedLabel)
+    }
+
+    private func headerInfo(time: Bool, weather showsWeather: Bool) -> some View {
+        HStack(spacing: 6) {
+            HeaderInfo(weather: weather.report, showsTime: time, showsWeather: showsWeather) { if !isCar { sheet = .calendar } }
+            if remote.config.rewards.enabled {
+                WalletChip(coins: store.wallet.coins, diamonds: store.wallet.diamonds)
+            }
+        }
+    }
+
     /// Debajo de la cabecera: palabra clave (efecto Siri) al centro y brújula a la derecha.
     private var belowHeader: some View {
         ZStack {
@@ -423,9 +463,6 @@ struct LetsGoMapView: View {
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
             HStack {
-                Button { if !isCar { sheet = .calendar } } label: { TodayTile() }
-                    .buttonStyle(PressableStyle())
-                if let report = weather.report { WeatherChip(report: report) }
                 Spacer()
                 MapCompass(scope: mapScope)
                     .mapControlVisibility(.visible)
@@ -453,10 +490,7 @@ struct LetsGoMapView: View {
     private var sideContent: some View {
         VStack(spacing: 3) {
             MapLabeledButton(title: "Ayuda") { openHelp() } icon: { HelpIcon(size: 30) }
-            MapLabeledButton(title: "Centrar") {
-                following = true
-                follow()
-            } icon: { sideSymbol("location.north.line.fill") }
+            voiceMenu
             mapTypeMenu
             MapLabeledButton(title: "Tráfico") {
                 store.showTraffic.toggle()
@@ -476,6 +510,18 @@ struct LetsGoMapView: View {
         .padding(.top, 8)
         .padding(.bottom, 14)
         .padding(.horizontal, 6)
+    }
+
+    /// Qué dice la voz (como Waze).
+    private var voiceMenu: some View {
+        Menu {
+            Picker("Voz", selection: $store.voiceMode) {
+                ForEach(VoiceMode.allCases) { mode in Label(mode.title, systemImage: mode.symbol).tag(mode) }
+            }
+        } label: {
+            MapButtonLabel(title: "Voz") { sideSymbol(store.voiceMode.symbol, store.voiceMode == .off ? Color(hex: "#FF453A") : Color.primary) }
+        }
+        .accessibilityLabel(Text("Voz: \(store.voiceMode.title)"))
     }
 
     /// Tipo de mapa y vista 2D/3D.
@@ -1010,8 +1056,13 @@ struct PinMarker: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                Circle().fill(color).frame(width: 40, height: 40)
-                Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                Circle().fill(.white).frame(width: 42, height: 42)
+                    .overlay(Circle().strokeBorder(color, lineWidth: 3))
+                if pin.kind == .incident, let incident = pin.incident {
+                    ReportIcon(kind: incident, size: 30)
+                } else {
+                    Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(color)
+                }
             }
             .overlay(alignment: .topTrailing) {
                 Text("\(pin.minutesLeft)′")

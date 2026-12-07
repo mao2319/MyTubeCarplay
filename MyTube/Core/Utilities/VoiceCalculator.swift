@@ -84,11 +84,6 @@ enum VoiceCalculator {
 
     private static let words: [String: String] = [
         "mas": "+", "plus": "+", "menos": "-", "minus": "-", "por": "*", "times": "*", "x": "*", "entre": "/", "over": "/",
-        "cero": "0", "uno": "1", "un": "1", "una": "1", "dos": "2", "tres": "3", "cuatro": "4", "cinco": "5", "seis": "6", "siete": "7",
-        "ocho": "8", "nueve": "9", "diez": "10", "once": "11", "doce": "12", "trece": "13", "catorce": "14", "quince": "15",
-        "veinte": "20", "treinta": "30", "cuarenta": "40", "cincuenta": "50", "cien": "100", "mil": "1000",
-        "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
-        "ten": "10", "eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "hundred": "100",
     ]
 
     static func tokenize(_ spoken: String, language: GameLanguage) -> [Token]? {
@@ -99,6 +94,11 @@ enum VoiceCalculator {
         for (phrase, symbol) in phrases {
             text = text.replacingOccurrences(of: " \(phrase) ", with: " \(symbol) ")
         }
+        // "1 000 000" o "1 000" dichos con espacios: un solo número.
+        while let range = text.range(of: #"(\d)[\s\u{00A0}\u{202F}](\d{3})(?!\d)"#, options: .regularExpression) {
+            let piece = String(text[range])
+            text.replaceSubrange(range, with: piece.filter(\.isNumber))
+        }
         for (symbol, plain) in [("×", "*"), ("÷", "/"), ("−", "-"), ("–", "-")] {
             text = text.replacingOccurrences(of: symbol, with: plain)
         }
@@ -106,7 +106,26 @@ enum VoiceCalculator {
             text = text.replacingOccurrences(of: symbol, with: " \(symbol) ")
         }
         var tokens: [Token] = []
+        var pending: [String] = []
+        func flushNumber() -> Bool {
+            guard !pending.isEmpty else { return true }
+            defer { pending = [] }
+            if pending.count == 1, let value = number(pending[0], language: language) {
+                tokens.append(.number(value))
+                return true
+            }
+            let parts = pending.map { number($0, language: language).map { String($0) } ?? $0 }
+            guard let value = NumberWords.value(of: parts) else { return false }
+            tokens.append(.number(value))
+            return true
+        }
         for piece in text.split(separator: " ").map(String.init) {
+            // "dos millones quinientos mil", "2 millones", "veinte y cinco": se juntan en un número.
+            if NumberWords.isNumberWord(piece) || number(piece, language: language) != nil || (piece == "y" && !pending.isEmpty) {
+                pending.append(piece)
+                continue
+            }
+            guard flushNumber() else { return nil }
             switch words[piece] ?? piece {
             case "+": tokens.append(.add)
             case "-": tokens.append(.subtract)
@@ -119,11 +138,11 @@ enum VoiceCalculator {
             case "(": tokens.append(.open)
             case ")": tokens.append(.close)
             case "el", "la", "de", "y", "a", "the", "and", "of": continue
-            case let other:
-                guard let value = number(other, language: language) else { return nil }
-                tokens.append(.number(value))
+            default:
+                return nil
             }
         }
+        guard flushNumber() else { return nil }
         return tokens
     }
 
@@ -131,14 +150,19 @@ enum VoiceCalculator {
     static func number(_ text: String, language: GameLanguage) -> Double? {
         let clean = text.trimmingCharacters(in: CharacterSet(charactersIn: ".,"))
         guard !clean.isEmpty, clean.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == "." || $0 == ",") }) else { return nil }
-        let grouping = language == .es ? "." : ","
-        let decimal = language == .es ? "," : "."
-        let grouped = "^[0-9]{1,3}(\\\(grouping)[0-9]{3})+(\\\(decimal)[0-9]+)?$"
-        var plain = clean
-        if clean.range(of: grouped, options: .regularExpression) != nil {
-            plain = plain.replacingOccurrences(of: grouping, with: "")
+        // Miles con punto o coma ("1.000.000", "1,000,000") y un decimal final opcional ("1.000,5").
+        if clean.range(of: #"^[0-9]{1,3}([.,][0-9]{3})+$"#, options: .regularExpression) != nil {
+            return Double(clean.filter(\.isNumber))
         }
-        return Double(plain.replacingOccurrences(of: ",", with: "."))
+        if clean.range(of: #"^[0-9]{1,3}([.,][0-9]{3})+[.,][0-9]{1,2}$"#, options: .regularExpression) != nil,
+           let separator = clean.lastIndex(where: { $0 == "." || $0 == "," }) {
+            let whole = clean[..<separator].filter(\.isNumber)
+            let fraction = clean[clean.index(after: separator)...]
+            return Double("\(whole).\(fraction)")
+        }
+        let separators = clean.filter { $0 == "." || $0 == "," }.count
+        guard separators <= 1 else { return nil }
+        return Double(clean.replacingOccurrences(of: ",", with: "."))
     }
 
     // MARK: - Cálculo (respeta el orden de las operaciones)

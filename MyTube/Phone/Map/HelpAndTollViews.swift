@@ -222,6 +222,9 @@ struct HelpChatSheet: View {
                 headerIcon
                 VStack(alignment: .leading, spacing: 2) {
                     Text(headerTitle).font(.headline)
+                    if pin.kind == .incident, !isHelp {
+                        Text("\(DriverAvatar.emoji(pin.authorAvatar)) \(pin.authorName)\(starsSuffix(pin.authorId))").font(.caption).foregroundStyle(Color.secondary)
+                    }
                     if isHelp, let body = pin.body { Text(body).font(.subheadline) }
                     if !isMine, let distance = NavigationEngine.shared.distance(to: pin.coordinate) {
                         Text("A \(store.unit.short(distance)) · quedan \(pin.minutesLeft) min").font(.caption).foregroundStyle(Color.secondary)
@@ -237,6 +240,27 @@ struct HelpChatSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color(hex: "#BF5AF2"))
+            }
+            if !isMine, pin.kind == .incident, !isHelp {
+                HStack(spacing: 10) {
+                    Button { Task { await cloud.vote(pin, stillThere: true); show(String(localized: "¡Gracias por confirmar!")) } } label: {
+                        Label("Sigue ahí", systemImage: "hand.thumbsup.fill").frame(maxWidth: .infinity)
+                    }
+                    Button { Task { await cloud.vote(pin, stillThere: false); show(String(localized: "¡Gracias! Lo quitaremos si otros lo confirman")) } } label: {
+                        Label("Ya no está", systemImage: "hand.thumbsdown.fill").frame(maxWidth: .infinity)
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
+            if isMine, isHelp, !helpers.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Envía una estrella a quien te ayudó").font(.caption.weight(.semibold)).foregroundStyle(Color.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(helpers, id: \.authorId) { helper in starButton(helper.authorId, helper.authorName) }
+                        }
+                    }
+                }
             }
             if isMine {
                 Button { confirmClose = true } label: {
@@ -255,8 +279,45 @@ struct HelpChatSheet: View {
         .background(.regularMaterial)
     }
 
+    private func starsSuffix(_ driver: UUID) -> String {
+        guard let stars = cloud.driverStars[driver], stars > 0 else { return "" }
+        return " · ⭐ \(stars)"
+    }
+
+    /// Quienes respondieron en la ayuda (sin repetir).
+    private var helpers: [HelpMessage] {
+        var seen = Set<UUID>()
+        return messages.filter { $0.authorId != cloud.userId && seen.insert($0.authorId).inserted }
+    }
+
+    private func starButton(_ driver: UUID, _ name: String) -> some View {
+        let given = cloud.givenStars.contains(LetsGoCloud.starKey(driver, pin.id))
+        return Button {
+            Task {
+                do {
+                    try await cloud.giveStar(to: driver, for: pin.id)
+                    show(String(localized: "Estrella enviada a \(name)"))
+                } catch {
+                    errorText = error.localizedDescription
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image("report-star").resizable().scaledToFit().frame(width: 22, height: 22)
+                Text(name).lineLimit(1)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .background(Color(hex: "#FFD60A").opacity(given ? 0.5 : 0.2), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(given)
+    }
+
     private var screenTitle: String {
         if isHelp { return isMine ? String(localized: "Mi solicitud de ayuda") : String(localized: "\(pin.authorName) necesita ayuda") }
+        if pin.kind == .incident { return pin.incident?.title ?? String(localized: "Reporte") }
         return pin.kind == .audio ? String(localized: "Nota de voz") : String(localized: "Mensaje")
     }
 
@@ -265,8 +326,11 @@ struct HelpChatSheet: View {
             let what = IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title
             return pin.urgent == true ? what + " · " + String(localized: "urgente") : what
         }
+        if pin.kind == .incident, let incident = pin.incident {
+            return [incident.title, incident.subtypeTitle(pin.subtype)].compactMap { $0 }.joined(separator: " · ")
+        }
         if let body = pin.body { return body }
-        return "\(pin.authorAvatar) \(pin.authorName)"
+        return "\(DriverAvatar.emoji(pin.authorAvatar)) \(pin.authorName)"
     }
 
     @ViewBuilder
@@ -274,7 +338,11 @@ struct HelpChatSheet: View {
         if isHelp {
             HelpIcon(subtype: pin.subtype, size: 48)
         } else {
-            Text(pin.authorAvatar).font(.system(size: 36)).frame(width: 48, height: 48)
+            if pin.kind == .incident, let incident = pin.incident {
+                ReportIcon(kind: incident, size: 48)
+            } else {
+                DriverAvatarView(avatar: pin.authorAvatar, size: 48)
+            }
         }
     }
 
@@ -314,7 +382,7 @@ struct HelpChatSheet: View {
         return HStack {
             if mine { Spacer(minLength: 50) }
             VStack(alignment: .leading, spacing: 2) {
-                if !mine { Text("\(message.authorAvatar) \(message.authorName)").font(.caption.weight(.semibold)).foregroundStyle(Color.secondary) }
+                if !mine { Text("\(DriverAvatar.emoji(message.authorAvatar)) \(message.authorName)\(starsSuffix(message.authorId))").font(.caption.weight(.semibold)).foregroundStyle(Color.secondary) }
                 if let body = message.body { Text(body).foregroundStyle(mine ? Color.white : Color.primary) }
                 if message.audioPath != nil {
                     Button { Task { await CommunityAnnouncer.shared.play(message) } } label: {
@@ -335,6 +403,11 @@ struct HelpChatSheet: View {
             .background(mine ? Color(hex: "#0A84FF") : Color.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contextMenu {
                 if !mine {
+                    if isMine, isHelp, !cloud.givenStars.contains(LetsGoCloud.starKey(message.authorId, pin.id)) {
+                        Button {
+                            Task { try? await cloud.giveStar(to: message.authorId, for: pin.id) }
+                        } label: { Label("Dar estrella a \(message.authorName)", systemImage: "star.fill") }
+                    }
                     Button("Reportar mensaje", role: .destructive) {
                         Task { await cloud.reportHelpMessage(message) }
                     }
@@ -454,6 +527,24 @@ struct RouteStrip: View {
         if !engine.legs.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    if let place = engine.destination {
+                        ShareLink(item: RouteOptions.shareURL(place), message: Text(ShareText.route(place, eta: engine.eta))) {
+                            Label("Compartir", systemImage: "square.and.arrow.up")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.primary)
+                                .padding(.horizontal, 14)
+                                .frame(height: 38)
+                                .liquidGlass(in: Capsule())
+                        }
+                        Button { Task { await engine.cancelRoute() } } label: {
+                            Label("Quitar ruta", systemImage: "xmark")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.primary)
+                                .padding(.horizontal, 14)
+                                .frame(height: 38)
+                                .liquidGlass(in: Capsule())
+                        }
+                    }
                     Button { Task { await openOptions() } } label: {
                         Label("Rutas", systemImage: "arrow.triangle.branch")
                             .font(.subheadline.weight(.semibold))

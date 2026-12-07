@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 
 /// Datos locales de Lets Go Map (en este iPhone): perfil, ajustes, Hogar, favoritos, historial y billetera.
 @MainActor
@@ -24,6 +25,12 @@ final class MapStore: ObservableObject {
     @Published var trafficLightAlerts: Bool { didSet { save(trafficLightAlerts, "trafficLightAlerts") } }
     /// Vista inclinada detrás del vehículo (3D) o desde arriba (2D).
     @Published var map3D: Bool { didSet { save(map3D, "map3D") } }
+    /// Qué dice la voz del mapa (como Waze).
+    @Published var voiceMode: VoiceMode { didSet { save(voiceMode, "voiceMode") } }
+    /// Día, noche o según la hora.
+    @Published var appearance: MapAppearance { didSet { save(appearance, "appearance") } }
+    /// Carro, moto, a pie, bicicleta o transporte público.
+    @Published var travelMode: TravelMode { didSet { save(travelMode, "travelMode") } }
     /// Estándar, híbrido o satélite.
     @Published var mapType: MapType { didSet { save(mapType, "mapType") } }
     /// Gotas sutiles en el mapa cuando llueve.
@@ -56,6 +63,9 @@ final class MapStore: ObservableObject {
         handsFree = Self.read(Bool.self, "handsFree", in: base) ?? true
         cameraAlerts = Self.read(Bool.self, "cameraAlerts", in: base) ?? true
         trafficLightAlerts = Self.read(Bool.self, "trafficLightAlerts", in: base) ?? false
+        voiceMode = Self.read(VoiceMode.self, "voiceMode", in: base) ?? .all
+        appearance = Self.read(MapAppearance.self, "appearance", in: base) ?? .automatic
+        travelMode = Self.read(TravelMode.self, "travelMode", in: base) ?? .car
         mapType = Self.read(MapType.self, "mapType", in: base) ?? .standard
         rainEffect = Self.read(Bool.self, "rainEffect", in: base) ?? true
         map3D = Self.read(Bool.self, "map3D", in: base) ?? true
@@ -176,6 +186,124 @@ enum MapType: String, Codable, CaseIterable, Identifiable {
         case .muted: "map.fill"
         case .hybrid: "globe.americas"
         case .satellite: "globe.americas.fill"
+        }
+    }
+}
+
+enum VoiceMode: String, Codable, CaseIterable, Identifiable {
+    /// Indicaciones, alertas, comunidad y respuestas.
+    case all
+    /// Indicaciones de la ruta y alertas de la vía (cámaras, reportes, ayuda).
+    case alerts
+    /// Silencio: solo responde cuando le hablas.
+    case off
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: String(localized: "Todo")
+        case .alerts: String(localized: "Solo alertas")
+        case .off: String(localized: "Silencio")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .all: "speaker.wave.3.fill"
+        case .alerts: "speaker.wave.1.fill"
+        case .off: "speaker.slash.fill"
+        }
+    }
+
+    func allows(_ kind: SpeechKind) -> Bool {
+        switch self {
+        case .all: true
+        case .alerts: kind != .social && kind != .info
+        case .off: kind == .requested
+        }
+    }
+}
+
+/// Para qué habla la voz.
+enum SpeechKind {
+    /// Indicaciones de la ruta.
+    case navigation
+    /// Cámaras, reportes y ayuda cerca.
+    case alert
+    /// Mensajes, notas de voz, saludos y estrellas.
+    case social
+    /// Resúmenes y novedades.
+    case info
+    /// Respuesta a algo que el conductor pidió.
+    case requested
+}
+
+enum MapAppearance: String, Codable, CaseIterable, Identifiable {
+    case automatic, day, night
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: String(localized: "Automático (según la hora)")
+        case .day: String(localized: "Día")
+        case .night: String(localized: "Noche")
+        }
+    }
+
+    /// Automático: noche de 6 p. m. a 6 a. m.
+    func isNight(at date: Date = Date()) -> Bool {
+        switch self {
+        case .day: return false
+        case .night: return true
+        case .automatic:
+            let hour = Calendar.current.component(.hour, from: date)
+            return hour >= 18 || hour < 6
+        }
+    }
+}
+
+enum TravelMode: String, Codable, CaseIterable, Identifiable {
+    case car, moto, walk, bike, transit
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .car: String(localized: "Carro")
+        case .moto: String(localized: "Moto")
+        case .walk: String(localized: "A pie")
+        case .bike: String(localized: "Bicicleta")
+        case .transit: String(localized: "Transporte público")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .car: "car.fill"
+        case .moto: "motorcycle"
+        case .walk: "figure.walk"
+        case .bike: "bicycle"
+        case .transit: "bus.fill"
+        }
+    }
+
+    /// Apple calcula la ruta dentro de la app para carro, moto y a pie.
+    var routesInApp: Bool { self == .car || self == .moto || self == .walk }
+
+    var transportType: MKDirectionsTransportType {
+        switch self {
+        case .walk: .walking
+        case .transit: .transit
+        default: .automobile
+        }
+    }
+
+    /// Bicicleta y transporte público (TransMilenio, SITP, metro…) se abren en Apple Maps.
+    var appleMapsMode: String {
+        switch self {
+        case .bike: MKLaunchOptionsDirectionsModeCycling
+        case .transit: MKLaunchOptionsDirectionsModeTransit
+        case .walk: MKLaunchOptionsDirectionsModeWalking
+        default: MKLaunchOptionsDirectionsModeDriving
         }
     }
 }

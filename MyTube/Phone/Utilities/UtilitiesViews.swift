@@ -337,7 +337,7 @@ final class CalculatorModel: ObservableObject {
             return
         }
         if ["repetir", "repite", "repeat"].contains(text) {
-            await voice.speak(display)
+            await voice.speak(result.map { NumberWords.spoken($0, lang) } ?? display)
             return
         }
         guard VoiceCalculator.isOperation(heard, language: lang) else {
@@ -345,7 +345,11 @@ final class CalculatorModel: ObservableObject {
             return
         }
         expression = heard
-        if calculate() { await voice.speak(lang.t("Es \(display)", "It's \(display)")) } else { await voice.speak(message) }
+        if calculate(), let result {
+            await voice.speak(lang.t("Es ", "It's ") + NumberWords.spoken(result, lang))
+        } else {
+            await voice.speak(message)
+        }
     }
 
     @discardableResult

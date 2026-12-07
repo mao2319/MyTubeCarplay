@@ -110,7 +110,7 @@ final class LetsGoMapTests: XCTestCase {
 @MainActor
 final class MapAssistantTests: XCTestCase {
     func testWakeWord() {
-        XCTAssertEqual(MapAssistant.wakeCommand("Lets Go, llévame a casa"), "llevame a casa")
+        XCTAssertEqual(MapAssistant.wakeCommand("Lets Go, llévame a casa"), "llévame a casa")
         XCTAssertEqual(MapAssistant.wakeCommand("oye lets go"), "")
         XCTAssertNil(MapAssistant.wakeCommand("vamos a la casa"))
     }
@@ -593,5 +593,115 @@ final class ReplyTests: XCTestCase {
         }
         let json = [pin("chat", "null"), pin("audio", "null"), pin("incident", "\"help\""), pin("incident", "\"police\"")].joined(separator: ",")
         XCTAssertEqual(try LetsGoCloud.decodePins(Data("[\(json)]".utf8)).map(\.allowsReplies), [true, true, true, false])
+    }
+}
+
+@MainActor
+final class DecemberUpdatesTests: XCTestCase {
+    private var bogota: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Bogota")!
+        return calendar
+    }
+
+    private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date {
+        bogota.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+    }
+
+    func testWakeKeepsNumbersForExpenses() {
+        XCTAssertEqual(MapAssistant.wakeCommand("Go, registra peaje de Chinauta por 19.000 pesos"), "registra peaje de Chinauta por 19.000 pesos")
+        XCTAssertEqual(MapAssistant.wakeCommand("Let's go, take me home"), "take me home")
+        XCTAssertEqual(MapAssistant.wakeCommand("Gol, llévame a casa"), "llévame a casa")
+        XCTAssertNil(MapAssistant.wakeCommand("ganamos el gol"))
+        let command = MapAssistant.wakeCommand("Go, registra peaje de Chinauta por 19.000 pesos") ?? ""
+        XCTAssertEqual(ExpenseCommand.parse(command, .es), .add(concept: "Peaje de chinauta", category: .toll, amount: 19_000))
+    }
+
+    func testCalculatorBigNumbersAndWords() {
+        func es(_ text: String) -> Double? { VoiceCalculator.evaluate(text, language: .es) }
+        XCTAssertEqual(es("1.000.000 por 3"), 3_000_000)
+        XCTAssertEqual(es("1,000,000 más 1"), 1_000_001)
+        XCTAssertEqual(es("1 000 000 entre 4"), 250_000)
+        XCTAssertEqual(es("dos millones quinientos mil más uno"), 2_500_001)
+        XCTAssertEqual(es("2 millones por 2"), 4_000_000)
+        XCTAssertEqual(es("veinticinco mil menos mil"), 24_000)
+        XCTAssertEqual(es("1.250.000,5 más 0,5"), 1_250_001)
+        XCTAssertEqual(es("dos por tres"), 6)
+        XCTAssertEqual(VoiceCalculator.evaluate("two million plus one", language: .en), 2_000_001)
+        XCTAssertEqual(NumberWords.value(of: ["un", "millon", "doscientos", "mil"]), 1_200_000)
+        XCTAssertEqual(NumberWords.spoken(1_000, .es), "mil")
+        XCTAssertFalse(NumberWords.spoken(1_000, .es).contains("punto"))
+    }
+
+    func testColombianHolidays() {
+        let holidays = ColombiaHolidays.dates(2026, calendar: bogota)
+        for (m, d) in [(1, 12), (3, 23), (4, 2), (4, 3), (5, 18), (6, 8), (6, 15), (6, 29), (8, 17), (10, 12), (11, 2), (11, 16), (12, 8), (12, 25)] {
+            XCTAssertTrue(holidays.contains { bogota.isDate($0, inSameDayAs: day(2026, m, d)) }, "\(m)/\(d)")
+        }
+        XCTAssertFalse(ColombiaHolidays.isHoliday(day(2026, 12, 7), calendar: bogota))
+    }
+
+    func testPicoYPlaca() throws {
+        let data = try Data(contentsOf: try XCTUnwrap(Bundle.main.url(forResource: "picoyplaca", withExtension: "json", subdirectory: "Knowledge")
+            ?? Bundle.main.url(forResource: "picoyplaca", withExtension: "json")))
+        struct File: Decodable { let cities: [PicoYPlacaCity] }
+        let cities = try JSONDecoder().decode(File.self, from: data).cities
+        let bogota = try XCTUnwrap(PicoYPlaca.city(near: .init(latitude: 4.65, longitude: -74.08), in: cities))
+        XCTAssertEqual(bogota.n, "Bogotá")
+        // Lunes 7 de diciembre de 2026 (impar): no circulan 6 a 0.
+        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC126", vehicle: .car, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC123", vehicle: .car, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
+        // Viernes 18 (par): no circulan 1 a 5.
+        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC123", vehicle: .car, city: bogota, on: day(2026, 12, 18), calendar: self.bogota))
+        // Festivo, fin de semana, moto y taxi: no aplica.
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", vehicle: .car, city: bogota, on: day(2026, 12, 8), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", vehicle: .car, city: bogota, on: day(2026, 12, 12), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC12F", vehicle: .motorcycle, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", vehicle: .taxi, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
+        let medellin = try XCTUnwrap(PicoYPlaca.city(near: .init(latitude: 6.25, longitude: -75.57), in: cities))
+        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC125", vehicle: .car, city: medellin, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.city(near: .init(latitude: 10.4, longitude: -75.5), in: cities), "Cartagena no tiene reglas cargadas")
+    }
+
+    func testVoiceModes() {
+        XCTAssertTrue(VoiceMode.all.allows(.social))
+        XCTAssertFalse(VoiceMode.alerts.allows(.social))
+        XCTAssertTrue(VoiceMode.alerts.allows(.navigation))
+        XCTAssertTrue(VoiceMode.alerts.allows(.alert))
+        XCTAssertFalse(VoiceMode.off.allows(.navigation))
+        XCTAssertTrue(VoiceMode.off.allows(.requested))
+    }
+
+    func testDayNight() {
+        XCTAssertTrue(MapAppearance.automatic.isNight(at: day(2026, 12, 7, 20)))
+        XCTAssertFalse(MapAppearance.automatic.isNight(at: day(2026, 12, 7, 10)))
+        XCTAssertTrue(MapAppearance.night.isNight(at: day(2026, 12, 7, 10)))
+    }
+
+    func testPlannedDestinationKept() throws {
+        var trip = TripRecord(startedAt: Date(), startName: "Bogotá", startLatitude: 4.6, startLongitude: -74.08)
+        trip.plannedName = "Melgar"
+        trip.plannedLatitude = 4.2
+        trip.plannedLongitude = -74.64
+        trip.arrived = false
+        trip.endName = "Fusagasugá"
+        let decoded = try JSONDecoder().decode(TripRecord.self, from: JSONEncoder().encode(trip))
+        XCTAssertEqual(decoded.plannedPlace?.name, "Melgar")
+        XCTAssertEqual(decoded.arrived, false)
+        let old = #"{"id":"11111111-1111-1111-1111-111111111111","startedAt":0,"startName":"A","startLatitude":0,"startLongitude":0}"#
+        XCTAssertNil(try JSONDecoder().decode(TripRecord.self, from: Data(old.utf8)).plannedPlace)
+    }
+
+    func testReportIconsAndAvatars() {
+        for kind in IncidentKind.allCases { XCTAssertNotNil(UIImage(named: "report-\(kind.rawValue)"), kind.rawValue) }
+        for avatar in DriverProfile.driverAvatars { XCTAssertNotNil(UIImage(named: "avatar-\(avatar)"), avatar) }
+        XCTAssertEqual(DriverAvatar.emoji("f:woman"), "👩")
+        XCTAssertEqual(DriverAvatar.emoji("🦊"), "🦊")
+        XCTAssertNotNil(UIImage(named: "report-star"))
+    }
+
+    func testShareURL() {
+        let url = RouteOptions.shareURL(SavedPlace(name: "Melgar", address: "", coordinate: .init(latitude: 4.2047, longitude: -74.6416)))
+        XCTAssertTrue(url.absoluteString.contains("daddr=4.204700,-74.641600"), url.absoluteString)
     }
 }

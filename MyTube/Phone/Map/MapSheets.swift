@@ -112,7 +112,7 @@ struct ReportSheet: View {
             ForEach(kind.subtypes, id: \.id) { subtype in
                 Button { send(kind, subtype.id) } label: {
                     HStack {
-                        Image(systemName: kind.symbol).foregroundStyle(Color(hex: kind.colorHex))
+                        ReportIcon(kind: kind, size: 30)
                         Text(subtype.title).font(.headline)
                         Spacer()
                         Image(systemName: "paperplane.fill").foregroundStyle(.secondary)
@@ -150,12 +150,10 @@ struct IncidentTile: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 64, height: 64)
-                .background(Color(hex: kind.colorHex).gradient, in: Circle())
-            Text(kind.title).font(.footnote.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+            ReportIcon(kind: kind, size: 52)
+                .frame(width: 68, height: 68)
+                .background(Color(hex: kind.colorHex).opacity(0.14), in: Circle())
+            Text(kind.title).font(.footnote.weight(.semibold)).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
         }
     }
 }
@@ -418,7 +416,7 @@ struct TripRow: View {
             HStack {
                 Image(uiImage: Vehicle3D.showcaseImage(for: trip.vehicle, colorHex: trip.vehicle.defaultColor, size: 40))
                     .resizable().frame(width: 32, height: 32)
-                Text("\(trip.startName) → \(trip.endName ?? "…")").font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text("\(trip.startName) → \(trip.plannedName ?? trip.endName ?? "…")").font(.subheadline.weight(.semibold)).lineLimit(1)
             }
             HStack(spacing: 12) {
                 Label(trip.startedAt.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
@@ -497,23 +495,48 @@ struct GarageSheet: View {
     }
 
     private var driverSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Conductor").font(.headline)
+            NavigationLink { AccountView() } label: {
+                HStack(spacing: 12) {
+                    DriverAvatarView(avatar: store.profile.avatar, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(LetsGoCloud.shared.email ?? String(localized: "Asocia tu correo")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                        Label("\(LetsGoCloud.shared.myStars) estrellas", systemImage: "star.fill").font(.caption).foregroundStyle(Color(hex: "#E0A800"))
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.secondary)
+                }
+                .padding(12)
+                .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
             TextField("Apodo", text: $store.profile.nickname)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: store.profile.nickname) { _, value in
                     if value.count > 20 { store.profile.nickname = String(value.prefix(20)) }
                 }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
-                ForEach(DriverProfile.avatars, id: \.self) { avatar in
-                    Text(avatar)
-                        .font(.system(size: 30))
-                        .frame(width: 40, height: 40)
+            Text("Avatar").font(.subheadline.weight(.semibold))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 8) {
+                ForEach(DriverProfile.driverAvatars.map { "f:" + $0 } + DriverProfile.avatars.prefix(12), id: \.self) { avatar in
+                    DriverAvatarView(avatar: avatar, size: 40)
+                        .padding(4)
                         .background(Circle().fill(store.profile.avatar == avatar ? Color.accentColor.opacity(0.25) : .clear))
                         .onTapGesture { store.profile.avatar = avatar }
+                        .accessibilityAddTraits(.isButton)
                 }
             }
-            Text("Tu apodo y avatar los ven otros conductores solo si activas «Mostrarme a otros conductores».")
+            Text("Vehículo").font(.subheadline.weight(.semibold))
+            HStack {
+                TextField("Placa (ABC123)", text: Binding(
+                    get: { store.profile.plate ?? "" },
+                    set: { store.profile.plate = String($0.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(7)) }))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                TextField("Marca", text: Binding(get: { store.profile.brand ?? "" }, set: { store.profile.brand = String($0.prefix(30)) }))
+            }
+            .textFieldStyle(.roundedBorder)
+            PicoYPlacaStatus(profile: store.profile)
+            Text("La placa y la marca solo se guardan en este iPhone para avisarte del pico y placa. Tu apodo, avatar y vehículo los ven otros conductores si activas «Mostrarme a otros conductores».")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -572,6 +595,12 @@ struct MapSettingsSheet: View {
                 Text("Di «Go», «Hey Go» o «Lets Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
             }
             Section {
+                Picker("Voz", selection: $store.voiceMode) {
+                    ForEach(VoiceMode.allCases) { Text($0.title).tag($0) }
+                }
+                Picker("Modo del mapa", selection: $store.appearance) {
+                    ForEach(MapAppearance.allCases) { Text($0.title).tag($0) }
+                }
                 Picker("Tipo de mapa", selection: $store.mapType) {
                     ForEach(MapType.allCases) { Text($0.title).tag($0) }
                 }
@@ -665,7 +694,7 @@ struct PinDetailSheet: View {
                     PinMarker(pin: pin)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.headline)
-                        Text("\(pin.authorAvatar) \(pin.authorName) · quedan \(pin.minutesLeft) min").font(.caption).foregroundStyle(.secondary)
+                        Text("\(DriverAvatar.emoji(pin.authorAvatar)) \(pin.authorName) · quedan \(pin.minutesLeft) min").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 if let body = pin.body { Text(body).font(.body) }
@@ -736,11 +765,31 @@ struct DriverSheet: View {
                     Image(uiImage: Vehicle3D.showcaseImage(for: driver.vehicle, colorHex: driver.colorHex, size: 70))
                         .resizable().frame(width: 70, height: 70)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(driver.avatar) \(driver.nickname)").font(.title3.weight(.bold))
+                        Text("\(DriverAvatar.emoji(driver.avatar)) \(driver.nickname)").font(.title3.weight(.bold))
+                        if let stars = LetsGoCloud.shared.driverStars[driver.id], stars > 0 {
+                            Label("\(stars) estrellas de reconocimiento", systemImage: "star.fill").font(.caption).foregroundStyle(Color(hex: "#E0A800"))
+                        }
                         Text(driver.vehicle.title).foregroundStyle(.secondary)
                         Text("\(store.unit.speed(driver.speed)) \(store.unit.speedLabel)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
+            }
+            Section {
+                Button {
+                    Task {
+                        do {
+                            try await LetsGoCloud.shared.giveStar(to: driver.id, for: nil)
+                            show(String(localized: "Estrella enviada a \(driver.nickname)"))
+                        } catch {
+                            show(error.localizedDescription)
+                        }
+                    }
+                    dismiss()
+                } label: {
+                    Label { Text("Enviar una estrella de reconocimiento") } icon: { Image("report-star").resizable().scaledToFit() }
+                }
+            } footer: {
+                Text("Para agradecer a quien te ayudó en la vía.")
             }
             Section("Enviar saludo") {
                 ForEach(Greeting.options, id: \.emoji) { option in

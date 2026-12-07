@@ -25,6 +25,13 @@ final class LetsGoCloud: ObservableObject {
     /// Mi solicitud de ayuda activa.
     var myHelp: MapPin? { pins.first { $0.incident == .help && $0.authorId == userId && $0.expiresAt > Date() } }
     var onHelpMessage: ((HelpMessage) -> Void)?
+    /// Correo asociado (nil = cuenta anónima).
+    @Published private(set) var email: String?
+    @Published private(set) var myStars = 0
+    /// Estrellas de otros conductores (para mostrarlas junto a su apodo).
+    @Published private(set) var driverStars: [UUID: Int] = [:]
+    /// Estrellas que ya di en esta sesión ("conductor:ayuda").
+    @Published private(set) var givenStars = Set<String>()
     /// Última conversación anunciada: "Go, responde voy en camino".
     var lastThread: UUID?
     /// Conversaciones en las que respondí (para avisar lo nuevo).
@@ -87,6 +94,7 @@ final class LetsGoCloud: ObservableObject {
         do {
             _ = try await token()
             await sendPendingClose()
+            if email == nil, myStars == 0 { await refreshAccount(); await refreshMyStars() }
             // Si falla publicar la posición, igual se cargan los reportes.
             if MapStore.shared.shareLocation { try? await publishPosition(location) }
             try await refresh(around: location.coordinate)
@@ -102,7 +110,9 @@ final class LetsGoCloud: ObservableObject {
 
     private func handleBroadcast(topic: String, event: String) async {
         guard let location = NavigationEngine.shared.location else { return }
-        if event == "greeting" {
+        if event == "star" {
+            await refreshMyStars(announce: true)
+        } else if event == "greeting" {
             try? await checkGreetings()
         } else if event == "help" {
             await refreshHelpChats()
@@ -181,6 +191,7 @@ final class LetsGoCloud: ObservableObject {
             }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if path.hasPrefix("token"), [400, 401, 403].contains(status) { throw CloudError.sessionExpired }
+            if path.hasPrefix("verify") { throw CloudError.server(String(localized: "El código no es válido o ya venció.")) }
             throw CloudError.server("")
         }
         return try JSONDecoder().decode(AuthResponse.self, from: data)
@@ -226,6 +237,7 @@ final class LetsGoCloud: ObservableObject {
     /// Mensajes de la base en español (los lanza el trigger de moderación y el límite de publicaciones).
     private static func friendly(_ message: String) -> String {
         if message.contains("letsgo_rate_limit") { return String(localized: "Publicaste muchos mensajes seguidos. Espera unos minutos.") }
+        if message.contains("letsgo_stars_once") || message.contains("duplicate key") { return String(localized: "Ya le diste una estrella por esta ayuda.") }
         if message.contains("letsgo_help_active") { return String(localized: "Ya tienes una solicitud de ayuda activa en el mapa.") }
         if message.contains("letsgo_banned") { return String(localized: "Tu cuenta no puede publicar en la comunidad.") }
         if message.contains("letsgo_blocked_words") { return String(localized: "El mensaje tiene palabras no permitidas por las normas de la comunidad.") }
@@ -277,6 +289,7 @@ final class LetsGoCloud: ObservableObject {
         let driversData = try await rest("rest/v1/rpc/letsgo_nearby_drivers", method: "POST", body: body)
         let drivers = (try? Self.decoder.decode([NearbyDriver].self, from: driversData)) ?? []
         nearbyDrivers = drivers.filter { $0.id != userId && !blocked.contains($0.id) }
+        await loadStars(for: nearbyDrivers.map(\.id))
 
         let pinsData = try await rest("rest/v1/letsgo_pins", query: [
             URLQueryItem(name: "select", value: "*"),
@@ -434,6 +447,7 @@ final class LetsGoCloud: ObservableObject {
         ]), let loaded = try? Self.decoder.decode([HelpMessage].self, from: data) else { return }
         let known = helpMessages[pin]
         helpMessages[pin] = loaded.reversed()
+        await loadStars(for: loaded.map(\.authorId))
         // En la primera carga solo se avisan los mensajes recientes (pudo estar cerrado el mapa).
         let blocked = MapStore.shared.blockedDrivers
         let fresh = loaded.filter { message in
@@ -461,6 +475,138 @@ final class LetsGoCloud: ObservableObject {
         try await rest("rest/v1/letsgo_help_messages", method: "POST", body: body, prefer: "return=minimal")
         joinedThreads.insert(pin)
         await loadHelpMessages(pin)
+    }
+
+    // MARK: - Estrellas de reconocimiento
+
+    /// Estrella para quien ayudó (una por conductor y por ayuda).
+    func giveStar(to driver: UUID, for pin: UUID?) async throws {
+        try await syncProfile()
+        var row: [String: Any] = ["to_id": driver.uuidString]
+        if let pin { row["pin_id"] = pin.uuidString }
+        try await rest("rest/v1/letsgo_stars", method: "POST", body: try JSONSerialization.data(withJSONObject: row), prefer: "return=minimal")
+        givenStars.insert(Self.starKey(driver, pin))
+        driverStars[driver, default: 0] += 1
+    }
+
+    static func starKey(_ driver: UUID, _ pin: UUID?) -> String { "\(driver.uuidString):\(pin?.uuidString ?? "")" }
+
+    func loadStars(for ids: [UUID]) async {
+        let missing = Array(Set(ids).subtracting(driverStars.keys).prefix(100))
+        guard !missing.isEmpty else { return }
+        struct Row: Decodable { let id: UUID; let stars: Int }
+        let body = try? JSONSerialization.data(withJSONObject: ["p_ids": missing.map(\.uuidString)])
+        guard let data = try? await rest("rest/v1/rpc/letsgo_driver_stars", method: "POST", body: body),
+              let rows = try? JSONDecoder().decode([Row].self, from: data) else { return }
+        for row in rows { driverStars[row.id] = row.stars }
+    }
+
+    func refreshMyStars(announce: Bool = false) async {
+        guard let userId else { return }
+        struct Row: Decodable { let stars: Int? }
+        guard let data = try? await rest("rest/v1/letsgo_drivers", query: [
+            URLQueryItem(name: "select", value: "stars"), URLQueryItem(name: "id", value: "eq.\(userId.uuidString.lowercased())"),
+        ]), let stars = (try? JSONDecoder().decode([Row].self, from: data))?.first?.stars else { return }
+        if announce, stars > myStars {
+            let lang = GameLanguage.current
+            NavigationEngine.shared.say(lang.t("¡Recibiste una estrella de reconocimiento! Ya tienes \(stars).", "You got a recognition star! You now have \(stars)."), .social)
+        }
+        myStars = stars
+    }
+
+    // MARK: - Cuenta con correo (código de seguridad)
+
+    enum EmailFlow { case link, signIn }
+
+    /// Correo de la sesión actual.
+    func refreshAccount() async {
+        struct User: Decodable { let email: String?; let is_anonymous: Bool? }
+        guard let data = try? await authCall("GET", "user"), let user = try? JSONDecoder().decode(User.self, from: data) else { return }
+        email = (user.email?.isEmpty == false && user.is_anonymous != true) ? user.email : nil
+    }
+
+    /// Envía el código. Si el correo ya tiene cuenta, se inicia sesión en ella (otro iPhone).
+    func requestEmailCode(_ address: String) async throws -> EmailFlow {
+        let email = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard email.range(of: #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#, options: .regularExpression) != nil else {
+            throw CloudError.server(String(localized: "Escribe un correo válido."))
+        }
+        do {
+            _ = try await authCall("PUT", "user", body: ["email": email])
+            return .link
+        } catch CloudError.server(let message) where message.contains("email_exists") || message.contains("already been registered") {
+            _ = try await authCall("POST", "otp", body: ["email": email, "create_user": false], bearer: false)
+            return .signIn
+        }
+    }
+
+    func verifyEmailCode(_ address: String, code: String, flow: EmailFlow) async throws {
+        let email = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let token = code.filter(\.isNumber)
+        let data = try await authCall("POST", "verify", body: ["type": flow == .link ? "email_change" : "email", "email": email, "token": token],
+                                      bearer: flow == .link)
+        if let session = try? JSONDecoder().decode(AuthResponse.self, from: data) { _ = accept(session) }
+        if flow == .signIn {
+            // Otra identidad: se recarga todo y se trae el perfil guardado.
+            pins = []
+            knownPinIds = []
+            helpMessages = [:]
+            driverStars = [:]
+            await restoreProfile()
+        } else {
+            try? await syncProfile()
+        }
+        await refreshAccount()
+        await refreshMyStars()
+    }
+
+    /// Cerrar sesión: el iPhone vuelve a una cuenta anónima nueva.
+    func signOutAccount() {
+        KeychainStore.delete(account: "letsgo.auth")
+        accessToken = nil
+        refreshToken = nil
+        userId = nil
+        email = nil
+        myStars = 0
+        pins = []
+        knownPinIds = []
+        helpMessages = [:]
+    }
+
+    private func restoreProfile() async {
+        guard let userId else { return }
+        struct Row: Decodable { let nickname: String; let avatar: String; let vehicle: String; let color: String; let stars: Int? }
+        guard let data = try? await rest("rest/v1/letsgo_drivers", query: [
+            URLQueryItem(name: "select", value: "nickname,avatar,vehicle,color,stars"), URLQueryItem(name: "id", value: "eq.\(userId.uuidString.lowercased())"),
+        ]), let row = (try? JSONDecoder().decode([Row].self, from: data))?.first else { return }
+        var profile = MapStore.shared.profile
+        profile.nickname = row.nickname
+        profile.avatar = row.avatar
+        profile.vehicle = VehicleKind(rawValue: row.vehicle) ?? profile.vehicle
+        profile.colorHex = row.color
+        MapStore.shared.profile = profile
+        myStars = row.stars ?? 0
+    }
+
+    /// Llamada a Supabase Auth con la sesión actual.
+    private func authCall(_ method: String, _ path: String, body: [String: Any]? = nil, bearer: Bool = true) async throws -> Data {
+        guard let baseURL, let anonKey else { throw CloudError.notConfigured }
+        var request = URLRequest(url: URL(string: "auth/v1/\(path)", relativeTo: baseURL)!)
+        request.httpMethod = method
+        request.setValue(anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if bearer { request.setValue("Bearer \(try await token())", forHTTPHeaderField: "Authorization") }
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) else {
+            let text = String(data: data, encoding: .utf8) ?? ""
+            if path == "verify" { throw CloudError.server(String(localized: "El código no es válido o ya venció.")) }
+            if text.contains("over_email_send_rate_limit") || text.contains("rate limit") {
+                throw CloudError.server(String(localized: "Se enviaron muchos códigos. Espera unos minutos."))
+            }
+            throw CloudError.server(text.contains("email_exists") || text.contains("already been registered") ? "email_exists" : String(localized: "No se pudo enviar el código. Inténtalo de nuevo."))
+        }
+        return data
     }
 
     /// Mis reportes, también los vencidos.

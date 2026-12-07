@@ -48,6 +48,8 @@ final class NavigationEngine: NSObject, ObservableObject {
     @Published private(set) var selectedOption: UUID?
     /// Se están comparando rutas en pantalla.
     @Published var showsOptions = false
+    /// Bicicleta o transporte público: tiempo estimado; la ruta se abre en Apple Maps.
+    @Published private(set) var externalETA: TimeInterval?
     @Published var authorizationDenied = false
 
     private let manager = CLLocationManager()
@@ -127,21 +129,24 @@ final class NavigationEngine: NSObject, ObservableObject {
         if LetsGoCloud.shared.closeMyHelp() {
             showBanner(language.t("Retiré tu solicitud de ayuda del mapa.", "Your help request was removed from the map."))
         }
+        remindPicoYPlaca()
         if let place {
             await navigate(to: place)
         } else {
-            say(language.t("Viaje iniciado. ¡Buen camino!", "Trip started. Have a good drive!"))
+            say(language.t("Viaje iniciado. ¡Buen camino!", "Trip started. Have a good drive!"), .info)
         }
     }
 
-    func endTrip() async {
+    func endTrip(arrived: Bool = false) async {
         guard var current = trip else { return }
         current.endedAt = Date()
+        current.arrived = arrived
         if let last = location {
             current.endLatitude = last.coordinate.latitude
             current.endLongitude = last.coordinate.longitude
             let geocoded = await placeName(last)
-            current.endName = destination?.name ?? geocoded
+            // El destino real solo si llegó; si no, donde terminó (el destino buscado queda aparte).
+            current.endName = arrived ? (destination?.name ?? geocoded) : (geocoded ?? destination?.name)
         }
         store.saveTrip(current)
         store.saveActive(nil)
@@ -151,7 +156,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         if RemoteConfigStore.shared.config.rewards.enabled {
             summary += language.t(" Ganaste \(current.coins) monedas y \(current.diamonds) diamantes.", " You earned \(current.coins) coins and \(current.diamonds) diamonds.")
         }
-        say(summary)
+        say(summary, .info)
         trip = nil
         clearRoute()
         manager.allowsBackgroundLocationUpdates = false
@@ -163,13 +168,53 @@ final class NavigationEngine: NSObject, ObservableObject {
 
     func navigate(to place: SavedPlace) async {
         destination = place
+        guard store.travelMode.routesInApp else {
+            clearGuidance()
+            let mode = store.travelMode
+            if let origin = location { externalETA = await RouteOptions.estimate(from: origin.coordinate, to: place, mode: mode) }
+            return
+        }
+        externalETA = nil
+        if trip != nil { rememberPlanned(place) }
         avoidsTolls = false
         clearOptions()
         if trip == nil {
             await startTrip(to: nil)
         }
+        rememberPlanned(place)
         await calculateRoute(announce: true)
         Task { await self.loadOptions() }
+    }
+
+    /// Solo si hoy aplica a la placa del conductor en la ciudad donde está.
+    private func remindPicoYPlaca() {
+        guard let plate = store.profile.plate, !plate.isEmpty, let location,
+              let city = PicoYPlaca.city(near: location.coordinate),
+              let result = PicoYPlaca.check(plate: plate, vehicle: store.profile.vehicle, city: city), !result.finished else { return }
+        say(PicoYPlaca.reminder(result, language), .alert)
+    }
+
+    private func rememberPlanned(_ place: SavedPlace) {
+        guard var current = trip else { return }
+        current.plannedName = place.name
+        current.plannedLatitude = place.latitude
+        current.plannedLongitude = place.longitude
+        trip = current
+    }
+
+    /// Quitar la ruta sin haber arrancado: si casi no se movió, el viaje no se guarda.
+    func cancelRoute() async {
+        clearRoute()
+        guard let current = trip else { return }
+        if current.distanceMeters < 300 {
+            trip = nil
+            store.saveActive(nil)
+            manager.allowsBackgroundLocationUpdates = false
+            stopIfIdle()
+            say(language.t("Ruta cancelada.", "Route canceled."), .info)
+        } else {
+            say(language.t("Ruta quitada. Sigues en viaje libre.", "Route removed. You're on a free drive."), .info)
+        }
     }
 
     private func clearOptions() {
@@ -182,14 +227,14 @@ final class NavigationEngine: NSObject, ObservableObject {
     func loadOptions() async {
         guard let target = routeTarget, let origin = location, let current = route else { return }
         let request = routeRequest
-        let options = await RouteOptions.load(from: origin.coordinate, to: target, vehicle: store.profile.vehicle)
+        let options = await RouteOptions.load(from: origin.coordinate, to: target, vehicle: vehicleForTolls, mode: store.travelMode)
         guard request == routeRequest, options.count > 1 else { return }
         routeOptions = options
         selectedOption = options.first {
             RouteOptions.isSame(time: $0.time, distance: $0.distance, as: current.expectedTravelTime, distance: current.distance)
         }?.id
         showsOptions = true
-        say(language.t("Hay \(options.count) rutas. Di, por ejemplo, ruta dos o sin peajes.", "There are \(options.count) routes. Say, for example, route two or without tolls."))
+        say(language.t("Hay \(options.count) rutas. Di, por ejemplo, ruta dos o sin peajes.", "There are \(options.count) routes. Say, for example, route two or without tolls."), .info)
     }
 
     func selectOption(_ id: UUID, announce: Bool = false) {
@@ -223,7 +268,23 @@ final class NavigationEngine: NSObject, ObservableObject {
         updateProgress()
     }
 
+    /// Quita la guía en pantalla pero conserva el destino.
+    private func clearGuidance() {
+        routeRequest += 1
+        clearOptions()
+        route = nil
+        legs = []
+        tolls = []
+        hasUnknownTolls = false
+        nextInstruction = nil
+        distanceToNextStep = nil
+        remainingDistance = nil
+        eta = nil
+        collectibles = []
+    }
+
     func clearRoute() {
+        externalETA = nil
         clearOptions()
         avoidsTolls = false
         route = nil
@@ -317,10 +378,10 @@ final class NavigationEngine: NSObject, ObservableObject {
                 fresh.append(legs[index])
                 continue
             }
-            let best = await Self.directions(from: from, to: place, avoidTolls: avoidsTolls)
+            let best = await Self.directions(from: from, to: place, avoidTolls: avoidsTolls, mode: store.travelMode)
             guard request == routeRequest else { return }
             guard let best else {
-                say(language.t("No encontré una ruta hacia \(place.name).", "I couldn't find a route to \(place.name)."))
+                say(language.t("No encontré una ruta hacia \(place.name).", "I couldn't find a route to \(place.name)."), .navigation)
                 if index == 0 { return }
                 break
             }
@@ -338,17 +399,31 @@ final class NavigationEngine: NSObject, ObservableObject {
             var text = language.t("Vamos a \(finalPlace.name): \(store.unit.spoken(distance, language: language)), unos \(minutes) minutos.",
                                   "Heading to \(finalPlace.name): \(store.unit.spoken(distance, language: language)), about \(minutes) minutes.")
             if !tolls.isEmpty || hasUnknownTolls { text += " " + TollBook.spoken(tolls, unknown: hasUnknownTolls, language) }
-            say(text)
+            say(text, .navigation)
         }
     }
 
-    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool) async -> MKRoute? {
+    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool, mode: TravelMode) async -> MKRoute? {
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: origin))
         request.destination = place.mapItem
-        request.transportType = .automobile
+        request.transportType = mode == .walk ? .walking : .automobile
         if avoidTolls { request.tollPreference = .avoid }
         return try? await MKDirections(request: request).calculate().routes.first
+    }
+
+    /// A pie no hay peajes; en moto se paga la tarifa de moto (exenta en Colombia).
+    private var vehicleForTolls: VehicleKind {
+        switch store.travelMode {
+        case .moto, .walk: .motorcycle
+        default: store.profile.vehicle
+        }
+    }
+
+    /// Cambió el tipo de transporte: se recalcula la ruta.
+    func travelModeChanged() async {
+        guard let place = destination else { return }
+        await navigate(to: place)
     }
 
     /// Cada parada conserva su color aunque se agreguen o quiten otras.
@@ -364,7 +439,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         let book = KnowledgeBase.tolls
         var points: [MKMapPoint] = []
         for leg in legs { points += TollBook.points(of: leg.route.polyline) }
-        let vehicle = store.profile.vehicle
+        let vehicle = vehicleForTolls
         tolls = TollBook.tolls(along: points, in: book).map { RouteToll(toll: $0, price: $0.price(for: vehicle)) }
         hasUnknownTolls = tolls.isEmpty && legs.contains { $0.route.hasTolls }
     }
@@ -493,7 +568,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         // Llegada a la parada: se sigue hacia la próxima o el destino.
         if let stop = stops.first, CLLocation(latitude: stop.latitude, longitude: stop.longitude).distance(from: location) < 50 {
             let next = stops.dropFirst().first?.name ?? destination?.name ?? ""
-            say(language.t("Llegaste a \(stop.name). Cuando sigas, te llevo a \(next).", "You've arrived at \(stop.name). When you continue, I'll take you to \(next)."))
+            say(language.t("Llegaste a \(stop.name). Cuando sigas, te llevo a \(next).", "You've arrived at \(stop.name). When you continue, I'll take you to \(next)."), .navigation)
             stops.removeFirst()
             if !legs.isEmpty { legs.removeFirst() }
             self.route = nil
@@ -506,8 +581,8 @@ final class NavigationEngine: NSObject, ObservableObject {
         // Llegada al destino
         if stops.isEmpty, let destination,
            CLLocation(latitude: destination.latitude, longitude: destination.longitude).distance(from: location) < 40 {
-            say(language.t("Llegaste a \(destination.name).", "You've arrived at \(destination.name)."))
-            Task { await endTrip() }
+            say(language.t("Llegaste a \(destination.name).", "You've arrived at \(destination.name)."), .navigation)
+            Task { await endTrip(arrived: true) }
             return
         }
 
@@ -516,7 +591,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             offRouteCount += 1
             if offRouteCount >= 3 {
                 offRouteCount = 0
-                say(language.t("Recalculando la ruta.", "Recalculating."))
+                say(language.t("Recalculando la ruta.", "Recalculating."), .navigation)
                 Task { await calculateRoute(announce: false, onlyCurrentLeg: true) }
             }
         } else {
@@ -549,7 +624,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             guard extra >= 300 else { return }
             let minutes = Int((extra / 60).rounded())
             self.say(self.language.t("Hay más tráfico: unos \(minutes) minutos más. Busco la mejor ruta.",
-                                     "Traffic is heavier: about \(minutes) more minutes. Looking for the best route."))
+                                     "Traffic is heavier: about \(minutes) more minutes. Looking for the best route."), .alert)
             await self.calculateRoute(announce: false, onlyCurrentLeg: true)
         }
     }
@@ -568,9 +643,9 @@ final class NavigationEngine: NSObject, ObservableObject {
         if announcedStep.index == index, announcedStep.stage >= stage { return }
         announcedStep = (index, stage)
         if stage == 3 {
-            say(instruction)
+            say(instruction, .navigation)
         } else {
-            say(language.t("En \(store.unit.spoken(distance, language: language)), ", "In \(store.unit.spoken(distance, language: language)), ") + instruction)
+            say(language.t("En \(store.unit.spoken(distance, language: language)), ", "In \(store.unit.spoken(distance, language: language)), ") + instruction, .navigation)
         }
     }
 
@@ -634,8 +709,10 @@ final class NavigationEngine: NSObject, ObservableObject {
 
     // MARK: - Voz y avisos
 
-    func say(_ text: String) {
+    /// `kind`: el modo de voz decide si se dice (el aviso escrito siempre aparece).
+    func say(_ text: String, _ kind: SpeechKind = .requested) {
         showBanner(text)
+        guard store.voiceMode.allows(kind) else { return }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = VoiceCatalog.voice(for: language)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(AppSettings.shared.voiceRate)

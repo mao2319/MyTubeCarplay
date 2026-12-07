@@ -51,7 +51,7 @@ final class MapAssistant: ObservableObject {
     func greet() {
         if let greetedAt, Date().timeIntervalSince(greetedAt) < 600 { return }
         greetedAt = Date()
-        engine.say(Self.greeting(hour: Calendar.current.component(.hour, from: Date()), lang))
+        engine.say(Self.greeting(hour: Calendar.current.component(.hour, from: Date()), lang), .info)
     }
 
     static func greeting(hour: Int, _ lang: GameLanguage) -> String {
@@ -107,7 +107,7 @@ final class MapAssistant: ObservableObject {
     /// Al terminar el viaje: "¿Quieres saber los gastos registrados del viaje?" (solo si hay).
     func offerExpenses(of trip: UUID) {
         let list = ExpenseStore.shared.ofTrip(trip)
-        guard !list.isEmpty else { return }
+        guard !list.isEmpty, store.voiceMode == .all else { return }
         task?.cancel()
         task = Task { [weak self] in
             guard let self else { return }
@@ -184,16 +184,21 @@ final class MapAssistant: ObservableObject {
     /// "Lets Go, llévame a casa" → "llevame a casa"; "Go" o "Hey Go" solos → "" (pregunta qué necesita).
     /// "Go" suelto solo vale al comienzo, para no activarse a mitad de una conversación.
     static func wakeCommand(_ heard: String) -> String? {
-        let words = GameText.normalize(heard).split(separator: " ").map(String.init)
+        // Se compara normalizado pero se devuelve el texto original: "19.000" no debe volverse "19 000".
+        let original = heard.split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = original.map { GameText.normalize($0) }
+        func rest(after index: Int) -> String {
+            original.dropFirst(index + 1).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:!¡?¿"))
+        }
         for (i, word) in words.enumerated() {
             let previous = i > 0 ? words[i - 1] : ""
-            let rest = words.dropFirst(i + 1).joined(separator: " ")
-            if word == "letsgo" { return rest }
-            if word == "mapa", previous == "oye" { return rest }
-            guard ["go", "gou", "goo"].contains(word) else { continue }
-            if i == 0 { return rest }
-            if ["lets", "let", "lest", "hey", "ey", "oye", "ok", "okay"].contains(previous) { return rest }
-            if previous == "s", i > 1, words[i - 2] == "let" { return rest }
+            if word == "letsgo" || word == "let s go" { return rest(after: i) }
+            if word == "mapa", previous == "oye" { return rest(after: i) }
+            // "Gol" se acepta solo al comienzo: el reconocimiento a veces oye así "Go".
+            guard ["go", "gou", "goo", "gow"].contains(word) || (word == "gol" && i == 0) else { continue }
+            if i == 0 { return rest(after: i) }
+            if ["lets", "let", "let s", "lest", "hey", "ey", "oye", "ok", "okay", "ei"].contains(previous) { return rest(after: i) }
+            if previous == "s", i > 1, words[i - 2] == "let" { return rest(after: i) }
         }
         return nil
     }

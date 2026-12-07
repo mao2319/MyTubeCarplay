@@ -346,7 +346,7 @@ final class HomeAssistant: ObservableObject {
             await say(lang.t("Son las \(time).", "It's \(time)."))
         case .calculate(let operation):
             if let value = VoiceCalculator.evaluate(operation, language: lang) {
-                let result = VoiceCalculator.format(value, language: lang)
+                let result = NumberWords.spoken(value, lang)
                 await say(lang.t("Es \(result).", "It's \(result)."))
             }
         case .weather(let day, let city):

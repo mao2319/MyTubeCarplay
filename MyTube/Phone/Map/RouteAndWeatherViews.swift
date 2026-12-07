@@ -11,9 +11,12 @@ struct RouteOptionsCard: View {
 
     var body: some View {
         VStack(spacing: 10) {
+            TravelModePicker(engine: engine)
             HStack {
                 Text("Elige tu ruta").font(.headline)
                 Spacer()
+                Button { Task { await engine.cancelRoute() } } label: { Text("Cancelar").font(.subheadline.weight(.semibold)) }
+                    .buttonStyle(.bordered)
                 Button(action: onClose) {
                     Text("Ir")
                         .font(.headline)
@@ -203,6 +206,21 @@ struct MapButtonLabel<Icon: View>: View {
         }
         .frame(width: 60, height: 47)
         .contentShape(Rectangle())
+    }
+}
+
+/// Icono 3D de cada tipo de reporte (Fluent Emoji 3D o propio).
+struct ReportIcon: View {
+    let kind: IncidentKind
+    var size: CGFloat = 34
+
+    var body: some View {
+        Image("report-\(kind.rawValue)")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

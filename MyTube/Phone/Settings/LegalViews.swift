@@ -77,7 +77,8 @@ struct LegalDocumentView: View {
     • Notificaciones: recordatorios opcionales.
 
     **3. Comunidad de Lets Go Map**
-    • Sin cuentas: se crea un identificador anónimo. Tu apodo, avatar y vehículo los eliges tú.
+    • Cuenta: empiezas con un identificador anónimo. Si asocias tu correo (con un código de seguridad), se guarda para entrar en otro iPhone; no se muestra a otros conductores.
+    • La placa y la marca de tu vehículo solo se guardan en tu iPhone (para avisarte del pico y placa).
     • «Mostrarme a otros conductores» viene activado: mientras el mapa está abierto, otros conductores ven tu apodo, avatar, vehículo y posición redondeada a unos 10 metros. Puedes desactivarlo en Ajustes del mapa.
     • Manos libres: con el inicio o el mapa en pantalla (o CarPlay conectado), el micrófono espera «Go» o «Lets Go». Se puede apagar en Configuración. El reconocimiento se hace en el iPhone cuando el idioma lo permite y no se graba ni se envía audio, salvo las notas de voz que tú publiques.
     • Los reportes, mensajes y notas de voz que publicas se ven en el mapa por 1 hora y luego se ocultan; se borran del servidor con «Eliminar todos mis datos».
@@ -126,7 +127,8 @@ struct LegalDocumentView: View {
     • Notifications: optional reminders.
 
     **3. Lets Go Map community**
-    • No accounts: an anonymous identifier is created. You choose your nickname, avatar and vehicle.
+    • Account: you start with an anonymous identifier. If you link your email (with a security code), it's stored so you can sign in on another iPhone; other drivers never see it.
+    • Your plate and car brand are stored only on your iPhone (for pico y placa reminders).
     • “Show me to other drivers” is on by default: while the map is open, other drivers see your nickname, avatar, vehicle and position rounded to about 10 meters. You can turn it off in Map Settings.
     • Hands-free: with the home screen or map visible (or CarPlay connected), the microphone listens for “Go” or “Lets Go”. You can turn it off in Settings. Recognition runs on the iPhone when the language allows it, and no audio is recorded or sent except voice notes you post.
     • Reports, messages and voice notes you post are visible on the map for 1 hour and then hidden; they're deleted from the server with “Delete All My Data”.

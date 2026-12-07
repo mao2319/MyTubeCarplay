@@ -22,6 +22,14 @@ struct SettingsView: View {
                 premiumSection
 
                 Section {
+                    NavigationLink { AccountView() } label: {
+                        SettingsRow(title: "Cuenta de conductor", systemImage: "person.crop.circle.fill", tint: .blue)
+                    }
+                } footer: {
+                    Text("Asocia tu correo con un código de seguridad para conservar tu perfil y tus estrellas.")
+                }
+
+                Section {
                     NavigationLink {
                         AdminGate { AdminAppsView() }
                     } label: {

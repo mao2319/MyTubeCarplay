@@ -543,7 +543,7 @@ struct VehicleMarker: View {
         VStack(spacing: 2) {
             if showAvatar {
                 HStack(spacing: 4) {
-                    Text(avatar).font(.system(size: size * 0.28))
+                    DriverAvatarView(avatar: avatar, size: size * 0.34)
                     if let name {
                         Text(name).font(.caption2.weight(.bold)).lineLimit(1)
                     }

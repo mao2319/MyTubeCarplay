@@ -116,18 +116,10 @@ final class RoadFeatures: ObservableObject {
                                           "\(type.capitalizedFirst) camera reported \(store.unit.spoken(distance, language: lang)) ahead.")))
             }
         }
-        if store.trafficLightAlerts {
-            for light in features where light.kind == .trafficLight {
-                let distance = Self.distance(light.coordinate, location)
-                guard distance < 220, Self.isAhead(light.coordinate, of: location, heading: engine.heading) else { continue }
-                candidates.append(("osm-\(light.id)", distance,
-                                   lang.t("Semáforo a \(store.unit.spoken(distance, language: lang)).",
-                                          "Traffic light \(store.unit.spoken(distance, language: lang)) ahead.")))
-            }
-        }
+        // Los semáforos no se dicen por voz: solo se ven en el mapa.
         guard let nearest = candidates.filter({ !announced.contains($0.key) }).min(by: { $0.distance < $1.distance }) else { return }
         announced.insert(nearest.key)
-        engine.say(nearest.text)
+        engine.say(nearest.text, .alert)
     }
 
     // MARK: - Geometría
