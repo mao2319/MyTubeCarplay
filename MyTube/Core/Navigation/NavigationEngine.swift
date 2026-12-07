@@ -204,7 +204,7 @@ final class NavigationEngine: NSObject, ObservableObject {
     private func remindPicoYPlaca() {
         guard let plate = store.profile.plate, !plate.isEmpty, let location,
               let city = PicoYPlaca.city(near: location.coordinate),
-              let result = PicoYPlaca.check(plate: plate, vehicle: store.profile.vehicle, city: city), !result.finished else { return }
+              let result = PicoYPlaca.check(plate: plate, city: city), !result.finished else { return }
         say(PicoYPlaca.reminder(result, language), .alert)
     }
 

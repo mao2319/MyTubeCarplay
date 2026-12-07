@@ -39,13 +39,17 @@ enum PicoYPlaca {
 
     static var cities: [PicoYPlacaCity] { KnowledgeBase.picoYPlaca }
 
-    /// Vehículos particulares a los que aplica: carros (moto según la ciudad). Taxis, buses y emergencias tienen otras reglas.
-    static func category(_ vehicle: VehicleKind) -> String? {
-        switch vehicle {
-        case .car, .sportsCar, .suv, .jeep, .pickup, .van: "car"
-        case .motorcycle, .scooter: "moto"
-        default: nil
-        }
+    /// El tipo sale de la placa, no del vehículo elegido en el garaje:
+    /// carros «ABC123» (3 letras y 3 números) y motos «ABC12D» o «ABC12» (3 letras y 2 números).
+    static func category(plate: String) -> String? {
+        let p = plate.uppercased().filter { $0.isLetter || $0.isNumber }
+        let chars = Array(p)
+        guard chars.count >= 5, chars.prefix(3).allSatisfy(\.isLetter) else { return nil }
+        let rest = chars.dropFirst(3)
+        if rest.count == 3, rest.allSatisfy(\.isNumber) { return "car" }
+        if rest.count == 2, rest.allSatisfy(\.isNumber) { return "moto" }
+        if rest.count == 3, rest.prefix(2).allSatisfy(\.isNumber), rest.last?.isLetter == true { return "moto" }
+        return nil
     }
 
     /// Dígito que cuenta: último número de la placa (o el primero en motos donde así se aplica).
@@ -62,9 +66,9 @@ enum PicoYPlaca {
             .min { $0.1 < $1.1 }?.0
     }
 
-    /// Restricción de hoy para esa placa y vehículo en esa ciudad (nil = no aplica).
-    static func check(plate: String, vehicle: VehicleKind, city: PicoYPlacaCity, on date: Date = Date(), calendar: Calendar = .current) -> Result? {
-        guard let category = category(vehicle), city.veh.contains(category) else { return nil }
+    /// Restricción de hoy para esa placa en esa ciudad (nil = no aplica).
+    static func check(plate: String, city: PicoYPlacaCity, on date: Date = Date(), calendar: Calendar = .current) -> Result? {
+        guard let category = category(plate: plate), city.veh.contains(category) else { return nil }
         let weekday = calendar.component(.weekday, from: date) // 1 = domingo
         guard (2...6).contains(weekday), !ColombiaHolidays.isHoliday(date, calendar: calendar) else { return nil }
         guard let digit = digit(of: plate, first: category == "moto" && city.motoDigit == "first") else { return nil }

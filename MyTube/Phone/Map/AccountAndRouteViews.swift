@@ -367,14 +367,17 @@ struct PicoYPlacaStatus: View {
 
     private var result: PicoYPlaca.Result? {
         guard let plate = profile.plate, let city else { return nil }
-        return PicoYPlaca.check(plate: plate, vehicle: profile.vehicle, city: city)
+        return PicoYPlaca.check(plate: plate, city: city)
     }
 
     private var text: String {
         guard let plate = profile.plate, !plate.isEmpty else { return String(localized: "Escribe tu placa para saber si tienes pico y placa.") }
+        guard let category = PicoYPlaca.category(plate: plate) else {
+            return String(localized: "Revisa la placa: carros como ABC123 y motos como ABC12D.")
+        }
         guard let city else { return String(localized: "Aún no tenemos las reglas de pico y placa de tu ciudad.") }
-        guard PicoYPlaca.category(profile.vehicle) != nil, city.veh.contains(PicoYPlaca.category(profile.vehicle) ?? "") else {
-            return String(localized: "En \(city.n) el pico y placa no aplica a este tipo de vehículo.")
+        guard city.veh.contains(category) else {
+            return String(localized: "En \(city.n) el pico y placa no aplica a motos.")
         }
         if let result {
             let style = Date.FormatStyle(date: .omitted, time: .shortened)

@@ -776,3 +776,5 @@
 "Dejar de compartir" = "Stop sharing";
 "En vivo" = "Live";
 "Compartiendo el viaje en vivo" = "Sharing trip live";
+"Revisa la placa: carros como ABC123 y motos como ABC12D." = "Check the plate: cars like ABC123 and motorcycles like ABC12D.";
+"En %@ el pico y placa no aplica a motos." = "In %@ pico y placa doesn't apply to motorcycles.";

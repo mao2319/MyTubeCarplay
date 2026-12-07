@@ -649,18 +649,30 @@ final class DecemberUpdatesTests: XCTestCase {
         let bogota = try XCTUnwrap(PicoYPlaca.city(near: .init(latitude: 4.65, longitude: -74.08), in: cities))
         XCTAssertEqual(bogota.n, "Bogotá")
         // Lunes 7 de diciembre de 2026 (impar): no circulan 6 a 0.
-        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC126", vehicle: .car, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
-        XCTAssertNil(PicoYPlaca.check(plate: "ABC123", vehicle: .car, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC126", city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC123", city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
         // Viernes 18 (par): no circulan 1 a 5.
-        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC123", vehicle: .car, city: bogota, on: day(2026, 12, 18), calendar: self.bogota))
+        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC123", city: bogota, on: day(2026, 12, 18), calendar: self.bogota))
         // Festivo, fin de semana, moto y taxi: no aplica.
-        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", vehicle: .car, city: bogota, on: day(2026, 12, 8), calendar: self.bogota))
-        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", vehicle: .car, city: bogota, on: day(2026, 12, 12), calendar: self.bogota))
-        XCTAssertNil(PicoYPlaca.check(plate: "ABC12F", vehicle: .motorcycle, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
-        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", vehicle: .taxi, city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", city: bogota, on: day(2026, 12, 8), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC126", city: bogota, on: day(2026, 12, 12), calendar: self.bogota))
+        // Placa de moto: en Bogotá no aplica.
+        XCTAssertNil(PicoYPlaca.check(plate: "ABC16F", city: bogota, on: day(2026, 12, 7), calendar: self.bogota))
         let medellin = try XCTUnwrap(PicoYPlaca.city(near: .init(latitude: 6.25, longitude: -75.57), in: cities))
-        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC125", vehicle: .car, city: medellin, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNotNil(PicoYPlaca.check(plate: "ABC125", city: medellin, on: day(2026, 12, 7), calendar: self.bogota))
         XCTAssertNil(PicoYPlaca.city(near: .init(latitude: 10.4, longitude: -75.5), in: cities), "Cartagena no tiene reglas cargadas")
+        // Moto en Medellín: cuenta el primer número (lunes 5 y 8).
+        XCTAssertNotNil(PicoYPlaca.check(plate: "XYZ58D", city: medellin, on: day(2026, 12, 7), calendar: self.bogota))
+        XCTAssertNil(PicoYPlaca.check(plate: "XYZ15D", city: medellin, on: day(2026, 12, 7), calendar: self.bogota))
+    }
+
+    func testPlateCategory() {
+        XCTAssertEqual(PicoYPlaca.category(plate: "ABC123"), "car")
+        XCTAssertEqual(PicoYPlaca.category(plate: "abc-123"), "car")
+        XCTAssertEqual(PicoYPlaca.category(plate: "ABC12D"), "moto")
+        XCTAssertEqual(PicoYPlaca.category(plate: "ABC12"), "moto")
+        XCTAssertNil(PicoYPlaca.category(plate: "12ABC"))
+        XCTAssertNil(PicoYPlaca.category(plate: "AB1234"))
     }
 
     func testVoiceModes() {
