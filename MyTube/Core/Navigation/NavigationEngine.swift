@@ -65,6 +65,9 @@ final class NavigationEngine: NSObject, ObservableObject {
     /// Evita repetir avisos: al llegar, al recalcular y frases idénticas seguidas.
     private var arriving = false
     private var lastReroute = Date.distantPast
+    /// Ya estuvo sobre la ruta. Al iniciar lejos de la vía (parqueadero, edificio) la ruta empieza en la calle
+    /// más cercana: sin esto se recalculaba sin fin.
+    private var joinedRoute = false
     private var lastSpoken: (text: String, at: Date)?
 
     /// Viaje en vivo: enlace activo y cuándo se envió la última posición.
@@ -278,6 +281,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         announcedStep = (-1, -1)
         offRouteCount = 0
         arriving = false
+        joinedRoute = false
         shareRouteDirty = true
         updateTolls()
         placeCollectibles(along: newRoute)
@@ -609,7 +613,10 @@ final class NavigationEngine: NSObject, ObservableObject {
         }
 
         // Fuera de la ruta: recalcular tras 3 lecturas lejos de la línea.
-        if distanceFromRoute(location, route) > 80 {
+        let offRoute = distanceFromRoute(location, route)
+        let tolerance = max(80, location.horizontalAccuracy * 1.5)
+        if offRoute < 45 { joinedRoute = true }
+        if joinedRoute, offRoute > tolerance {
             offRouteCount += 1
             if offRouteCount >= 3, !isCalculating, Date().timeIntervalSince(lastReroute) > 20 {
                 offRouteCount = 0

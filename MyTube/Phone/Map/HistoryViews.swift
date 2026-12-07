@@ -187,7 +187,7 @@ struct ReportHistoryRow: View {
         if pin.incident == .help {
             HelpIcon(subtype: pin.subtype, size: 40)
         } else if pin.kind == .incident, let incident = pin.incident {
-            ReportIcon(kind: incident, size: 40)
+            ReportIcon(kind: incident, subtype: pin.subtype, size: 40)
         } else {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .bold))

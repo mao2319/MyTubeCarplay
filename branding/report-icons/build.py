@@ -22,6 +22,29 @@ REPORTS = {
     "help": "Sos button/3D/sos_button_3d.png",
     "star": "Glowing star/3D/glowing_star_3d.png",
 }
+# Icono de cada opción de reporte (sub-<tipo>-<opción>). "gray:" = versión apagada; "file:" = icono propio.
+# Ayuda en la vía (roadside) y SOS usan los iconos help-* que ya existen.
+SUBTYPES = {
+    "traffic": {"moderate": "Turtle/3D/turtle_3d.png", "heavy": "Snail/3D/snail_3d.png", "standstill": "Stop sign/3D/stop_sign_3d.png"},
+    "police": {"visible": "Police car/3D/police_car_3d.png", "hidden": "Detective/Default/3D/detective_3d_default.png",
+               "checkpoint": "Police car light/3D/police_car_light_3d.png"},
+    "accident": {"minor": "Collision/3D/collision_3d.png", "major": "Ambulance/3D/ambulance_3d.png",
+                 "otherSide": "Oncoming automobile/3D/oncoming_automobile_3d.png"},
+    "hazard": {"pothole": "Hole/3D/hole_3d.png", "object": "Rock/3D/rock_3d.png", "construction": "Construction/3D/construction_3d.png",
+               "stoppedVehicle": "Pickup truck/3D/pickup_truck_3d.png", "animal": "Cow/3D/cow_3d.png",
+               "brokenLight": "gray:Vertical traffic light/3D/vertical_traffic_light_3d.png"},
+    "weather": {"flood": "Water wave/3D/water_wave_3d.png", "fog": "Fog/3D/fog_3d.png", "heavyRain": "Cloud with rain/3D/cloud_with_rain_3d.png",
+                "hail": "Ice/3D/ice_3d.png", "ice": "Snowflake/3D/snowflake_3d.png"},
+    "camera": {"speed": "file:camera.png", "redLight": "Vertical traffic light/3D/vertical_traffic_light_3d.png",
+               "fotomulta": "Camera with flash/3D/camera_with_flash_3d.png"},
+    "closure": {"works": "Construction/3D/construction_3d.png", "accident": "Collision/3D/collision_3d.png",
+                "event": "Party popper/3D/party_popper_3d.png"},
+    "suspicious": {"person": "file:suspicious.png", "robbery": "Ninja/Default/3D/ninja_3d_default.png",
+                   "motorbike": "Motorcycle/3D/motorcycle_3d.png", "trafficLightRobbery": "Money with wings/3D/money_with_wings_3d.png"},
+    "trafficLight": {"off": "gray:Vertical traffic light/3D/vertical_traffic_light_3d.png",
+                     "blinking": "Vertical traffic light/3D/vertical_traffic_light_3d.png", "broken": "Wrench/3D/wrench_3d.png"},
+}
+
 AVATARS = {
     "man": "Man", "woman": "Woman", "person": "Person", "beard": "Man beard", "curly": "Woman curly hair",
     "red": "Woman red hair", "curlyman": "Man curly hair", "blonde": "Woman blonde hair", "white": "Man white hair",
@@ -92,6 +115,15 @@ def fluent(path):
     return Image.open(io.BytesIO(data))
 
 
+def gray(image):
+    """Semáforo apagado o dañado: sin color y un poco más oscuro, conservando la transparencia."""
+    image = image.convert("RGBA")
+    alpha = image.getchannel("A")
+    g = image.convert("L").point(lambda v: int(v * 0.8)).convert("RGBA")
+    g.putalpha(alpha)
+    return g
+
+
 def render(body):
     page = HERE / "_t.html"
     shot = HERE / "_t.png"
@@ -111,6 +143,15 @@ if __name__ == "__main__":
         image = render(body)
         image.save(HERE / f"{key}.png")
         save(f"report-{key}", image, "ReportIcons")
+    for kind, options in SUBTYPES.items():
+        for option, source in options.items():
+            if source.startswith("file:"):
+                image = Image.open(HERE / source[5:])
+            elif source.startswith("gray:"):
+                image = gray(fluent(source[5:]))
+            else:
+                image = fluent(source)
+            save(f"sub-{kind}-{option}", image, "ReportIcons")
     for key, name in AVATARS.items():
         file = name.lower().replace(" ", "_")
         save(f"avatar-{key}", fluent(f"{name}/Default/3D/{file}_3d_default.png"), "DriverAvatars")

@@ -733,3 +733,19 @@ final class LiveShareTests: XCTestCase {
         XCTAssertTrue(NavigationEngine.sharedRoute([]).isEmpty)
     }
 }
+
+@MainActor
+final class SubtypeIconTests: XCTestCase {
+    func testEveryReportOptionHasItsIcon() {
+        for kind in IncidentKind.allCases {
+            for subtype in kind.subtypes {
+                let name = ReportIcon.imageName(kind, subtype.id)
+                XCTAssertNotEqual(name, "report-\(kind.rawValue)", "\(kind.rawValue)/\(subtype.id) sin icono propio")
+                XCTAssertNotNil(UIImage(named: name), name)
+            }
+        }
+        XCTAssertEqual(ReportIcon.imageName(.hazard, "pothole"), "sub-hazard-pothole")
+        XCTAssertEqual(ReportIcon.imageName(.roadside, "flatTire"), "help-flatTire")
+        XCTAssertEqual(ReportIcon.imageName(.hazard, nil), "report-hazard")
+    }
+}

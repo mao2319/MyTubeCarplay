@@ -112,7 +112,7 @@ struct ReportSheet: View {
             ForEach(kind.subtypes, id: \.id) { subtype in
                 Button { send(kind, subtype.id) } label: {
                     HStack {
-                        ReportIcon(kind: kind, size: 30)
+                        ReportIcon(kind: kind, subtype: subtype.id, size: 34)
                         Text(subtype.title).font(.headline)
                         Spacer()
                         Image(systemName: "paperplane.fill").foregroundStyle(.secondary)

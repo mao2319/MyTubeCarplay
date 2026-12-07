@@ -1059,7 +1059,7 @@ struct PinMarker: View {
                 Circle().fill(.white).frame(width: 42, height: 42)
                     .overlay(Circle().strokeBorder(color, lineWidth: 3))
                 if pin.kind == .incident, let incident = pin.incident {
-                    ReportIcon(kind: incident, size: 30)
+                    ReportIcon(kind: incident, subtype: pin.subtype, size: 30)
                 } else {
                     Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(color)
                 }

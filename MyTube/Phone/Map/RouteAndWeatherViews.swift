@@ -1,4 +1,5 @@
 import MapKit
+import UIKit
 import SwiftUI
 
 // MARK: - Opciones de ruta
@@ -13,6 +14,15 @@ struct RouteOptionsCard: View {
         VStack(spacing: 10) {
             TravelModePicker(engine: engine)
             HStack {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Color.secondary)
+                        .frame(width: 32, height: 32)
+                        .background(Color.secondary.opacity(0.15), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Cerrar"))
                 Text("Elige tu ruta").font(.headline)
                 Spacer()
                 Button { Task { await engine.cancelRoute() } } label: { Text("Cancelar").font(.subheadline.weight(.semibold)) }
@@ -212,10 +222,21 @@ struct MapButtonLabel<Icon: View>: View {
 /// Icono 3D de cada tipo de reporte (Fluent Emoji 3D o propio).
 struct ReportIcon: View {
     let kind: IncidentKind
+    /// Opción del reporte (hueco, obras…): cada una tiene su icono; si no, el del tipo.
+    var subtype: String? = nil
     var size: CGFloat = 34
 
+    static func imageName(_ kind: IncidentKind, _ subtype: String?) -> String {
+        if let subtype {
+            // Ayuda en la vía y SOS comparten los iconos de ayuda (llanta, gasolina, batería…).
+            if kind == .roadside || kind == .help, UIImage(named: "help-\(subtype)") != nil { return "help-\(subtype)" }
+            if UIImage(named: "sub-\(kind.rawValue)-\(subtype)") != nil { return "sub-\(kind.rawValue)-\(subtype)" }
+        }
+        return "report-\(kind.rawValue)"
+    }
+
     var body: some View {
-        Image("report-\(kind.rawValue)")
+        Image(Self.imageName(kind, subtype))
             .resizable()
             .interpolation(.high)
             .scaledToFit()

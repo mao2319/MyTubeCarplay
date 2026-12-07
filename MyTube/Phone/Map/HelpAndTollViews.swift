@@ -339,7 +339,7 @@ struct HelpChatSheet: View {
             HelpIcon(subtype: pin.subtype, size: 48)
         } else {
             if pin.kind == .incident, let incident = pin.incident {
-                ReportIcon(kind: incident, size: 48)
+                ReportIcon(kind: incident, subtype: pin.subtype, size: 48)
             } else {
                 DriverAvatarView(avatar: pin.authorAvatar, size: 48)
             }
