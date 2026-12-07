@@ -489,6 +489,27 @@ final class LetsGoCloud: ObservableObject {
         driverStars[driver, default: 0] += 1
     }
 
+    // MARK: - Viaje en vivo
+
+    /// Enlace público del viaje compartido (página del portal).
+    static func liveShareURL(_ id: UUID) -> URL {
+        URL(string: "https://capitalgames.vercel.app/viaje/\(id.uuidString.lowercased())")!
+    }
+
+    /// Crea el enlace del viaje en vivo. Solo se publica el apodo y el avatar, nunca la placa ni el correo.
+    func createLiveShare(_ fields: [String: Any]) async throws -> UUID {
+        struct Row: Decodable { let id: UUID }
+        let data = try await rest("rest/v1/letsgo_shares", method: "POST", query: [URLQueryItem(name: "select", value: "id")],
+                                  body: try JSONSerialization.data(withJSONObject: fields), prefer: "return=representation")
+        guard let id = try JSONDecoder().decode([Row].self, from: data).first?.id else { throw CloudError.server(String(localized: "No se pudo crear el enlace.")) }
+        return id
+    }
+
+    func updateLiveShare(_ id: UUID, _ fields: [String: Any]) async throws {
+        try await rest("rest/v1/letsgo_shares", method: "PATCH", query: [URLQueryItem(name: "id", value: "eq.\(id.uuidString.lowercased())")],
+                       body: try JSONSerialization.data(withJSONObject: fields), prefer: "return=minimal")
+    }
+
     static func starKey(_ driver: UUID, _ pin: UUID?) -> String { "\(driver.uuidString):\(pin?.uuidString ?? "")" }
 
     func loadStars(for ids: [UUID]) async {

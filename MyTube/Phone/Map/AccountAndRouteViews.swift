@@ -1,4 +1,5 @@
 import MapKit
+import UIKit
 import SwiftUI
 
 // MARK: - Fecha, clima y hora en la cabecera
@@ -111,11 +112,10 @@ struct ExternalRouteCard: View {
                         Label("Abrir en Mapas", systemImage: "arrow.up.right.square.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    ShareLink(item: RouteOptions.shareURL(place), message: Text(shareMessage(place))) {
+                    ShareMenu(engine: engine, place: place) {
                         Image(systemName: "square.and.arrow.up").frame(width: 30)
                     }
                     .buttonStyle(.bordered)
-                    .accessibilityLabel(Text("Compartir destino"))
                     Button { Task { await engine.cancelRoute() } } label: { Text("Cancelar") }
                         .buttonStyle(.bordered)
                 }
@@ -132,8 +132,112 @@ struct ExternalRouteCard: View {
         return String(localized: "Unos \(RouteOptions.duration(eta)) (\(store.travelMode.title.lowercased()))")
     }
 
-    private func shareMessage(_ place: SavedPlace) -> String {
-        String(localized: "Voy a \(place.name)")
+}
+
+// MARK: - Compartir: viaje en vivo o datos del destino
+
+/// «Viaje en vivo»: enlace web con la posición en tiempo real (como Uber).
+/// «Destino»: nombre, hora de llegada y enlace de Apple Maps, sin seguimiento.
+struct ShareMenu<Label: View>: View {
+    @ObservedObject var engine: NavigationEngine
+    let place: SavedPlace
+    @ViewBuilder let label: () -> Label
+    @State private var sheet: SharePayload?
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        Menu {
+            if engine.liveShareID == nil {
+                Button { Task { await shareLive() } } label: {
+                    SwiftUI.Label("Compartir viaje en vivo", systemImage: "location.fill.viewfinder")
+                }
+            } else {
+                Button { if let url = engine.liveShareURL { sheet = SharePayload(items: [liveMessage, url]) } } label: {
+                    SwiftUI.Label("Enviar enlace en vivo otra vez", systemImage: "location.fill.viewfinder")
+                }
+            }
+            Button { sheet = SharePayload(items: [ShareText.route(place, eta: engine.eta), RouteOptions.shareURL(place)]) } label: {
+                SwiftUI.Label("Compartir destino", systemImage: "mappin.and.ellipse")
+            }
+            if engine.liveShareID != nil {
+                Button(role: .destructive) { engine.stopLiveShare() } label: {
+                    SwiftUI.Label("Dejar de compartir en vivo", systemImage: "location.slash.fill")
+                }
+            }
+        } label: {
+            if working { ProgressView() } else { label() }
+        }
+        .accessibilityLabel(Text("Compartir"))
+        .sheet(item: $sheet) { payload in
+            ActivityView(items: payload.items).presentationDetents([.medium, .large]).ignoresSafeArea()
+        }
+        .alert("No se pudo compartir en vivo", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    private var liveMessage: String {
+        String(localized: "Sigue mi viaje a \(place.name) en tiempo real:")
+    }
+
+    private func shareLive() async {
+        guard LetsGoCloud.shared.isConfigured else {
+            error = String(localized: "La comunidad aún no está activada. Inténtalo más tarde.")
+            return
+        }
+        working = true
+        defer { working = false }
+        do {
+            let url = try await engine.startLiveShare()
+            sheet = SharePayload(items: [liveMessage, url])
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+struct SharePayload: Identifiable {
+    let id = UUID()
+    let items: [Any]
+}
+
+/// Hoja de compartir del sistema (WhatsApp, Mensajes, correo…).
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+/// Aviso en el mapa mientras se comparte el viaje en vivo.
+struct LiveShareChip: View {
+    @ObservedObject var engine: NavigationEngine
+
+    var body: some View {
+        if engine.liveShareID != nil {
+            Menu {
+                if let url = engine.liveShareURL {
+                    ShareLink(item: url) { SwiftUI.Label("Enviar enlace otra vez", systemImage: "square.and.arrow.up") }
+                }
+                Button(role: .destructive) { engine.stopLiveShare() } label: {
+                    SwiftUI.Label("Dejar de compartir", systemImage: "location.slash.fill")
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(Color.red).frame(width: 8, height: 8)
+                    Text("En vivo").font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(Color.primary)
+                .padding(.horizontal, 14)
+                .frame(height: 38)
+                .liquidGlass(in: Capsule())
+            }
+            .accessibilityLabel(Text("Compartiendo el viaje en vivo"))
+        }
     }
 }
 

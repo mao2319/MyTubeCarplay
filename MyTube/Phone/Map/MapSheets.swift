@@ -475,6 +475,7 @@ struct GarageSheet: View {
                 }
                 driverSection
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
         .navigationTitle("Garaje")
@@ -482,14 +483,19 @@ struct GarageSheet: View {
         .sheet(isPresented: $showPaywall) { PaywallView() }
     }
 
+    /// Cuadrícula que se acomoda al ancho: en una sola fila los 12 colores desbordaban la pantalla.
     private var colorPicker: some View {
-        HStack(spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 34, maximum: 44), spacing: 8)], spacing: 8) {
             ForEach(DriverProfile.colors, id: \.self) { hex in
                 Circle()
                     .fill(Color(hex: hex))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 30, height: 30)
+                    .overlay(Circle().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1))
                     .overlay(Circle().strokeBorder(.primary, lineWidth: store.profile.colorHex == hex ? 3 : 0))
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .contentShape(Rectangle())
                     .onTapGesture { store.profile.colorHex = hex }
+                    .accessibilityAddTraits(store.profile.colorHex == hex ? [.isButton, .isSelected] : .isButton)
             }
         }
     }
@@ -502,9 +508,10 @@ struct GarageSheet: View {
                     DriverAvatarView(avatar: store.profile.avatar, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(LetsGoCloud.shared.email ?? String(localized: "Asocia tu correo")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                            .lineLimit(1).truncationMode(.middle)
                         Label("\(LetsGoCloud.shared.myStars) estrellas", systemImage: "star.fill").font(.caption).foregroundStyle(Color(hex: "#E0A800"))
                     }
-                    Spacer()
+                    Spacer(minLength: 8)
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.secondary)
                 }
                 .padding(12)
@@ -526,13 +533,15 @@ struct GarageSheet: View {
                 }
             }
             Text("Vehículo").font(.subheadline.weight(.semibold))
-            HStack {
+            HStack(spacing: 8) {
                 TextField("Placa (ABC123)", text: Binding(
                     get: { store.profile.plate ?? "" },
                     set: { store.profile.plate = String($0.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(7)) }))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
+                    .frame(maxWidth: .infinity)
                 TextField("Marca", text: Binding(get: { store.profile.brand ?? "" }, set: { store.profile.brand = String($0.prefix(30)) }))
+                    .frame(maxWidth: .infinity)
             }
             .textFieldStyle(.roundedBorder)
             PicoYPlacaStatus(profile: store.profile)

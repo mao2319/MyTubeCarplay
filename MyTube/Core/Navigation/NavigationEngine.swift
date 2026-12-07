@@ -66,6 +66,15 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var arriving = false
     private var lastReroute = Date.distantPast
     private var lastSpoken: (text: String, at: Date)?
+
+    /// Viaje en vivo: enlace activo y cuándo se envió la última posición.
+    @Published private(set) var liveShareID: UUID? = UserDefaults.standard.string(forKey: "letsgo.liveShare").flatMap(UUID.init) {
+        didSet { UserDefaults.standard.set(liveShareID?.uuidString, forKey: "letsgo.liveShare") }
+    }
+    private var lastSharePush = Date.distantPast
+    private var shareRouteDirty = true
+    private var sharePushing = false
+    var liveShareURL: URL? { liveShareID.map(LetsGoCloud.liveShareURL) }
     private var lastPersist = Date.distantPast
     private var legColors: [UUID: Int] = [:]
     /// Descarta cálculos de ruta que quedaron viejos.
@@ -161,6 +170,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             summary += language.t(" Ganaste \(current.coins) monedas y \(current.diamonds) diamantes.", " You earned \(current.coins) coins and \(current.diamonds) diamonds.")
         }
         say(summary, .info)
+        stopLiveShare(arrived ? "arrived" : "ended")
         trip = nil
         clearRoute()
         manager.allowsBackgroundLocationUpdates = false
@@ -268,6 +278,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         announcedStep = (-1, -1)
         offRouteCount = 0
         arriving = false
+        shareRouteDirty = true
         updateTolls()
         placeCollectibles(along: newRoute)
         updateProgress()
@@ -290,6 +301,7 @@ final class NavigationEngine: NSObject, ObservableObject {
 
     func clearRoute() {
         arriving = false
+        shareRouteDirty = true
         externalETA = nil
         clearOptions()
         avoidsTolls = false
@@ -497,6 +509,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             }
         }
         collectNearby(newLocation)
+        pushLiveShare()
         if isNavigating {
             updateProgress()
             checkTraffic()
@@ -715,6 +728,86 @@ final class NavigationEngine: NSObject, ObservableObject {
         let y = sin(dLon) * cos(lat2)
         let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
         return (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+    }
+
+    // MARK: - Viaje en vivo
+
+    /// Crea (o reutiliza) el enlace para que otros vean el recorrido en tiempo real. Inicia el viaje si no hay uno.
+    func startLiveShare() async throws -> URL {
+        if let url = liveShareURL, trip != nil { return url }
+        if trip == nil { await startTrip(to: nil) }
+        var fields = shareFields(includeRoute: true)
+        fields["name"] = String(store.profile.nickname.prefix(40))
+        fields["avatar"] = String(store.profile.avatar.prefix(40))
+        let id = try await LetsGoCloud.shared.createLiveShare(fields)
+        liveShareID = id
+        lastSharePush = Date()
+        shareRouteDirty = false
+        return LetsGoCloud.liveShareURL(id)
+    }
+
+    /// Deja de compartir: la página muestra «llegó» o «terminó» una hora y luego el enlace vence.
+    func stopLiveShare(_ status: String = "ended") {
+        guard let id = liveShareID else { return }
+        liveShareID = nil
+        var fields = shareFields(includeRoute: false)
+        fields["status"] = status
+        Task { try? await LetsGoCloud.shared.updateLiveShare(id, fields) }
+    }
+
+    /// Cada 5 s como máximo; la ruta solo cuando cambia.
+    private func pushLiveShare() {
+        guard let id = liveShareID, !sharePushing, Date().timeIntervalSince(lastSharePush) >= 5 else { return }
+        lastSharePush = Date()
+        sharePushing = true
+        let includeRoute = shareRouteDirty
+        shareRouteDirty = false
+        let fields = shareFields(includeRoute: includeRoute)
+        Task { [weak self] in
+            do {
+                try await LetsGoCloud.shared.updateLiveShare(id, fields)
+            } catch {
+                if includeRoute { self?.shareRouteDirty = true }
+            }
+            self?.sharePushing = false
+        }
+    }
+
+    private func shareFields(includeRoute: Bool) -> [String: Any] {
+        var fields: [String: Any] = [:]
+        if let location {
+            fields["lat"] = (location.coordinate.latitude * 1e5).rounded() / 1e5
+            fields["lng"] = (location.coordinate.longitude * 1e5).rounded() / 1e5
+            fields["speed"] = max(0, location.speed)
+        }
+        fields["heading"] = heading
+        let target = destination
+        fields["dest_name"] = target.map { String($0.name.prefix(120)) } ?? NSNull()
+        fields["dest_lat"] = target?.latitude ?? NSNull()
+        fields["dest_lng"] = target?.longitude ?? NSNull()
+        fields["eta"] = eta.map { ISO8601DateFormatter().string(from: $0) } ?? NSNull()
+        fields["remaining_m"] = remainingDistance ?? NSNull()
+        if includeRoute { fields["route"] = Self.sharedRoute(legs.map(\.route)) }
+        return fields
+    }
+
+    /// Ruta simplificada para la web: como máximo ~800 puntos con 5 decimales.
+    static func sharedRoute(_ routes: [MKRoute]) -> [[Double]] {
+        var points: [[Double]] = []
+        let total = routes.reduce(0) { $0 + $1.polyline.pointCount }
+        guard total > 0 else { return [] }
+        let step = max(1, total / 800)
+        var index = 0
+        for route in routes {
+            let raw = route.polyline.points()
+            for i in 0..<route.polyline.pointCount {
+                defer { index += 1 }
+                guard index % step == 0 || i == route.polyline.pointCount - 1 else { continue }
+                let c = raw[i].coordinate
+                points.append([(c.latitude * 1e5).rounded() / 1e5, (c.longitude * 1e5).rounded() / 1e5])
+            }
+        }
+        return points
     }
 
     // MARK: - Voz y avisos

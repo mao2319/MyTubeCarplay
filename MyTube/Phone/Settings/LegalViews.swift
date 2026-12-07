@@ -91,6 +91,7 @@ struct LegalDocumentView: View {
     • Nuestro portal (capitalgames.vercel.app) solo para descargar preguntas, contenidos y la configuración de la app; no se envían datos personales.
     • OpenStreetMap (Overpass) para ubicar cámaras de velocidad y semáforos cercanos; se consulta con la zona aproximada, sin identificarte.
     • Solicitudes de ayuda: tu apodo, la ubicación exacta donde la pides y el chat son visibles para conductores cercanos por 3 horas o hasta que la cierres.
+    • Viaje en vivo: solo si tú lo compartes. Quien tenga el enlace ve tu apodo, avatar, posición, ruta, destino y hora de llegada mientras dura el viaje; el enlace vence una hora después de terminar (máximo 12 horas) y puedes dejar de compartir cuando quieras. Nunca se publican tu placa ni tu correo.
     • Gastos: se guardan solo en tu iPhone.
     • Calendario: si lo permites, tus eventos se muestran en la app y no salen del iPhone.
     • LibriVox y archive.org para los audiolibros (dominio público); no se envían datos personales.
@@ -141,6 +142,7 @@ struct LegalDocumentView: View {
     • Our portal (capitalgames.vercel.app) only to download game questions, content and app settings; no personal data is sent.
     • OpenStreetMap (Overpass) to locate nearby speed cameras and traffic lights; it's queried with your approximate area, without identifying you.
     • Help requests: your nickname, the exact location where you ask and the chat are visible to nearby drivers for 3 hours or until you close it.
+    • Live trip: only if you share it. Anyone with the link sees your nickname, avatar, position, route, destination and arrival time while the trip lasts; the link expires one hour after it ends (12 hours max) and you can stop sharing anytime. Your plate and email are never published.
     • Expenses: stored only on your iPhone.
     • Calendar: if you allow it, your events are shown in the app and never leave the iPhone.
     • LibriVox and archive.org for audiobooks (public domain); no personal data is sent.

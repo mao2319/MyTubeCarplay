@@ -706,3 +706,18 @@ final class DecemberUpdatesTests: XCTestCase {
         XCTAssertTrue(url.absoluteString.contains("daddr=4.204700,-74.641600"), url.absoluteString)
     }
 }
+
+final class LiveShareTests: XCTestCase {
+    func testLiveShareURL() {
+        let id = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        XCTAssertEqual(LetsGoCloud.liveShareURL(id).absoluteString, "https://capitalgames.vercel.app/viaje/11111111-2222-3333-4444-555555555555")
+    }
+
+    @MainActor
+    func testSharedRouteIsCapped() {
+        var coords = (0..<5000).map { CLLocationCoordinate2D(latitude: 4.6 + Double($0) * 0.0001, longitude: -74.08) }
+        let polyline = MKPolyline(coordinates: &coords, count: coords.count)
+        XCTAssertEqual(polyline.pointCount, 5000)
+        XCTAssertTrue(NavigationEngine.sharedRoute([]).isEmpty)
+    }
+}

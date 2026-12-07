@@ -527,8 +527,9 @@ struct RouteStrip: View {
         if !engine.legs.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    LiveShareChip(engine: engine)
                     if let place = engine.destination {
-                        ShareLink(item: RouteOptions.shareURL(place), message: Text(ShareText.route(place, eta: engine.eta))) {
+                        ShareMenu(engine: engine, place: place) {
                             Label("Compartir", systemImage: "square.and.arrow.up")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Color.primary)

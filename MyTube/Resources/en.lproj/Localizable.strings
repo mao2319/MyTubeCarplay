@@ -36,7 +36,6 @@
 "El audio continúa" = "Audio continues";
 "Electrónica" = "Electronic";
 "En CarPlay el video se pausa cuando el vehículo está en movimiento. El audio continúa." = "In CarPlay, video pauses while the vehicle is moving. Audio continues.";
-"En vivo" = "Live";
 "Esta estación usa un formato (HLS) que no permite ecualizar." = "This station uses a format (HLS) that can't be equalized.";
 "Estaciones" = "Stations";
 "Estaciones cerca de ti" = "Stations near you";
@@ -765,3 +764,15 @@
 "Hoy no tienes pico y placa en %@." = "No pico y placa restriction for you in %@ today.";
 "Asocia tu correo con un código de seguridad para conservar tu perfil y tus estrellas." = "Link your email with a security code to keep your profile and stars.";
 "Terminaste antes de llegar, en %@." = "You ended before arriving, in %@.";
+
+/* Viaje en vivo */
+"Compartir viaje en vivo" = "Share live trip";
+"Enviar enlace en vivo otra vez" = "Send live link again";
+"Dejar de compartir en vivo" = "Stop sharing live";
+"No se pudo compartir en vivo" = "Couldn't share live";
+"Sigue mi viaje a %@ en tiempo real:" = "Follow my trip to %@ in real time:";
+"No se pudo crear el enlace." = "Couldn't create the link.";
+"Enviar enlace otra vez" = "Send link again";
+"Dejar de compartir" = "Stop sharing";
+"En vivo" = "Live";
+"Compartiendo el viaje en vivo" = "Sharing trip live";
