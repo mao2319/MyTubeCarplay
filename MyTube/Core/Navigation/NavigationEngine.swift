@@ -62,6 +62,10 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var rewardCount = 0
     private var bannerTask: Task<Void, Never>?
     private var restored = false
+    /// Evita repetir avisos: al llegar, al recalcular y frases idénticas seguidas.
+    private var arriving = false
+    private var lastReroute = Date.distantPast
+    private var lastSpoken: (text: String, at: Date)?
     private var lastPersist = Date.distantPast
     private var legColors: [UUID: Int] = [:]
     /// Descarta cálculos de ruta que quedaron viejos.
@@ -263,6 +267,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         stepIndex = newRoute.steps.firstIndex { !$0.instructions.isEmpty } ?? 0
         announcedStep = (-1, -1)
         offRouteCount = 0
+        arriving = false
         updateTolls()
         placeCollectibles(along: newRoute)
         updateProgress()
@@ -284,6 +289,7 @@ final class NavigationEngine: NSObject, ObservableObject {
     }
 
     func clearRoute() {
+        arriving = false
         externalETA = nil
         clearOptions()
         avoidsTolls = false
@@ -566,7 +572,9 @@ final class NavigationEngine: NSObject, ObservableObject {
         announceStep(index: stepIndex, instruction: step.instructions, distance: distance)
 
         // Llegada a la parada: se sigue hacia la próxima o el destino.
+        guard !arriving else { return }
         if let stop = stops.first, CLLocation(latitude: stop.latitude, longitude: stop.longitude).distance(from: location) < 50 {
+            arriving = true
             let next = stops.dropFirst().first?.name ?? destination?.name ?? ""
             say(language.t("Llegaste a \(stop.name). Cuando sigas, te llevo a \(next).", "You've arrived at \(stop.name). When you continue, I'll take you to \(next)."), .navigation)
             stops.removeFirst()
@@ -581,6 +589,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         // Llegada al destino
         if stops.isEmpty, let destination,
            CLLocation(latitude: destination.latitude, longitude: destination.longitude).distance(from: location) < 40 {
+            arriving = true
             say(language.t("Llegaste a \(destination.name).", "You've arrived at \(destination.name)."), .navigation)
             Task { await endTrip(arrived: true) }
             return
@@ -589,8 +598,9 @@ final class NavigationEngine: NSObject, ObservableObject {
         // Fuera de la ruta: recalcular tras 3 lecturas lejos de la línea.
         if distanceFromRoute(location, route) > 80 {
             offRouteCount += 1
-            if offRouteCount >= 3 {
+            if offRouteCount >= 3, !isCalculating, Date().timeIntervalSince(lastReroute) > 20 {
                 offRouteCount = 0
+                lastReroute = Date()
                 say(language.t("Recalculando la ruta.", "Recalculating."), .navigation)
                 Task { await calculateRoute(announce: false, onlyCurrentLeg: true) }
             }
@@ -713,6 +723,9 @@ final class NavigationEngine: NSObject, ObservableObject {
     func say(_ text: String, _ kind: SpeechKind = .requested) {
         showBanner(text)
         guard store.voiceMode.allows(kind) else { return }
+        // La misma frase automática no se repite en 30 s (lo que pide el conductor sí).
+        if kind != .requested, let last = lastSpoken, last.text == text, Date().timeIntervalSince(last.at) < 30 { return }
+        lastSpoken = (text, Date())
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = VoiceCatalog.voice(for: language)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(AppSettings.shared.voiceRate)
