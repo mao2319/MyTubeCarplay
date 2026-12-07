@@ -82,6 +82,9 @@ jobs:
 
   carplay-preview:
     name: Vista previa CarPlay (Simulador)
+    # Solo a mano (Actions › iOS Build › Run workflow): en cada envío duplicaba el tiempo y GitHub
+    # a veces no conseguía una Mac libre para ella.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 40
     continue-on-error: true
