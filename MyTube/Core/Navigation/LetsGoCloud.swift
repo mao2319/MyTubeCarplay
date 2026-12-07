@@ -492,7 +492,7 @@ final class LetsGoCloud: ObservableObject {
     // MARK: - Viaje en vivo
 
     /// Enlace público del viaje compartido (página del portal).
-    static func liveShareURL(_ id: UUID) -> URL {
+    nonisolated static func liveShareURL(_ id: UUID) -> URL {
         URL(string: "https://capitalgames.vercel.app/viaje/\(id.uuidString.lowercased())")!
     }
 
