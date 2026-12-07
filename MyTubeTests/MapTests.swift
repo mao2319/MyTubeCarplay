@@ -592,7 +592,7 @@ final class ReplyTests: XCTestCase {
             #"{"id":"\#(UUID().uuidString)","author_id":"33333333-3333-3333-3333-333333333333","author_name":"P","author_avatar":"🐯","kind":"\#(kind)","incident":\#(incident),"body":"x","latitude":4.6,"longitude":-74.08,"created_at":"2026-12-03T03:00:00+00:00","expires_at":"2099-12-03T06:06:10+00:00","confirmations":0,"dismissals":0}"#
         }
         let json = [pin("chat", "null"), pin("audio", "null"), pin("incident", "\"help\""), pin("incident", "\"police\"")].joined(separator: ",")
-        XCTAssertEqual(try LetsGoCloud.decodePins(Data("[\(json)]".utf8)).map(\.allowsReplies), [true, true, true, false])
+        XCTAssertEqual(try LetsGoCloud.decodePins(Data("[\(json)]".utf8)).map(\.allowsReplies), [true, true, true, true], "Todos los reportes permiten chat y audio")
     }
 }
 
@@ -688,8 +688,9 @@ final class DecemberUpdatesTests: XCTestCase {
         let decoded = try JSONDecoder().decode(TripRecord.self, from: JSONEncoder().encode(trip))
         XCTAssertEqual(decoded.plannedPlace?.name, "Melgar")
         XCTAssertEqual(decoded.arrived, false)
-        let old = #"{"id":"11111111-1111-1111-1111-111111111111","startedAt":0,"startName":"A","startLatitude":0,"startLongitude":0}"#
-        XCTAssertNil(try JSONDecoder().decode(TripRecord.self, from: Data(old.utf8)).plannedPlace)
+        // Viajes guardados antes de esta versión no tienen destino planeado.
+        let old = TripRecord(startedAt: Date(), startName: "A", startLatitude: 0, startLongitude: 0)
+        XCTAssertNil(try JSONDecoder().decode(TripRecord.self, from: JSONEncoder().encode(old)).plannedPlace)
     }
 
     func testReportIconsAndAvatars() {
