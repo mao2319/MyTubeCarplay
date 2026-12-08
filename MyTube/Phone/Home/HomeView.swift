@@ -100,7 +100,8 @@ struct HomeView: View {
             .onChange(of: router.pendingPhone) { _, target in
                 // Pedido por el asistente o Siri: si hay un juego abierto, primero se cierra.
                 guard target != nil else { return }
-                if playingGame != nil { playingGame = nil } else { openPending() }
+                // Si el mapa o el Radioteléfono están abiertos, se cierran primero (el destino se abre al cerrarse).
+                if playingGame != nil { playingGame = nil } else if !showMap && !showRadioPhone { openPending() }
             }
             .onAppear {
                 openPending()
@@ -134,7 +135,7 @@ struct HomeView: View {
         }
         .fullScreenCover(item: $openedApp) { app in WebPlayerView(app: app) }
         .sheet(isPresented: $showPaywall) { PaywallView() }
-        .fullScreenCover(isPresented: $showMap, onDismiss: { pendingService = nil }) {
+        .fullScreenCover(isPresented: $showMap, onDismiss: { pendingService = nil; openPendingSoon() }) {
             LetsGoMapView()
                 .task {
                     // Búsqueda pedida por voz ("busca un montallantas").
@@ -305,6 +306,15 @@ struct HomeView: View {
         openPending()
     }
 
+    /// Tras cerrar una pantalla completa: SwiftUI necesita un momento antes de presentar otra.
+    private func openPendingSoon() {
+        guard router.pendingPhone != nil else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            openPending()
+        }
+    }
+
     /// Abre un destino pedido por el asistente "Lets Go", Siri o Atajos.
     private func openPending() {
         guard let target = router.pendingPhone else { return }
@@ -318,6 +328,8 @@ struct HomeView: View {
             showRadio = true
         case .map:
             showMap = true
+        case .radioPhone:
+            showRadioPhone = true
         case .service(let service):
             pendingService = service
             showMap = true
@@ -392,7 +404,7 @@ struct HomeView: View {
             Button { showRadioPhone = true } label: { WalkieTalkieCard() }
                 .buttonStyle(PressableStyle())
         }
-        .fullScreenCover(isPresented: $showRadioPhone) { WalkieTalkieView() }
+        .fullScreenCover(isPresented: $showRadioPhone, onDismiss: openPendingSoon) { WalkieTalkieView() }
     }
 
     private var radioSection: some View {

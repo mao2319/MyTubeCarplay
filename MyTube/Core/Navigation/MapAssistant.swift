@@ -38,6 +38,8 @@ final class MapAssistant: ObservableObject {
     @Published var results: PlaceResults?
     /// El conductor pidió ayuda con la voz: el mapa abre la solicitud.
     @Published var wantsHelp = false
+    /// Pidió abrir otra app ("abre YouTube"): el mapa se cierra y el inicio la abre.
+    @Published var wantsToLeave = false
     private var greetedAt: Date?
     private var task: Task<Void, Never>?
 
@@ -261,6 +263,17 @@ final class MapAssistant: ObservableObject {
             return
         }
 
+        if Self.isOpenCommand(text), let target = LaunchCommand.parse(answer, apps: AppCatalogStore.shared.visibleApps), target != .map {
+            if case .service(let service) = target {
+                await showResults(service: service, addAsStop: navigating)
+                return
+            }
+            engine.say(lang.t("Abriendo \(target.title).", "Opening \(target.title)."))
+            LaunchRouter.shared.route(target)
+            // Si se abrió en la pantalla del auto, el mapa del iPhone sigue abierto.
+            if LaunchRouter.shared.pendingPhone != nil { wantsToLeave = true }
+            return
+        }
         if ["no", "nada", "ninguno", "ninguna", "cancelar", "no gracias", "nothing", "no thanks", "cancel"].contains(text) {
             results = nil
             engine.say(lang.t("Perfecto. Aquí estoy cuando me necesites.", "Okay. I'm here when you need me."))
@@ -294,6 +307,13 @@ final class MapAssistant: ObservableObject {
         let query = Self.destinationQuery(from: answer)
         guard !query.isEmpty else { return }
         await showResults(text: query, addAsStop: navigating && wantsStop(text))
+    }
+
+    /// "abre…", "pon la radio", "quiero jugar…", "open…".
+    static func isOpenCommand(_ text: String) -> Bool {
+        let t = " " + text + " "
+        return [" abre ", " abrir ", " abreme ", " pon ", " ponme ", " quiero jugar", " jugar ", " juguemos", " open ", " launch ", " play ", " inicia "]
+            .contains { t.contains($0) }
     }
 
     private func wantsStop(_ text: String) -> Bool {

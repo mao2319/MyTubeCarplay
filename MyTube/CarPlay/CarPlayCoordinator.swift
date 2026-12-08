@@ -251,6 +251,8 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             startGame(kind)
         case .map:
             openMap()
+        case .radioPhone:
+            LaunchRouter.shared.pendingPhone = target
         case .service(let service):
             openMap()
             Task { await self.goToNearest(service) }

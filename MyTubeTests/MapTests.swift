@@ -780,3 +780,38 @@ final class WalkieTalkieTests: XCTestCase {
         XCTAssertEqual((0..<5).map { _ in a.next() }, (0..<5).map { _ in b.next() })
     }
 }
+
+@MainActor
+final class VoiceLaunchTests: XCTestCase {
+    /// Cada app, módulo, utilidad y juego del inicio se abre con el asistente «Lets Go».
+    func testEveryTargetOpensByVoice() {
+        let apps = AppCatalogStore.shared.visibleApps
+        for target in LaunchTarget.all {
+            let name = target.title
+            for phrase in ["abre \(name)", "Lets Go, abre \(name)", "Go, abre \(name)", name] {
+                XCTAssertEqual(LaunchCommand.parse(phrase, apps: apps), target, "«\(phrase)» no abre \(target.identifier)")
+            }
+        }
+    }
+
+    func testCommonPhrases() {
+        let apps = AppCatalogStore.shared.visibleApps
+        XCTAssertEqual(LaunchCommand.parse("abre el radioteléfono", apps: apps), .radioPhone)
+        XCTAssertEqual(LaunchCommand.parse("abre el walkie talkie", apps: apps), .radioPhone)
+        XCTAssertEqual(LaunchCommand.parse("pon la radio", apps: apps), .radio)
+        XCTAssertEqual(LaunchCommand.parse("abre lets go maps", apps: apps), .map)
+        XCTAssertEqual(LaunchCommand.parse("abre los mapas", apps: apps), .map)
+        XCTAssertEqual(LaunchCommand.parse("abre la calculadora", apps: apps), .utility(.calculator))
+        XCTAssertEqual(LaunchCommand.parse("abre mis gastos", apps: apps), .utility(.expenses))
+        XCTAssertEqual(LaunchCommand.parse("quiero jugar trivia", apps: apps), .game(.trivia))
+        XCTAssertEqual(LaunchCommand.parse("abre los audiolibros", apps: apps), .game(.audiobooks))
+        XCTAssertEqual(LaunchCommand.parse("busca un cine cerca", apps: apps), .service(.cinema))
+    }
+
+    func testMapAssistantOpenCommand() {
+        XCTAssertTrue(MapAssistant.isOpenCommand(GameText.normalize("Go, abre YouTube")))
+        XCTAssertTrue(MapAssistant.isOpenCommand(GameText.normalize("pon la radio")))
+        XCTAssertFalse(MapAssistant.isOpenCommand(GameText.normalize("llévame a casa")))
+        XCTAssertFalse(MapAssistant.isOpenCommand(GameText.normalize("busca una gasolinera")))
+    }
+}

@@ -84,6 +84,11 @@ struct LetsGoMapView: View {
             RoadFeatures.shared.stop()
             engine.stopIfIdle()
         }
+        .onChange(of: assistant.wantsToLeave) { _, leave in
+            guard leave else { return }
+            assistant.wantsToLeave = false
+            dismiss()
+        }
         .onChange(of: assistant.wantsHelp) { _, wants in
             guard wants else { return }
             assistant.wantsHelp = false

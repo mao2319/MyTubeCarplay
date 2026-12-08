@@ -8,6 +8,8 @@ enum LaunchTarget: Equatable, Hashable {
     case game(GameKind)
     /// Lets Go Maps (navegación).
     case map
+    /// Radioteléfono / Walkie-Talkie.
+    case radioPhone
     /// Buscar un servicio cerca en el mapa ("busca un montallantas").
     case service(ServiceKind)
     /// Calculadora, calendario, tiempo o brújula.
@@ -21,6 +23,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .karaoke: GameKind.karaoke.title
         case .game(let kind): kind.title
         case .map: String(localized: "Lets Go Maps")
+        case .radioPhone: String(localized: "Radioteléfono")
         case .service(let service): service.title
         case .utility(let kind): kind.title
         }
@@ -34,6 +37,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .karaoke: "karaoke"
         case .game(let kind): "game:\(kind.rawValue)"
         case .map: "map"
+        case .radioPhone: "radiophone"
         case .service(let service): "service:\(service.rawValue)"
         case .utility(let kind): "utility:\(kind.rawValue)"
         }
@@ -43,6 +47,7 @@ enum LaunchTarget: Equatable, Hashable {
         if identifier == "radio" { self = .radio; return }
         if identifier == "karaoke" { self = .karaoke; return }
         if identifier == "map" { self = .map; return }
+        if identifier == "radiophone" { self = .radioPhone; return }
         if identifier.hasPrefix("service:"), let service = ServiceKind(rawValue: String(identifier.dropFirst(8))) { self = .service(service); return }
         if identifier.hasPrefix("utility:"), let kind = UtilityKind(rawValue: String(identifier.dropFirst(8))) { self = .utility(kind); return }
         if identifier.hasPrefix("app:"), let id = UUID(uuidString: String(identifier.dropFirst(4))) { self = .app(id); return }
@@ -53,7 +58,7 @@ enum LaunchTarget: Equatable, Hashable {
     /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
     @MainActor
     static var all: [LaunchTarget] {
-        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
+        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
     }
 }
 
@@ -79,7 +84,7 @@ final class LaunchRouter: ObservableObject {
 /// Interpreta órdenes de voz en español o inglés.
 enum LaunchCommand {
     static let fillers: [String] = [
-        "lets go", "let s go", "lets", "oye", "hey", "por favor", "please",
+        "lets go", "let s go", "hey go", "go", "lets", "oye", "hey", "por favor", "please",
         "abre el juego", "abrir el juego", "abre la app", "abrir la app", "abreme", "abre", "abrir", "pon", "poner", "ponme",
         "quiero jugar", "quiero escuchar", "quiero ver", "quiero", "jugar al", "jugar a", "jugar", "juega", "juego de", "juego",
         "open the game", "open the app", "open", "play the game", "play", "start", "launch", "i want to", "game", "the", "el", "la", "al", "a",
@@ -114,7 +119,9 @@ enum LaunchCommand {
         }
         candidates.append((.radio, ["radio", "radio en vivo", "emisoras", "estaciones", "live radio", "stations"]))
         candidates.append((.karaoke, GameKind.karaoke.aliases + [GameKind.karaoke.title]))
-        candidates.append((.map, ["mapa", "lets go map", "navegacion", "navegar", "gps", "map", "navigation"]))
+        candidates.append((.map, ["mapa", "mapas", "lets go map", "lets go maps", "navegacion", "navegar", "navegador", "gps", "map", "maps", "navigation"]))
+        candidates.append((.radioPhone, ["radiotelefono", "radio telefono", "walkie talkie", "walkie", "walki", "radio de conductores",
+                                         "hablar con conductores", "radio de la ciudad", "push to talk"]))
         for kind in UtilityKind.allCases {
             candidates.append((.utility(kind), kind.aliases))
         }
