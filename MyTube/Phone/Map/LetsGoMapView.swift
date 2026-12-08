@@ -32,6 +32,9 @@ struct LetsGoMapView: View {
     /// La cámara sigue al vehículo hasta que el usuario mueve el mapa.
     @State private var following = true
     @State private var sheet: MapSheet?
+    @ObservedObject private var radio = WalkieTalkieStore.shared
+    @State private var radioReport: VoiceReport?
+    @State private var showRadio = false
     @State private var toast: String?
     @Namespace private var mapScope
 
@@ -51,6 +54,13 @@ struct LetsGoMapView: View {
     var body: some View {
         ZStack {
             mapLayer
+                .sheet(item: $radioReport) { report in
+                    ReportBottomSheet(radio: radio, reportId: report.id) { target in
+                        radioReport = nil
+                        guard let coordinate = target.coordinate else { return }
+                        Task { await engine.navigate(to: SavedPlace(name: target.category.title, address: target.city, coordinate: coordinate)) }
+                    }
+                }
             if let rain = rainIntensity {
                 RainOverlay(intensity: rain).transition(.opacity)
             }
@@ -122,6 +132,7 @@ struct LetsGoMapView: View {
             roadContent
             collectiblesContent
             pinsContent
+            radioContent
             driversContent
             selfContent
         }
@@ -272,6 +283,16 @@ struct LetsGoMapView: View {
         }
     }
 
+    /// Reportes de voz del Radioteléfono (misma sesión): fijos donde se hablaron.
+    @MapContentBuilder
+    private var radioContent: some MapContent {
+        ForEach(radio.mapReports) { report in
+            Annotation("", coordinate: report.coordinate!, anchor: .bottom) {
+                VoiceReportMarker(report: report, size: 34).onTapGesture { radioReport = report }
+            }
+        }
+    }
+
     @MapContentBuilder
     private var pinsContent: some MapContent {
         ForEach(cloud.pins) { pin in
@@ -355,6 +376,10 @@ struct LetsGoMapView: View {
                 BannerView(text: toast, symbol: "checkmark.circle.fill")
                     .swipeToDismiss { self.toast = nil }
             }
+            if !isCar, radio.isLive {
+                RadioMapBar(radio: radio) { showRadio = true }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             Spacer()
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -414,6 +439,8 @@ struct LetsGoMapView: View {
                 .presentationDragIndicator(.visible)
         }
         .animation(.spring(duration: 0.4), value: engine.showsOptions)
+        .animation(.spring(duration: 0.4), value: radio.isLive)
+        .fullScreenCover(isPresented: $showRadio) { WalkieTalkieView(allowsMaps: false) }
         .animation(.spring(duration: 0.4), value: engine.banner)
         .animation(.spring(duration: 0.4), value: engine.nextInstruction)
     }
@@ -513,6 +540,11 @@ struct LetsGoMapView: View {
                     sideSymbol(engine.liveShareID == nil ? "square.and.arrow.up" : "location.fill.viewfinder",
                                engine.liveShareID == nil ? Color(hex: "#1A5CFF") : Color(hex: "#FF3B30"))
                 }
+            }
+            MapLabeledButton(title: "Radio") { showRadio = true } icon: {
+                Image("radio-walkie").resizable().scaledToFit().padding(2)
+                    .frame(width: 30, height: 30)
+                    .background(RadioPalette.green.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 30) }
             MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { sideSymbol("car.side.fill", Color(hex: "#F23D5C")) }

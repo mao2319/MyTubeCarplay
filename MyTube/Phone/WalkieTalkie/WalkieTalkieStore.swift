@@ -84,6 +84,10 @@ final class WalkieTalkieStore: ObservableObject {
         Timer.publish(every: 10, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in self?.sendLocation() }
             .store(in: &timers)
+        // Reportes guardados: confirmaciones nuevas y vencidos fuera.
+        Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+            .sink { [weak self] _ in Task { await self?.loadSavedReports() } }
+            .store(in: &timers)
     }
 
     private func connect() {
@@ -128,6 +132,7 @@ final class WalkieTalkieStore: ObservableObject {
         connection = .connected
         ptt = .idle
         sendLocation(force: true)
+        await loadSavedReports()
         return true
     }
 
@@ -266,9 +271,39 @@ final class WalkieTalkieStore: ObservableObject {
         sendReport(reports[index])
     }
 
+    /// Reportes de voz guardados en la ciudad (los de las últimas 2 horas).
+    func loadSavedReports() async {
+        guard !isDemo, let rows = try? await LetsGoCloud.shared.radioReports(city: city.id) else { return }
+        let mine = await LetsGoCloud.shared.myRadioVotes(rows.map(\.id))
+        let saved = rows.map { row in
+            VoiceReport(id: row.id, driverId: row.author_id, alias: row.author_name, avatar: row.author_avatar, city: city.name,
+                        date: row.created_at,
+                        coordinate: row.latitude.flatMap { lat in row.longitude.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } },
+                        category: VoiceReportCategory(rawValue: row.category) ?? .info, transcript: row.transcript,
+                        verification: row.confirmations > 0 ? .confirmed(row.confirmations) : .unverified,
+                        confirmedByMe: mine.contains(row.id), duration: row.duration)
+        }
+        let savedIds = Set(saved.map(\.id))
+        // Los recién llegados por la sala que aún no se han guardado se conservan.
+        let recent = reports.filter { !savedIds.contains($0.id) && Date().timeIntervalSince($0.date) < 120 }
+        reports = (recent + saved).sorted { $0.date > $1.date }
+    }
+
+    /// Denunciar un reporte: se oculta para mí y, con 3 denuncias, para todos hasta que el equipo lo revise.
+    func flag(_ report: VoiceReport) {
+        reports.removeAll { $0.id == report.id }
+        guard !isDemo else { return }
+        Task { try? await LetsGoCloud.shared.flagRadioReport(report.id) }
+    }
+
     /// El reporte viaja a la sala con el mismo id: si cambia la categoría, se actualiza (no se duplica).
     private func sendReport(_ report: VoiceReport) {
         guard let voice, !isDemo else { return }
+        let cityId = city.id
+        Task {
+            try? await LetsGoCloud.shared.saveRadioReport(id: report.id, city: cityId, category: report.category.rawValue,
+                                                          coordinate: report.coordinate, duration: report.duration)
+        }
         let signal = RadioSignal(t: "report", id: report.id.uuidString, cat: report.category.rawValue,
                                  lat: report.coordinate?.latitude, lng: report.coordinate?.longitude,
                                  alias: report.alias, avatar: report.avatar, dur: report.duration)
@@ -346,6 +381,13 @@ final class WalkieTalkieStore: ObservableObject {
                                            city: city.name, date: Date(timeIntervalSince1970: signal.ts), coordinate: coordinate,
                                            category: category, transcript: nil, duration: signal.dur ?? 0), at: 0)
             }
+        case ("confirm", _):
+            guard let reportId = signal.id.flatMap(UUID.init(uuidString:)), let index = reports.firstIndex(where: { $0.id == reportId }) else { return }
+            if case .confirmed(let n) = reports[index].verification {
+                reports[index].verification = .confirmed(n + 1)
+            } else {
+                reports[index].verification = .confirmed(1)
+            }
         case ("loc", _):
             guard let index = drivers.firstIndex(where: { $0.id == id }) else { return }
             if let lat = signal.lat, let lng = signal.lng {
@@ -390,7 +432,9 @@ final class WalkieTalkieStore: ObservableObject {
 
     var visibleReports: [VoiceReport] {
         let blocked = MapStore.shared.blockedDrivers
-        return reports.filter { !hiddenCategories.contains($0.category) && !blocked.contains($0.driverId) }
+        // En la sala real los reportes vencen a las 2 horas (igual que en Supabase).
+        let oldest = isDemo ? Date.distantPast : Date().addingTimeInterval(-2 * 60 * 60)
+        return reports.filter { !hiddenCategories.contains($0.category) && !blocked.contains($0.driverId) && $0.date > oldest }
     }
 
     var visibleDrivers: [RadioDriver] {
@@ -400,8 +444,22 @@ final class WalkieTalkieStore: ObservableObject {
 
     var speaker: RadioDriver? { speakerId.flatMap { id in drivers.first { $0.id == id } } }
 
+    /// La radio real está abierta y conectada (Lets Go Maps muestra su barra y sus reportes).
+    var isLive: Bool { started && !isDemo && connection != .offline }
+
+    /// Reportes de voz con lugar, para dibujarlos también en Lets Go Maps (solo los de la sala real).
+    var mapReports: [VoiceReport] {
+        isLive ? visibleReports.filter { $0.coordinate != nil } : []
+    }
+
     func confirm(_ report: VoiceReport) {
         guard let index = reports.firstIndex(where: { $0.id == report.id }), !reports[index].confirmedByMe, report.driverId != myId else { return }
+        if !isDemo {
+            Task {
+                try? await LetsGoCloud.shared.confirmRadioReport(report.id)
+                await voice?.send(RadioSignal(t: "confirm", id: report.id.uuidString), topic: "confirm")
+            }
+        }
         reports[index].confirmedByMe = true
         if case .confirmed(let n) = reports[index].verification {
             reports[index].verification = .confirmed(n + 1)

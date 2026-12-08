@@ -853,3 +853,9 @@
 "Micrófono: se abre solo mientras mantienes presionado el botón" = "Microphone: only open while you hold the button";
 "El audio se escucha en vivo y no se guarda." = "Audio is heard live and isn't saved.";
 "Modo demostración: conductores simulados" = "Demo mode: simulated drivers";
+"No puedes confirmar tu propio reporte." = "You can't confirm your own report.";
+"El audio se escucha en vivo y no se guarda. El reporte vence a las 2 horas." = "Audio is heard live and isn't saved. The report expires after 2 hours.";
+"Radio · %@" = "Radio · %@";
+"Sala ocupada" = "Room busy";
+"%lld conectados · mantén para hablar" = "%lld connected · hold to talk";
+"Abre el Radioteléfono" = "Opens the Walkie-Talkie";

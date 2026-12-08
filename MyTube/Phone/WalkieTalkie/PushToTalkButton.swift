@@ -6,6 +6,8 @@ import SwiftUI
 struct PushToTalkButton: View {
     @ObservedObject var radio: WalkieTalkieStore
     var size: CGFloat = 168
+    /// Sin texto debajo (barra de radio en Lets Go Maps).
+    var compact = false
 
     @State private var holdTask: Task<Void, Never>?
     @State private var startPoint: CGPoint?
@@ -24,7 +26,7 @@ struct PushToTalkButton: View {
                     .scaleEffect(radio.ptt == .pressing ? 0.94 : (radio.ptt == .transmitting ? 1.04 : 1))
                 icon
             }
-            .frame(width: size + 70, height: size + 70)
+            .frame(width: size + (compact ? 16 : 70), height: size + (compact ? 16 : 70))
             .contentShape(Circle())
             .gesture(press)
             .animation(.spring(duration: 0.3, bounce: 0.35), value: radio.ptt)
@@ -34,12 +36,14 @@ struct PushToTalkButton: View {
             .accessibilityHint(Text("Mantén presionado para hablar"))
             .accessibilityAddTraits(.isButton)
 
-            Text(caption)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .contentTransition(.opacity)
-            if radio.ptt == .queued {
+            if !compact {
+                Text(caption)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .contentTransition(.opacity)
+            }
+            if radio.ptt == .queued && !compact {
                 Button("Cancelar turno") { radio.cancelTurn() }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(RadioPalette.muted)
@@ -100,7 +104,7 @@ struct PushToTalkButton: View {
 
     /// Ondas mientras se transmite o alguien habla.
     private var rings: some View {
-        let active = radio.ptt == .transmitting || radio.ptt == .busy
+        let active = !compact && (radio.ptt == .transmitting || radio.ptt == .busy)
         return ZStack {
             ForEach(0..<3, id: \.self) { i in
                 Circle()

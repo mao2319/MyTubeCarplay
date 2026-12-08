@@ -240,6 +240,7 @@ final class LetsGoCloud: ObservableObject {
         if message.contains("letsgo_stars_once") || message.contains("duplicate key") { return String(localized: "Ya le diste una estrella por esta ayuda.") }
         if message.contains("letsgo_help_active") { return String(localized: "Ya tienes una solicitud de ayuda activa en el mapa.") }
         if message.contains("letsgo_banned") { return String(localized: "Tu cuenta no puede publicar en la comunidad.") }
+        if message.contains("letsgo_own_report") { return String(localized: "No puedes confirmar tu propio reporte.") }
         if message.contains("letsgo_blocked_words") { return String(localized: "El mensaje tiene palabras no permitidas por las normas de la comunidad.") }
         return message
     }
@@ -509,6 +510,66 @@ final class LetsGoCloud: ObservableObject {
         struct Reply: Decodable { let url: String; let token: String }
         let reply = try JSONDecoder().decode(Reply.self, from: data)
         return (reply.url, reply.token)
+    }
+
+    /// Reporte de voz guardado (Fase 5). El audio no se guarda.
+    struct RadioReportRow: Decodable, Sendable {
+        let id: UUID
+        let author_id: UUID
+        let author_name: String
+        let author_avatar: String
+        let category: String
+        let latitude: Double?
+        let longitude: Double?
+        let duration: Double
+        let transcript: String?
+        let confirmations: Int
+        let created_at: Date
+    }
+
+    /// Reportes de voz vigentes de una ciudad (los ocultos por denuncias no llegan).
+    func radioReports(city: String) async throws -> [RadioReportRow] {
+        let now = ISO8601DateFormatter().string(from: Date())
+        let data = try await rest("rest/v1/letsgo_radio_reports", query: [
+            URLQueryItem(name: "select", value: "id,author_id,author_name,author_avatar,category,latitude,longitude,duration,transcript,confirmations,created_at"),
+            URLQueryItem(name: "city", value: "eq.\(city)"),
+            URLQueryItem(name: "expires_at", value: "gt.\(now)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "60"),
+        ])
+        return try Self.decoder.decode([RadioReportRow].self, from: data)
+    }
+
+    /// Guarda (o actualiza la categoría de) un reporte de voz. El id es el de la transmisión: no se duplica.
+    func saveRadioReport(id: UUID, city: String, category: String, coordinate: CLLocationCoordinate2D?, duration: Double) async throws {
+        var row: [String: Any] = ["id": id.uuidString, "city": city, "category": category, "duration": min(300, max(0, duration))]
+        if let coordinate {
+            row["latitude"] = coordinate.latitude
+            row["longitude"] = coordinate.longitude
+        }
+        try await rest("rest/v1/letsgo_radio_reports", method: "POST", query: [URLQueryItem(name: "on_conflict", value: "id")],
+                       body: try JSONSerialization.data(withJSONObject: row), prefer: "resolution=merge-duplicates,return=minimal")
+    }
+
+    func confirmRadioReport(_ id: UUID) async throws {
+        try await rest("rest/v1/letsgo_radio_report_votes", method: "POST",
+                       body: try JSONSerialization.data(withJSONObject: ["report_id": id.uuidString]), prefer: "return=minimal")
+    }
+
+    func flagRadioReport(_ id: UUID) async throws {
+        try await rest("rest/v1/letsgo_radio_report_flags", method: "POST",
+                       body: try JSONSerialization.data(withJSONObject: ["report_id": id.uuidString]), prefer: "return=minimal")
+    }
+
+    /// Cuáles de estos reportes ya confirmé.
+    func myRadioVotes(_ ids: [UUID]) async -> Set<UUID> {
+        guard !ids.isEmpty else { return [] }
+        struct Row: Decodable { let report_id: UUID }
+        let list = ids.map { $0.uuidString.lowercased() }.joined(separator: ",")
+        guard let data = try? await rest("rest/v1/letsgo_radio_report_votes", query: [
+            URLQueryItem(name: "select", value: "report_id"), URLQueryItem(name: "report_id", value: "in.(\(list))"),
+        ]), let rows = try? JSONDecoder().decode([Row].self, from: data) else { return [] }
+        return Set(rows.map(\.report_id))
     }
 
     // MARK: - Viaje en vivo

@@ -4,6 +4,8 @@ import SwiftUI
 /// Radioteléfono / Walkie-Talkie de Lets Go MyCar.
 /// FASE 2: interfaz navegable con datos simulados (ver docs/RADIOTELEFONO.md).
 struct WalkieTalkieView: View {
+    /// false cuando se abre desde Lets Go Maps: cerrar la radio vuelve al mapa.
+    var allowsMaps = true
     @ObservedObject private var radio = WalkieTalkieStore.shared
     @Environment(\.dismiss) private var dismiss
 
@@ -26,7 +28,7 @@ struct WalkieTalkieView: View {
             ZStack {
                 RadioPalette.graphite.ignoresSafeArea()
                 VStack(spacing: 12) {
-                    CityHeader(radio: radio, close: { dismiss() }, openMaps: { showMaps = true },
+                    CityHeader(radio: radio, close: { dismiss() }, openMaps: allowsMaps ? { showMaps = true } : nil,
                                openCity: { sheet = .city }, openPrivacy: { sheet = .privacy })
                     SpeakerIndicator(radio: radio)
                     if radio.micDenied {
@@ -202,7 +204,8 @@ struct WalkieTalkieView: View {
         let place = SavedPlace(name: report.category.title, address: report.city, coordinate: coordinate)
         Task {
             try? await Task.sleep(for: .milliseconds(400))
-            showMaps = true
+            // Desde el mapa: se cierra la radio y la ruta queda en el mapa que ya estaba abierto.
+            if allowsMaps { showMaps = true } else { dismiss() }
             await NavigationEngine.shared.navigate(to: place)
         }
     }
@@ -221,7 +224,7 @@ struct WalkieTalkieView: View {
 struct CityHeader: View {
     @ObservedObject var radio: WalkieTalkieStore
     let close: () -> Void
-    let openMaps: () -> Void
+    let openMaps: (() -> Void)?
     let openCity: () -> Void
     let openPrivacy: () -> Void
 
@@ -239,12 +242,14 @@ struct CityHeader: View {
                 }
                 Spacer(minLength: 4)
                 roundButton("lock.shield", label: "Privacidad", action: openPrivacy)
-                Button(action: openMaps) {
-                    MapAppIcon(size: 38)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                if let openMaps {
+                    Button(action: openMaps) {
+                        MapAppIcon(size: 38)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(Text("Abrir Lets Go Maps"))
                 }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(Text("Abrir Lets Go Maps"))
             }
             HStack(spacing: 8) {
                 Button(action: openCity) {
@@ -506,5 +511,49 @@ struct WalkieTalkieCard: View {
         }
         .padding(14)
         .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+// MARK: - Barra de radio en Lets Go Maps
+
+/// Con la radio abierta, el mapa muestra quién habla y un botón para hablar sin salir de la navegación.
+struct RadioMapBar: View {
+    @ObservedObject var radio: WalkieTalkieStore
+    let open: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: open) {
+                HStack(spacing: 8) {
+                    Image("radio-walkie").resizable().scaledToFit()
+                        .padding(3)
+                        .frame(width: 34, height: 34)
+                        .background(RadioPalette.green.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Radio · \(radio.city.name)").font(.subheadline.weight(.bold)).lineLimit(1)
+                        Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Abre el Radioteléfono"))
+            Spacer(minLength: 4)
+            PushToTalkButton(radio: radio, size: 46, compact: true)
+        }
+        .foregroundStyle(Color.primary)
+        .padding(.leading, 10)
+        .padding(.trailing, 2)
+        .frame(height: 60)
+        .liquidGlass(in: Capsule())
+    }
+
+    private var status: String {
+        switch radio.ptt {
+        case .transmitting: String(localized: "Estás transmitiendo")
+        case .busy, .queued: radio.speaker.map { String(localized: "\($0.alias) está hablando") } ?? String(localized: "Sala ocupada")
+        case .connecting: String(localized: "Conectando…")
+        case .error: String(localized: "Sin conexión")
+        default: String(localized: "\(radio.visibleDrivers.count) conectados · mantén para hablar")
+        }
     }
 }

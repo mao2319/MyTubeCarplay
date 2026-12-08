@@ -53,7 +53,7 @@ struct ReportBottomSheet: View {
                         .padding(14)
                         .background(RadioPalette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    Label("El audio se escucha en vivo y no se guarda.", systemImage: "waveform.slash")
+                    Label("El audio se escucha en vivo y no se guarda. El reporte vence a las 2 horas.", systemImage: "waveform.slash")
                         .font(.footnote).foregroundStyle(RadioPalette.muted)
                     if report.coordinate == nil {
                         Label("Sin ubicación: este reporte no aparece en el mapa.", systemImage: "location.slash")
@@ -77,7 +77,11 @@ struct ReportBottomSheet: View {
                             .buttonStyle(.bordered).tint(.white)
                         }
                         if report.driverId != radio.myId {
-                            Button(role: .destructive) { reported = true } label: {
+                            Button(role: .destructive) {
+                                reported = true
+                                radio.flag(report)
+                                dismiss()
+                            } label: {
                                 Label(reported ? "Gracias, lo revisaremos" : "Reportar contenido inapropiado", systemImage: "flag.fill")
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }

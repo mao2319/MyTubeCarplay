@@ -51,8 +51,8 @@ Módulo de voz en tiempo real por ciudad para Lets Go MyCar. Este documento es l
 | 2 | Interfaz navegable con datos simulados | ✅ en esta entrega |
 | 3 | Validación en iPhone: gestos, accesibilidad, ajustes visuales | ✅ diseño aprobado |
 | 4 | ✅ Audio real con **LiveKit** (SDK Swift nativo, salas por ciudad, servidor propio o LiveKit Cloud, token firmado por una Edge Function de Supabase). Agora es alternativa. Turnos de palabra con metadatos de sala. | Pendiente |
-| 5 | Ciudad automática estable (ya simulada), ubicación compartida con consentimiento en Supabase (tabla con vencimiento, sin historial), reportes de voz geolocalizados con id único por transmisión (idempotencia) | Pendiente |
-| 6 | Reportes de voz en Lets Go Maps; CarPlay: Apple solo permite audio PTT en apps de la categoría *Communication/Push to Talk* (framework PushToTalk de iOS 16+); se evalúa sin interacción visual en movimiento | Pendiente |
+| 5 | ✅ Reportes de voz guardados (migración 0025). Ciudad automática estable (ya simulada), ubicación compartida con consentimiento en Supabase (tabla con vencimiento, sin historial), reportes de voz geolocalizados con id único por transmisión (idempotencia) | Pendiente |
+| 6 | ✅ Reportes de voz y barra de radio en Lets Go Maps; CarPlay: Apple solo permite audio PTT en apps de la categoría *Communication/Push to Talk* (framework PushToTalk de iOS 16+); se evalúa sin interacción visual en movimiento | Pendiente |
 | 7 | Pruebas de conectividad, permisos, privacidad, duplicados y varios conductores | Pendiente |
 
 ### Entidades previstas (Fase 4–5, Supabase)
@@ -112,3 +112,17 @@ no se envía la ubicación y no se cambia el backend.
 
 **Pendiente (Fases 5–7)**: guardar reportes de voz en Supabase con vencimiento y moderación, transcripción,
 audio en segundo plano con el framework PushToTalk de Apple, CarPlay y pruebas con varios conductores.
+
+## 8. Fases 5 y 6 — reportes guardados e integración con Lets Go Maps
+
+- **Tabla `letsgo_radio_reports`** (portal, `0025_letsgo_radio_reports.sql`): un reporte por transmisión (id del iPhone,
+  `on conflict` actualiza solo la categoría), vence a las 2 horas, **sin audio**. Apodo y avatar los pone la base.
+  Confirmaciones (`letsgo_radio_report_votes`, una por conductor, no la propia) y denuncias
+  (`letsgo_radio_report_flags`): con 3 se oculta hasta revisarlo en **Panel › Lets Go › Moderación**.
+  17 pruebas de permisos en `supabase/tests/rls.mjs`.
+- **App**: al entrar a la sala se cargan los reportes vigentes de la ciudad; cada minuto se actualizan confirmaciones
+  y vencidos. Los de otros conductores llegan al instante por la sala y quedan guardados para quien entre después.
+- **Lets Go Maps**: con la radio conectada aparece la **barra de radio** (ciudad, quién habla y botón para hablar) y los
+  reportes de voz como marcadores fijos; el botón **Radio** de la barra lateral abre el Radioteléfono con la misma sesión.
+- **Pendiente (Fase 7 y Apple)**: framework PushToTalk para hablar con la pantalla bloqueada, CarPlay (solo voz),
+  transcripción y pruebas con varios conductores.
