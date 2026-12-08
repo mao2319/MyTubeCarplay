@@ -26,6 +26,18 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertEqual(ServiceKind.match("find an EV charger"), .evCharger)
         XCTAssertEqual(ServiceKind.match("busca un baño"), .restroom)
         XCTAssertNil(ServiceKind.match("cuéntame un chiste"))
+        XCTAssertEqual(ServiceKind.match("busca comida rápida"), .fastFood)
+        XCTAssertEqual(ServiceKind.match("quiero comida"), .restaurant)
+        XCTAssertEqual(ServiceKind.match("una pizza cerca"), .pizza)
+        XCTAssertEqual(ServiceKind.match("busca una cafetería"), .cafe)
+        XCTAssertEqual(ServiceKind.match("bares cerca"), .bar)
+        XCTAssertEqual(ServiceKind.match("llévame al aeropuerto"), .airport)
+        XCTAssertEqual(ServiceKind.match("busca un banco"), .bank)
+        XCTAssertEqual(ServiceKind.match("un cajero"), .atm)
+        XCTAssertEqual(ServiceKind.match("cine cerca"), .cinema)
+        XCTAssertNotEqual(ServiceKind.match("medicine"), .cinema)
+        XCTAssertEqual(ServiceKind.match("terminal de transporte"), .busStation)
+        for service in ServiceKind.allCases { XCTAssertNotNil(UIImage(named: "service-\(service.rawValue)"), service.rawValue) }
     }
 
     func testAssistantOpensMapAndServices() {

@@ -4,7 +4,7 @@ import MapKit
 
 // MARK: - Vehículos
 
-/// Vehículos que el conductor puede elegir para su marcador 3D en Lets Go Map.
+/// Vehículos que el conductor puede elegir para su marcador 3D en Lets Go Maps.
 enum VehicleKind: String, CaseIterable, Identifiable, Codable, Sendable {
     // Autos
     case car, sportsCar, taxi, suv, jeep, pickup, van
@@ -312,7 +312,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
     /// Subtipos (como en las apps de tráfico más usadas).
     var subtypes: [(id: String, title: String)] {
         switch self {
-        case .traffic: [("moderate", String(localized: "Moderado")), ("heavy", String(localized: "Pesado")), ("standstill", String(localized: "Detenido"))]
+        case .traffic: [("normal", String(localized: "Normal")), ("moderate", String(localized: "Moderado")), ("heavy", String(localized: "Pesado")), ("standstill", String(localized: "Detenido"))]
         case .police: [("visible", String(localized: "Visible")), ("hidden", String(localized: "Escondida")), ("checkpoint", String(localized: "Retén"))]
         case .accident: [("minor", String(localized: "Leve")), ("major", String(localized: "Grave")), ("otherSide", String(localized: "Al otro lado"))]
         case .hazard: [("pothole", String(localized: "Hueco")), ("object", String(localized: "Objeto en la vía")), ("construction", String(localized: "Obras")),
@@ -451,7 +451,9 @@ struct Greeting: Codable, Identifiable, Equatable {
 
 /// Servicios que se pueden buscar cerca.
 enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
-    case restroom, tireRepair, mechanic, gasStation, evCharger, hotel, restaurant, parking, carWash, hospital, pharmacy, atm, tow, police
+    case gasStation, evCharger, restroom, tireRepair, mechanic, carWash, parking, tow,
+         restaurant, fastFood, pizza, cafe, bakery, bar, supermarket, mall, hotel,
+         bank, atm, airport, busStation, cinema, hospital, pharmacy, police
 
     var id: String { rawValue }
 
@@ -471,6 +473,17 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .atm: String(localized: "Cajero")
         case .tow: String(localized: "Grúa")
         case .police: String(localized: "Policía")
+        case .fastFood: String(localized: "Comida rápida")
+        case .pizza: String(localized: "Pizza")
+        case .cafe: String(localized: "Cafetería")
+        case .bakery: String(localized: "Panadería")
+        case .bar: String(localized: "Bares")
+        case .supermarket: String(localized: "Supermercado")
+        case .mall: String(localized: "Centro comercial")
+        case .bank: String(localized: "Banco")
+        case .airport: String(localized: "Aeropuerto")
+        case .busStation: String(localized: "Terminal de buses")
+        case .cinema: String(localized: "Cine")
         }
     }
 
@@ -490,6 +503,17 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .atm: "banknote.fill"
         case .tow: "truck.box.fill"
         case .police: "shield.lefthalf.filled"
+        case .fastFood: "takeoutbag.and.cup.and.straw.fill"
+        case .pizza: "fork.knife"
+        case .cafe: "cup.and.saucer.fill"
+        case .bakery: "birthday.cake.fill"
+        case .bar: "wineglass.fill"
+        case .supermarket: "cart.fill"
+        case .mall: "bag.fill"
+        case .bank: "building.columns.fill"
+        case .airport: "airplane.departure"
+        case .busStation: "bus.fill"
+        case .cinema: "film.fill"
         }
     }
 
@@ -510,6 +534,17 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .atm: language.t("cajero automático", "ATM")
         case .tow: language.t("grúa", "tow truck")
         case .police: language.t("policía", "police")
+        case .fastFood: language.t("comida rápida", "fast food")
+        case .pizza: language.t("pizzería", "pizza")
+        case .cafe: language.t("cafetería", "coffee shop")
+        case .bakery: language.t("panadería", "bakery")
+        case .bar: language.t("bar", "bar")
+        case .supermarket: language.t("supermercado", "supermarket")
+        case .mall: language.t("centro comercial", "shopping mall")
+        case .bank: language.t("banco", "bank")
+        case .airport: language.t("aeropuerto", "airport")
+        case .busStation: language.t("terminal de transporte", "bus station")
+        case .cinema: language.t("cine", "movie theater")
         }
     }
 
@@ -526,14 +561,34 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .pharmacy: .pharmacy
         case .atm: .atm
         case .police: .police
+        case .cafe: .cafe
+        case .bakery: .bakery
+        case .bar: .nightlife
+        case .supermarket: .foodMarket
+        case .bank: .bank
+        case .airport: .airport
+        case .busStation: .publicTransport
+        case .cinema: .movieTheater
         default: nil
         }
     }
 
     /// Interpreta "busca un montallantas", "hotel cerca", "find a mechanic"…
     static func match(_ text: String) -> ServiceKind? {
-        let t = GameText.normalize(text)
+        // Con espacios a los lados para buscar palabras completas (" cine " no coincide con "medicine").
+        let t = " " + GameText.normalize(text) + " "
         let table: [(ServiceKind, [String])] = [
+            (.fastFood, ["comida rapida", "hamburgues", "perro caliente", "fast food", "burger"]),
+            (.pizza, ["pizza"]),
+            (.cafe, ["cafeteria", " cafe ", " tinto", "coffee"]),
+            (.bakery, ["panaderia", "bakery"]),
+            (.bar, [" bar ", " bares", "cerveza", " pub ", "discoteca", "rumba", "beer", "nightlife"]),
+            (.supermarket, ["supermercado", "mercado", "grocery", "supermarket"]),
+            (.mall, ["centro comercial", " mall", "shopping"]),
+            (.airport, ["aeropuerto", "airport"]),
+            (.busStation, ["terminal", "bus station"]),
+            (.cinema, [" cine ", " cines", "cinema", "pelicula", "movie"]),
+            (.bank, ["banco", " bank"]),
             (.restroom, ["baño", "bano", "sanitario", "restroom", "toilet", "bathroom"]),
             (.tireRepair, ["montallanta", "vulcaniz", "llanta", "tire"]),
             (.mechanic, ["taller", "mecanic", "mechanic", "repair"]),
@@ -545,7 +600,7 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
             (.carWash, ["lavadero", "lavar", "car wash"]),
             (.hospital, ["hospital", "clinica", "urgencias", "emergency"]),
             (.pharmacy, ["farmacia", "drogueria", "pharmacy"]),
-            (.atm, ["cajero", "atm", "banco"]),
+            (.atm, ["cajero", " atm "]),
             (.tow, ["grua", "tow"]),
             (.police, ["policia", "police", "cai"]),
         ]

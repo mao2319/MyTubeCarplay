@@ -38,7 +38,7 @@ struct LetsGoConfig: Codable, Equatable {
         var karaoke: String?
     }
 
-    /// Monedas y diamantes de Lets Go Map (se administran en el portal).
+    /// Monedas y diamantes de Lets Go Maps (se administran en el portal).
     struct Rewards: Codable, Equatable {
         var enabled = false
         /// Metros entre recompensas.

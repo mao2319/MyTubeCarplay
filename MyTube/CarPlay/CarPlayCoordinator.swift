@@ -264,7 +264,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         }
     }
 
-    // MARK: - Lets Go Map en el auto
+    // MARK: - Lets Go Maps en el auto
 
     /// Muestra el mapa en la pantalla del auto con botones para reportar, destinos y terminar el viaje.
     func openMap() {

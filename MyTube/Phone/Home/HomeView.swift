@@ -428,7 +428,7 @@ private struct TileDropDelegate: DropDelegate {
     }
 }
 
-/// Tarjeta de Lets Go Map en el inicio.
+/// Tarjeta de Lets Go Maps en el inicio.
 struct MapCard: View {
     @ObservedObject private var remote = RemoteConfigStore.shared
     @ObservedObject private var store = MapStore.shared
@@ -437,7 +437,7 @@ struct MapCard: View {
         HStack(spacing: 14) {
             SectionIcon(section: .map)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Lets Go Map").font(.headline).foregroundStyle(.primary)
+                Text("Lets Go Maps").font(.headline).foregroundStyle(.primary)
                 Text("Rutas con voz, tráfico y reportes en la vía").font(.subheadline).foregroundStyle(.secondary)
                 if remote.config.rewards.enabled { HStack(spacing: 10) {
                     Label("\(store.wallet.coins)", systemImage: "circle.circle.fill").foregroundStyle(Color(hex: "#FFC300"))

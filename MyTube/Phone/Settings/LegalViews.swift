@@ -66,7 +66,7 @@ struct LegalDocumentView: View {
     • Apps que vinculas (nombre, enlace, icono) y tus ajustes.
     • Sesiones de los sitios web que abres (cookies de YouTube, Instagram, etc.), cifradas en el Llavero, sin iCloud.
     • Personajes que le enseñas al Genio adivino.
-    • Lets Go Map: historial de viajes (inicio, fin y duración), Hogar, favoritos, monedas y diamantes.
+    • Lets Go Maps: historial de viajes (inicio, fin y duración), Hogar, favoritos, monedas y diamantes.
     Puedes borrarlo todo en Configuración › Privacidad y datos › Eliminar todos mis datos.
 
     **2. Permisos y para qué se usan**
@@ -76,7 +76,7 @@ struct LegalDocumentView: View {
     • Face ID: proteger la administración de apps.
     • Notificaciones: recordatorios opcionales.
 
-    **3. Comunidad de Lets Go Map**
+    **3. Comunidad de Lets Go Maps**
     • Cuenta: empiezas con un identificador anónimo. Si asocias tu correo (con un código de seguridad), se guarda para entrar en otro iPhone; no se muestra a otros conductores.
     • La placa y la marca de tu vehículo solo se guardan en tu iPhone (para avisarte del pico y placa).
     • «Mostrarme a otros conductores» viene activado: mientras el mapa está abierto, otros conductores ven tu apodo, avatar, vehículo y posición redondeada a unos 10 metros. Puedes desactivarlo en Ajustes del mapa.
@@ -127,7 +127,7 @@ struct LegalDocumentView: View {
     • Face ID: protect app management.
     • Notifications: optional reminders.
 
-    **3. Lets Go Map community**
+    **3. Lets Go Maps community**
     • Account: you start with an anonymous identifier. If you link your email (with a security code), it's stored so you can sign in on another iPhone; other drivers never see it.
     • Your plate and car brand are stored only on your iPhone (for pico y placa reminders).
     • “Show me to other drivers” is on by default: while the map is open, other drivers see your nickname, avatar, vehicle and position rounded to about 10 meters. You can turn it off in Map Settings.
@@ -261,7 +261,7 @@ struct PrivacyDataView: View {
                     Label("Eliminar todos mis datos", systemImage: "trash.fill")
                 }
             } footer: {
-                Text("Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Lets Go Map, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras».")
+                Text("Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Lets Go Maps, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras».")
             }
         }
         .navigationTitle("Privacidad y datos")
@@ -329,7 +329,7 @@ enum DataEraser {
         GameCenter.shared.stop()
         RadioPlayer.shared.stop()
         WebPlayback.shared.close()
-        // Lets Go Map: publicaciones, notas de voz, saludos y vehículo en el servidor.
+        // Lets Go Maps: publicaciones, notas de voz, saludos y vehículo en el servidor.
         await LetsGoCloud.shared.deleteMyData()
         ExpenseStore.shared.clear()
         await NavigationEngine.shared.endTrip()

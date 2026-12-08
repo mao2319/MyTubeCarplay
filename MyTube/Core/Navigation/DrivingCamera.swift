@@ -2,7 +2,7 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
-/// Cámara de conducción de Lets Go Map: en 3D va detrás del vehículo, inclinada, y se aleja con la velocidad.
+/// Cámara de conducción de Lets Go Maps: en 3D va detrás del vehículo, inclinada, y se aleja con la velocidad.
 enum DrivingCamera {
     static let pitch3D: Double = 60
 

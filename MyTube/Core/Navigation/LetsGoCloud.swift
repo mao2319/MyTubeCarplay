@@ -1,7 +1,7 @@
 import CoreLocation
 import Foundation
 
-/// Parte social de Lets Go Map sobre Supabase (proyecto de Capital Games), con el mismo patrón que
+/// Parte social de Lets Go Maps sobre Supabase (proyecto de Capital Games), con el mismo patrón que
 /// el chat de domicilios de ventas365:
 /// - Sesión anónima (sin cuentas): el conductor solo tiene apodo, avatar y vehículo.
 /// - Lecturas y escrituras por REST, protegidas con RLS (cada quien escribe solo lo suyo).
@@ -203,7 +203,7 @@ final class LetsGoCloud: ObservableObject {
         case notConfigured, disabled, sessionExpired, server(String)
         var errorDescription: String? {
             switch self {
-            case .notConfigured: String(localized: "La comunidad de Lets Go Map aún no está configurada.")
+            case .notConfigured: String(localized: "La comunidad de Lets Go Maps aún no está configurada.")
             case .disabled: String(localized: "La comunidad aún no está activada. Inténtalo más tarde.")
             case .sessionExpired: String(localized: "No se pudo conectar con la comunidad.")
             case .server(let message): message.isEmpty ? String(localized: "No se pudo conectar con la comunidad.") : message
@@ -493,7 +493,7 @@ final class LetsGoCloud: ObservableObject {
 
     /// Enlace público del viaje compartido (página del portal).
     nonisolated static func liveShareURL(_ id: UUID) -> URL {
-        URL(string: "https://capitalgames.vercel.app/viaje/\(id.uuidString.lowercased())")!
+        URL(string: "https://capitalgamescolombia.com/viaje/\(id.uuidString.lowercased())")!
     }
 
     /// Crea el enlace del viaje en vivo. Solo se publica el apodo y el avatar, nunca la placa ni el correo.

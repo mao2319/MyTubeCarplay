@@ -13,7 +13,7 @@ struct RouteLeg: Identifiable {
     static let colors = ["#1A3DFF", "#A100E0", "#00808A", "#E0007A", "#5B2BE0", "#7A4A1E", "#0A5C9E", "#3A3A4A"]
 }
 
-/// Motor de Lets Go Map: GPS (velocidad y rumbo), ruta con instrucciones por voz, recálculo,
+/// Motor de Lets Go Maps: GPS (velocidad y rumbo), ruta con instrucciones por voz, recálculo,
 /// monedas y diamantes en el camino, paradas, peajes y registro de cada viaje.
 @MainActor
 final class NavigationEngine: NSObject, ObservableObject {
@@ -78,6 +78,10 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var shareRouteDirty = true
     private var sharePushing = false
     var liveShareURL: URL? { liveShareID.map(LetsGoCloud.liveShareURL) }
+    /// Solo la ubicación (sin viaje): sigue hasta que el conductor la detenga o venza el enlace (12 h).
+    @Published private(set) var sharesLocationOnly = UserDefaults.standard.bool(forKey: "letsgo.liveShareLocation") {
+        didSet { UserDefaults.standard.set(sharesLocationOnly, forKey: "letsgo.liveShareLocation") }
+    }
     private var lastPersist = Date.distantPast
     private var legColors: [UUID: Int] = [:]
     /// Descarta cálculos de ruta que quedaron viejos.
@@ -123,7 +127,7 @@ final class NavigationEngine: NSObject, ObservableObject {
     }
 
     func stopIfIdle() {
-        guard !isTripActive else { return }
+        guard !isTripActive, liveShareID == nil else { return }
         manager.stopUpdatingLocation()
         manager.stopUpdatingHeading()
     }
@@ -173,7 +177,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             summary += language.t(" Ganaste \(current.coins) monedas y \(current.diamonds) diamantes.", " You earned \(current.coins) coins and \(current.diamonds) diamonds.")
         }
         say(summary, .info)
-        stopLiveShare(arrived ? "arrived" : "ended")
+        if !sharesLocationOnly { stopLiveShare(arrived ? "arrived" : "ended") }
         trip = nil
         clearRoute()
         manager.allowsBackgroundLocationUpdates = false
@@ -740,9 +744,17 @@ final class NavigationEngine: NSObject, ObservableObject {
     // MARK: - Viaje en vivo
 
     /// Crea (o reutiliza) el enlace para que otros vean el recorrido en tiempo real. Inicia el viaje si no hay uno.
-    func startLiveShare() async throws -> URL {
-        if let url = liveShareURL, trip != nil { return url }
-        if trip == nil { await startTrip(to: nil) }
+    /// `locationOnly`: compartir solo dónde estoy, sin iniciar un viaje.
+    func startLiveShare(locationOnly: Bool = false) async throws -> URL {
+        if let url = liveShareURL { return url }
+        if locationOnly {
+            start()
+            manager.allowsBackgroundLocationUpdates = true
+            manager.showsBackgroundLocationIndicator = true
+        } else if trip == nil {
+            await startTrip(to: nil)
+        }
+        sharesLocationOnly = locationOnly
         var fields = shareFields(includeRoute: true)
         fields["name"] = String(store.profile.nickname.prefix(40))
         fields["avatar"] = String(store.profile.avatar.prefix(40))
@@ -757,6 +769,11 @@ final class NavigationEngine: NSObject, ObservableObject {
     func stopLiveShare(_ status: String = "ended") {
         guard let id = liveShareID else { return }
         liveShareID = nil
+        if sharesLocationOnly, trip == nil {
+            manager.allowsBackgroundLocationUpdates = false
+            stopIfIdle()
+        }
+        sharesLocationOnly = false
         var fields = shareFields(includeRoute: false)
         fields["status"] = status
         Task { try? await LetsGoCloud.shared.updateLiveShare(id, fields) }

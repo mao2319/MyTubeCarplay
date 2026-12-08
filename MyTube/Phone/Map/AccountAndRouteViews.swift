@@ -17,20 +17,34 @@ struct HeaderInfo: View {
             if showsWeather, let weather {
                 HStack(spacing: 3) {
                     Image(systemName: WeatherReport.symbol(weather.code)).symbolRenderingMode(.multicolor)
+                        .font(.system(size: 13, weight: .semibold))
                     Text("\(Int(weather.temperature.rounded()))°").monospacedDigit()
                 }
+                .headerTile()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(Int(weather.temperature.rounded()))°, \(WeatherReport.description(weather.code, GameLanguage.current))"))
             }
             if showsTime {
                 TimelineView(.everyMinute) { timeline in
                     Text(timeline.date.formatted(date: .omitted, time: .shortened)).monospacedDigit()
+                        .headerTile()
                 }
             }
         }
-        .font(.subheadline.weight(.bold))
-        .foregroundStyle(Color.primary)
         .lineLimit(1)
+    }
+}
+
+private extension View {
+    /// Mismo estilo que el día de hoy: fondo blanco, esquinas redondeadas, borde suave y sombra.
+    func headerTile() -> some View {
+        font(.system(size: 14, weight: .bold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 8)
+            .frame(height: 30)
+            .background(.white, in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 1))
+            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
     }
 }
 
@@ -140,7 +154,8 @@ struct ExternalRouteCard: View {
 /// «Destino»: nombre, hora de llegada y enlace de Apple Maps, sin seguimiento.
 struct ShareMenu<Label: View>: View {
     @ObservedObject var engine: NavigationEngine
-    let place: SavedPlace
+    /// Destino de la ruta; sin destino solo se ofrece compartir la ubicación.
+    let place: SavedPlace?
     @ViewBuilder let label: () -> Label
     @State private var sheet: SharePayload?
     @State private var working = false
@@ -149,16 +164,23 @@ struct ShareMenu<Label: View>: View {
     var body: some View {
         Menu {
             if engine.liveShareID == nil {
-                Button { Task { await shareLive() } } label: {
-                    SwiftUI.Label("Compartir viaje en vivo", systemImage: "location.fill.viewfinder")
+                Button { Task { await shareLive(locationOnly: true) } } label: {
+                    SwiftUI.Label("Compartir mi ubicación en vivo", systemImage: "location.circle.fill")
+                }
+                if place != nil {
+                    Button { Task { await shareLive(locationOnly: false) } } label: {
+                        SwiftUI.Label("Compartir viaje en vivo", systemImage: "location.fill.viewfinder")
+                    }
                 }
             } else {
                 Button { if let url = engine.liveShareURL { sheet = SharePayload(items: [liveMessage, url]) } } label: {
                     SwiftUI.Label("Enviar enlace en vivo otra vez", systemImage: "location.fill.viewfinder")
                 }
             }
-            Button { sheet = SharePayload(items: [ShareText.route(place, eta: engine.eta), RouteOptions.shareURL(place)]) } label: {
-                SwiftUI.Label("Compartir destino", systemImage: "mappin.and.ellipse")
+            if let place {
+                Button { sheet = SharePayload(items: [ShareText.route(place, eta: engine.eta), RouteOptions.shareURL(place)]) } label: {
+                    SwiftUI.Label("Compartir destino", systemImage: "mappin.and.ellipse")
+                }
             }
             if engine.liveShareID != nil {
                 Button(role: .destructive) { engine.stopLiveShare() } label: {
@@ -180,10 +202,11 @@ struct ShareMenu<Label: View>: View {
     }
 
     private var liveMessage: String {
-        String(localized: "Sigue mi viaje a \(place.name) en tiempo real:")
+        if let place, !engine.sharesLocationOnly { return String(localized: "Sigue mi viaje a \(place.name) en tiempo real:") }
+        return String(localized: "Mira dónde estoy en tiempo real:")
     }
 
-    private func shareLive() async {
+    private func shareLive(locationOnly: Bool) async {
         guard LetsGoCloud.shared.isConfigured else {
             error = String(localized: "La comunidad aún no está activada. Inténtalo más tarde.")
             return
@@ -191,7 +214,7 @@ struct ShareMenu<Label: View>: View {
         working = true
         defer { working = false }
         do {
-            let url = try await engine.startLiveShare()
+            let url = try await engine.startLiveShare(locationOnly: locationOnly)
             sheet = SharePayload(items: [liveMessage, url])
         } catch {
             self.error = error.localizedDescription

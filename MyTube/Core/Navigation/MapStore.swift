@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 import MapKit
 
-/// Datos locales de Lets Go Map (en este iPhone): perfil, ajustes, Hogar, favoritos, historial y billetera.
+/// Datos locales de Lets Go Maps (en este iPhone): perfil, ajustes, Hogar, favoritos, historial y billetera.
 @MainActor
 final class MapStore: ObservableObject {
     static let shared = MapStore()

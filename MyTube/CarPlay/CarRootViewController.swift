@@ -87,7 +87,7 @@ final class CarRootViewController: UIViewController {
 
     // MARK: - Juegos
 
-    // MARK: - Lets Go Map
+    // MARK: - Lets Go Maps
 
     func showMap() {
         stopMap()

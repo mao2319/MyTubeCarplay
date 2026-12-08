@@ -2,7 +2,7 @@ import Combine
 import MapKit
 import SwiftUI
 
-/// Lets Go Map: mapa interactivo con el vehículo 3D del conductor, ruta con voz, recompensas,
+/// Lets Go Maps: mapa interactivo con el vehículo 3D del conductor, ruta con voz, recompensas,
 /// avisos cercanos y la comunidad (reportes, mensajes, notas de voz y saludos fijados 1 hora).
 struct LetsGoMapView: View {
     /// En CarPlay se muestra sin hojas ni botones táctiles (se controla con los botones del auto).
@@ -503,6 +503,12 @@ struct LetsGoMapView: View {
                     .frame(width: 30, height: 30)
                     .background(Color(hex: "#FF9F0A").gradient, in: Circle())
             }
+            ShareMenu(engine: engine, place: engine.destination) {
+                MapButtonLabel(title: "Compartir") {
+                    sideSymbol(engine.liveShareID == nil ? "square.and.arrow.up" : "location.fill.viewfinder",
+                               engine.liveShareID == nil ? Color(hex: "#1A5CFF") : Color(hex: "#FF3B30"))
+                }
+            }
             MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 30) }
             MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { sideSymbol("car.side.fill", Color(hex: "#F23D5C")) }
             voiceNote
@@ -617,7 +623,7 @@ struct LetsGoMapView: View {
 
     private func requireRules(_ next: MapSheet) {
         guard cloud.isConfigured else {
-            show(String(localized: "La comunidad de Lets Go Map aún no está configurada."))
+            show(String(localized: "La comunidad de Lets Go Maps aún no está configurada."))
             return
         }
         sheet = store.acceptedRules ? next : .rules

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Icono de Lets Go Map: mapa plegado con calles, una ruta, el pin de destino y un carro sobre la ruta.
+/// Icono de Lets Go Maps: mapa plegado con calles, una ruta, el pin de destino y un carro sobre la ruta.
 struct MapAppIcon: View {
     var size: CGFloat = 60
 

@@ -4,7 +4,7 @@ import Foundation
 /// Cámaras de velocidad y semáforos cercanos.
 /// - Fuente: OpenStreetMap (Overpass API: `highway=speed_camera` y `highway=traffic_signals`),
 ///   © colaboradores de OpenStreetMap, licencia ODbL.
-/// - También usa las cámaras reportadas por la comunidad de Lets Go Map.
+/// - También usa las cámaras reportadas por la comunidad de Lets Go Maps.
 /// Avisa por voz solo lo que está delante del vehículo y una vez por elemento.
 @MainActor
 final class RoadFeatures: ObservableObject {

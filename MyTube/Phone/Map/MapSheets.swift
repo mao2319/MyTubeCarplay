@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-/// Contenido de cada hoja de Lets Go Map.
+/// Contenido de cada hoja de Lets Go Maps.
 struct MapSheetContent: View {
     let sheet: LetsGoMapView.MapSheet
     @ObservedObject var recorder: AudioNoteRecorder

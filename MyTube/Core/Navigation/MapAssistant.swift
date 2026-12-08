@@ -20,7 +20,7 @@ struct PlaceResults: Identifiable {
     let addAsStop: Bool
 }
 
-/// Asistente de voz de Lets Go Map (con el efecto Siri): saluda al abrir el mapa,
+/// Asistente de voz de Lets Go Maps (con el efecto Siri): saluda al abrir el mapa,
 /// entiende destinos, Hogar, favoritos y servicios ("busca un baño"), agrega paradas
 /// y deja elegir resultados con la voz. Solo habla de lugares cuando el conductor lo pide.
 @MainActor

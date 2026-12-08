@@ -238,7 +238,7 @@
 "Datos en este iPhone" = "Data on This iPhone";
 "No tenemos cuentas ni servidores con tus datos personales. Todo se guarda en este iPhone." = "We have no accounts or servers with your personal data. Everything is stored on this iPhone.";
 "Eliminar todos mis datos" = "Delete All My Data";
-"Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Lets Go Map, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras»." = "Erases linked apps, sessions, settings, learned characters, trips, favorites, rewards, your Lets Go Map posts, downloaded content and cache. Purchases are not lost: get them back with “Restore Purchases”.";
+"Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Lets Go Maps, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras»." = "Erases linked apps, sessions, settings, learned characters, trips, favorites, rewards, your Lets Go Maps posts, downloaded content and cache. Purchases are not lost: get them back with “Restore Purchases”.";
 "¿Cerrar todas las sesiones?" = "Sign out everywhere?";
 "Cerrar sesiones" = "Sign Out";
 "¿Eliminar todos tus datos?" = "Delete all your data?";
@@ -285,9 +285,9 @@
 "Pregunta %lld/15" = "Question %lld/15";
 "Genio adivino, Rumbo al billón, Adivina la película y más" = "Mind Genie, Road to a Billion, Film Quiz and more";
 
-/* Lets Go Map */
+/* Lets Go Maps */
 "Navegación" = "Navigation";
-"Lets Go Map" = "Lets Go Map";
+"Lets Go Maps" = "Lets Go Maps";
 "Rutas con voz, reportes en la vía y recompensas" = "Voice routes, road reports and rewards";
 "Autos" = "Cars";
 "Carga y pasajeros" = "Cargo & passengers";
@@ -370,7 +370,7 @@
 "Conductores cerca" = "Drivers nearby";
 "Mantén presionado para grabar una nota de voz" = "Press and hold to record a voice note";
 "Nota de voz publicada por 1 hora" = "Voice note posted for 1 hour";
-"La comunidad de Lets Go Map aún no está configurada." = "The Lets Go Map community isn't set up yet.";
+"La comunidad de Lets Go Maps aún no está configurada." = "The Lets Go Maps community isn't set up yet.";
 "Reportar en la vía" = "Report on the road";
 "Atrás" = "Back";
 "El reporte se fija en tu ubicación por 1 hora. Otros conductores pueden confirmarlo o quitarlo." = "The report is pinned at your location for 1 hour. Other drivers can confirm or remove it.";
@@ -458,7 +458,7 @@
 
 "Las compras estarán disponibles en la versión del App Store. Esta copia de la app no está conectada a la tienda." = "Purchases will be available in the App Store version. This copy of the app isn't connected to the store.";
 
-/* Lets Go Map: asistente, paradas, cámaras y configuración */
+/* Lets Go Maps: asistente, paradas, cámaras y configuración */
 "Otros conductores te ven como %@. Puedes ocultarte en Ajustes del mapa." = "Other drivers see you as %@. You can hide in Map Settings.";
 "Agregar parada" = "Add stop";
 "Nuevo destino" = "New destination";
@@ -725,7 +725,6 @@
 "Unos %@ (%@)" = "About %@ (%@)";
 "Voy a %@" = "Heading to %@";
 "Voy a %@. Llego hacia las %@." = "Heading to %@. I'll arrive around %@.";
-"Compartir" = "Share";
 "Quitar ruta" = "Remove route";
 "Ruta cancelada." = "Route canceled.";
 "Sigue ahí" = "Still there";
@@ -778,3 +777,19 @@
 "Compartiendo el viaje en vivo" = "Sharing trip live";
 "Revisa la placa: carros como ABC123 y motos como ABC12D." = "Check the plate: cars like ABC123 and motorcycles like ABC12D.";
 "En %@ el pico y placa no aplica a motos." = "In %@ pico y placa doesn't apply to motorcycles.";
+
+/* Diciembre 8: servicios, compartir ubicación, tráfico */
+"Compartir mi ubicación en vivo" = "Share my live location";
+"Mira dónde estoy en tiempo real:" = "See where I am in real time:";
+"Compartir" = "Share";
+"Normal" = "Normal";
+"Comida rápida" = "Fast food";
+"Cafetería" = "Coffee shop";
+"Panadería" = "Bakery";
+"Bares" = "Bars";
+"Supermercado" = "Supermarket";
+"Centro comercial" = "Shopping mall";
+"Banco" = "Bank";
+"Aeropuerto" = "Airport";
+"Terminal de buses" = "Bus station";
+"Cine" = "Cinema";

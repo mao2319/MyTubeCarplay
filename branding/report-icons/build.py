@@ -45,6 +45,15 @@ SUBTYPES = {
                      "blinking": "Vertical traffic light/3D/vertical_traffic_light_3d.png", "broken": "Wrench/3D/wrench_3d.png"},
 }
 
+# Servicios cercanos nuevos (service-<id>), Fluent Emoji 3D.
+SERVICES = {
+    "fastFood": "Hamburger/3D/hamburger_3d.png", "pizza": "Pizza/3D/pizza_3d.png", "cafe": "Hot beverage/3D/hot_beverage_3d.png",
+    "bakery": "Croissant/3D/croissant_3d.png", "bar": "Clinking beer mugs/3D/clinking_beer_mugs_3d.png",
+    "supermarket": "Shopping cart/3D/shopping_cart_3d.png", "mall": "Shopping bags/3D/shopping_bags_3d.png",
+    "bank": "Bank/3D/bank_3d.png", "airport": "Airplane departure/3D/airplane_departure_3d.png",
+    "busStation": "Bus stop/3D/bus_stop_3d.png", "cinema": "Clapper board/3D/clapper_board_3d.png",
+}
+
 AVATARS = {
     "man": "Man", "woman": "Woman", "person": "Person", "beard": "Man beard", "curly": "Woman curly hair",
     "red": "Woman red hair", "curlyman": "Man curly hair", "blonde": "Woman blonde hair", "white": "Man white hair",
@@ -152,6 +161,8 @@ if __name__ == "__main__":
             else:
                 image = fluent(source)
             save(f"sub-{kind}-{option}", image, "ReportIcons")
+    for key, path in SERVICES.items():
+        save(f"service-{key}", fluent(path), "ServiceIcons")
     for key, name in AVATARS.items():
         file = name.lower().replace(" ", "_")
         save(f"avatar-{key}", fluent(f"{name}/Default/3D/{file}_3d_default.png"), "DriverAvatars")

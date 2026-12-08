@@ -178,7 +178,7 @@ enum KnowledgeBase {
 
     static var picoYPlaca: [PicoYPlacaCity] { load("picoyplaca", as: PicoFile.self)?.cities ?? [] }
 
-    // MARK: - Peajes (Lets Go Map)
+    // MARK: - Peajes (Lets Go Maps)
 
     private struct TollFile: Decodable {
         struct Item: Decodable { let n: String; let lat: Double; let lng: Double; let p1: Int; let p2: Int; let p5: Int; let src: String; let d: String }

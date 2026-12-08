@@ -6,7 +6,7 @@ enum LaunchTarget: Equatable, Hashable {
     case radio
     case karaoke
     case game(GameKind)
-    /// Lets Go Map (navegación).
+    /// Lets Go Maps (navegación).
     case map
     /// Buscar un servicio cerca en el mapa ("busca un montallantas").
     case service(ServiceKind)
@@ -20,7 +20,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .radio: String(localized: "Radio en vivo")
         case .karaoke: GameKind.karaoke.title
         case .game(let kind): kind.title
-        case .map: String(localized: "Lets Go Map")
+        case .map: String(localized: "Lets Go Maps")
         case .service(let service): service.title
         case .utility(let kind): kind.title
         }
