@@ -60,6 +60,39 @@ AVATARS = {
     "bald": "Man bald", "older": "Older person", "turban": "Woman wearing turban",
 }
 
+# Más avatares (Fluent Emoji 3D, MIT): tonos de piel, oficios y divertidos. clave -> ruta.
+def _p(name, tone="Default"):
+    file = name.lower().replace(" ", "_")
+    return f"{name}/{tone}/3D/{file}_3d_{tone.lower()}.png"
+
+AVATARS_PEOPLE = {
+    "man-ml": _p("Man", "Medium-Light"), "man-m": _p("Man", "Medium"), "man-md": _p("Man", "Medium-Dark"), "man-d": _p("Man", "Dark"),
+    "woman-ml": _p("Woman", "Medium-Light"), "woman-m": _p("Woman", "Medium"), "woman-md": _p("Woman", "Medium-Dark"), "woman-d": _p("Woman", "Dark"),
+    "beard-md": _p("Man beard", "Medium-Dark"), "curly-d": _p("Woman curly hair", "Dark"), "curlyman-d": _p("Man curly hair", "Dark"),
+    "redman": _p("Man red hair"), "whitewoman": _p("Woman white hair"), "baldwoman": _p("Woman bald"),
+    "oldman": _p("Old man"), "oldwoman": _p("Old woman"), "headscarf": _p("Woman with headscarf"), "tuxedo": _p("Man in tuxedo"),
+}
+AVATARS_JOBS = {
+    "mechanic-m": _p("Man mechanic"), "mechanic-w": _p("Woman mechanic"), "pilot-m": _p("Man pilot"), "pilot-w": _p("Woman pilot"),
+    "firefighter": _p("Man firefighter"), "health-w": _p("Woman health worker"), "health-m": _p("Man health worker"),
+    "builder-m": _p("Man construction worker"), "builder-w": _p("Woman construction worker"), "farmer-m": _p("Man farmer"),
+    "farmer-w": _p("Woman farmer"), "cook-m": _p("Man cook"), "cook-w": _p("Woman cook"), "tech-m": _p("Man technologist"),
+    "tech-w": _p("Woman technologist"), "office-m": _p("Man office worker"), "office-w": _p("Woman office worker"),
+    "teacher-w": _p("Woman teacher"), "student-m": _p("Man student"), "student-w": _p("Woman student"),
+    "scientist-m": _p("Man scientist"), "scientist-w": _p("Woman scientist"), "artist-m": _p("Man artist"), "artist-w": _p("Woman artist"),
+    "singer-m": _p("Man singer"), "singer-w": _p("Woman singer"), "astronaut-m": _p("Man astronaut"), "astronaut-w": _p("Woman astronaut"),
+    "detective-m": _p("Man detective"), "detective-w": _p("Woman detective"),
+}
+AVATARS_FUN = {
+    "hero-m": _p("Man superhero"), "hero-w": _p("Woman superhero"), "mage-m": _p("Man mage"), "mage-w": _p("Woman mage"),
+    "ninja": _p("Ninja"), "prince": _p("Prince"), "princess": _p("Princess"), "santa": _p("Santa claus"),
+    "cool": "Smiling face with sunglasses/3D/smiling_face_with_sunglasses_3d.png", "cowboy": "Cowboy hat face/3D/cowboy_hat_face_3d.png",
+    "starstruck": "Star-struck/3D/star-struck_3d.png", "fox": "Fox/3D/fox_3d.png", "tiger": "Tiger face/3D/tiger_face_3d.png",
+    "lion": "Lion/3D/lion_3d.png", "panda": "Panda/3D/panda_3d.png", "dog": "Dog face/3D/dog_face_3d.png", "cat": "Cat face/3D/cat_face_3d.png",
+    "monkey": "Monkey face/3D/monkey_face_3d.png", "koala": "Koala/3D/koala_3d.png", "frog": "Frog/3D/frog_3d.png", "owl": "Owl/3D/owl_3d.png",
+    "unicorn": "Unicorn/3D/unicorn_3d.png", "robot": "Robot/3D/robot_3d.png", "alien": "Alien/3D/alien_3d.png", "ghost": "Ghost/3D/ghost_3d.png",
+}
+
 SVG = {
     # Persona con gorra y antifaz negro.
     "suspicious": """
@@ -166,4 +199,7 @@ if __name__ == "__main__":
     for key, name in AVATARS.items():
         file = name.lower().replace(" ", "_")
         save(f"avatar-{key}", fluent(f"{name}/Default/3D/{file}_3d_default.png"), "DriverAvatars")
+    for group in (AVATARS_PEOPLE, AVATARS_JOBS, AVATARS_FUN):
+        for key, path in group.items():
+            save(f"avatar-{key}", fluent(path), "DriverAvatars")
     print("ok")

@@ -98,7 +98,17 @@ struct DriverProfile: Codable, Equatable {
     var brand: String?
 
     /// Avatares 3D de conductor ("f:man"); los emojis siguen sirviendo.
-    static let driverAvatars = ["man", "woman", "person", "beard", "curly", "red", "curlyman", "blonde", "white", "bald", "older", "turban"]
+    /// Avatares 3D (Microsoft Fluent Emoji, MIT), por grupos para el selector del garaje.
+    static let avatarPeople = ["man", "woman", "person", "beard", "curly", "red", "curlyman", "blonde", "white", "bald", "older", "turban",
+                               "man-ml", "man-m", "man-md", "man-d", "woman-ml", "woman-m", "woman-md", "woman-d",
+                               "beard-md", "curly-d", "curlyman-d", "redman", "whitewoman", "baldwoman", "oldman", "oldwoman", "headscarf", "tuxedo"]
+    static let avatarJobs = ["mechanic-m", "mechanic-w", "pilot-m", "pilot-w", "firefighter", "health-w", "health-m", "builder-m", "builder-w",
+                             "farmer-m", "farmer-w", "cook-m", "cook-w", "tech-m", "tech-w", "office-m", "office-w", "teacher-w",
+                             "student-m", "student-w", "scientist-m", "scientist-w", "artist-m", "artist-w", "singer-m", "singer-w",
+                             "astronaut-m", "astronaut-w", "detective-m", "detective-w"]
+    static let avatarFun = ["hero-m", "hero-w", "mage-m", "mage-w", "ninja", "prince", "princess", "santa", "cool", "cowboy", "starstruck",
+                            "fox", "tiger", "lion", "panda", "dog", "cat", "monkey", "koala", "frog", "owl", "unicorn", "robot", "alien", "ghost"]
+    static let driverAvatars = avatarPeople + avatarJobs + avatarFun
 
     static let avatars = ["😎", "🤠", "😀", "🧑‍🚀", "👩‍✈️", "🧑‍✈️", "🦸", "🦸‍♀️", "🧙", "🥷", "👨‍🔧", "👩‍🔧",
                           "🐶", "🐱", "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🤖", "👽", "👻", "🎃"]
@@ -108,7 +118,7 @@ struct DriverProfile: Codable, Equatable {
     static var random: DriverProfile {
         let adjectives = ["Veloz", "Feliz", "Rayo", "Cóndor", "Puma", "Turbo", "Nube", "Lince", "Cometa", "Trueno"]
         return DriverProfile(nickname: "\(adjectives.randomElement()!)\(Int.random(in: 10...99))",
-                             avatar: avatars.randomElement()!, vehicle: .car, colorHex: VehicleKind.car.defaultColor)
+                             avatar: "f:" + driverAvatars.randomElement()!, vehicle: .car, colorHex: VehicleKind.car.defaultColor)
     }
 }
 
@@ -615,13 +625,21 @@ enum DriverAvatar {
     /// Para textos ("👨 Puma22"): los avatares 3D se muestran con un emoji parecido.
     static func emoji(_ avatar: String) -> String {
         guard isImage(avatar) else { return avatar }
-        switch avatar.dropFirst(2) {
-        case "woman", "curly", "red", "blonde": return "👩"
-        case "older": return "🧓"
-        case "turban": return "👳‍♀️"
-        case "beard": return "🧔"
-        case "person": return "🧑"
-        default: return "👨"
-        }
+        let key = String(avatar.dropFirst(2))
+        let table: [String: String] = [
+            "woman": "👩", "curly": "👩", "red": "👩", "blonde": "👩", "woman-ml": "👩", "woman-m": "👩", "woman-md": "👩", "woman-d": "👩",
+            "curly-d": "👩", "whitewoman": "👩", "baldwoman": "👩", "older": "🧓", "oldman": "👴", "oldwoman": "👵", "turban": "👳‍♀️",
+            "headscarf": "🧕", "beard": "🧔", "beard-md": "🧔", "person": "🧑", "tuxedo": "🤵",
+            "mechanic-m": "👨‍🔧", "mechanic-w": "👩‍🔧", "pilot-m": "👨‍✈️", "pilot-w": "👩‍✈️", "firefighter": "👨‍🚒", "health-w": "👩‍⚕️",
+            "health-m": "👨‍⚕️", "builder-m": "👷‍♂️", "builder-w": "👷‍♀️", "farmer-m": "👨‍🌾", "farmer-w": "👩‍🌾", "cook-m": "👨‍🍳",
+            "cook-w": "👩‍🍳", "tech-m": "👨‍💻", "tech-w": "👩‍💻", "office-m": "👨‍💼", "office-w": "👩‍💼", "teacher-w": "👩‍🏫",
+            "student-m": "👨‍🎓", "student-w": "👩‍🎓", "scientist-m": "👨‍🔬", "scientist-w": "👩‍🔬", "artist-m": "👨‍🎨", "artist-w": "👩‍🎨",
+            "singer-m": "👨‍🎤", "singer-w": "👩‍🎤", "astronaut-m": "👨‍🚀", "astronaut-w": "👩‍🚀", "detective-m": "🕵️‍♂️", "detective-w": "🕵️‍♀️",
+            "hero-m": "🦸‍♂️", "hero-w": "🦸‍♀️", "mage-m": "🧙‍♂️", "mage-w": "🧙‍♀️", "ninja": "🥷", "prince": "🤴", "princess": "👸",
+            "santa": "🎅", "cool": "😎", "cowboy": "🤠", "starstruck": "🤩", "fox": "🦊", "tiger": "🐯", "lion": "🦁", "panda": "🐼",
+            "dog": "🐶", "cat": "🐱", "monkey": "🐵", "koala": "🐨", "frog": "🐸", "owl": "🦉", "unicorn": "🦄", "robot": "🤖",
+            "alien": "👽", "ghost": "👻",
+        ]
+        return table[key] ?? "👨"
     }
 }

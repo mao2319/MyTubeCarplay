@@ -484,6 +484,27 @@ struct GarageSheet: View {
     }
 
     /// Cuadrícula que se acomoda al ancho: en una sola fila los 12 colores desbordaban la pantalla.
+    /// Grupo de avatares 3D; el elegido se marca con un anillo.
+    private func avatarGroup(_ title: LocalizedStringKey, _ keys: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 50, maximum: 64), spacing: 6)], spacing: 8) {
+                ForEach(keys.map { "f:" + $0 }, id: \.self) { avatar in
+                    let selected = store.profile.avatar == avatar
+                    DriverAvatarView(avatar: avatar, size: 42)
+                        .padding(4)
+                        .background(Circle().fill(selected ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.08)))
+                        .overlay(Circle().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2.5))
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Circle())
+                        .onTapGesture { store.profile.avatar = avatar }
+                        .accessibilityLabel(Text(DriverAvatar.emoji(avatar)))
+                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+        }
+    }
+
     private var colorPicker: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 34, maximum: 44), spacing: 8)], spacing: 8) {
             ForEach(DriverProfile.colors, id: \.self) { hex in
@@ -523,15 +544,9 @@ struct GarageSheet: View {
                     if value.count > 20 { store.profile.nickname = String(value.prefix(20)) }
                 }
             Text("Avatar").font(.subheadline.weight(.semibold))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 8) {
-                ForEach(DriverProfile.driverAvatars.map { "f:" + $0 } + DriverProfile.avatars.prefix(12), id: \.self) { avatar in
-                    DriverAvatarView(avatar: avatar, size: 40)
-                        .padding(4)
-                        .background(Circle().fill(store.profile.avatar == avatar ? Color.accentColor.opacity(0.25) : .clear))
-                        .onTapGesture { store.profile.avatar = avatar }
-                        .accessibilityAddTraits(.isButton)
-                }
-            }
+            avatarGroup("Personas", DriverProfile.avatarPeople)
+            avatarGroup("Oficios", DriverProfile.avatarJobs)
+            avatarGroup("Divertidos", DriverProfile.avatarFun)
             Text("Vehículo").font(.subheadline.weight(.semibold))
             HStack(spacing: 8) {
                 TextField("Placa (ABC123)", text: Binding(
