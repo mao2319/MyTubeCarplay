@@ -102,9 +102,11 @@ final class AppCatalogStore: ObservableObject {
         let key = "catalog.defaultsVersion.\(fileURL.lastPathComponent)"
         let applied = UserDefaults.standard.integer(forKey: key)
         guard applied < LinkedApp.defaultsVersion else { return }
-        if applied < 2 {
+        // Versión 2: música y video (orden 4–9). Versión 3: Netflix (orden 10).
+        let firstNew = applied < 2 ? 4 : (applied < 3 ? 10 : Int.max)
+        if firstNew != Int.max {
             let hosts = Set(apps.map { $0.host.lowercased() })
-            let newOnes = LinkedApp.defaults.filter { $0.sortOrder >= 4 && !hosts.contains($0.host.lowercased()) }
+            let newOnes = LinkedApp.defaults.filter { $0.sortOrder >= firstNew && !hosts.contains($0.host.lowercased()) }
             for app in newOnes {
                 var copy = app
                 copy.sortOrder = apps.count

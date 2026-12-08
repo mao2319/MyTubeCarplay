@@ -336,4 +336,17 @@ final class DefaultAppsTests: XCTestCase {
         let reopened = AppCatalogStore(fileURL: url)
         XCTAssertFalse(reopened.apps.contains { $0.host == "open.spotify.com" }, "No debe volver a agregar una app eliminada")
     }
+
+    /// Quien ya tenía el catálogo de la versión 2 recibe Netflix una sola vez.
+    func testVersionTwoCatalogGetsNetflix() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString).json")
+        try JSONEncoder().encode(Array(LinkedApp.defaults.prefix(10))).write(to: url)
+        UserDefaults.standard.set(2, forKey: "catalog.defaultsVersion.\(url.lastPathComponent)")
+        let store = AppCatalogStore(fileURL: url)
+        let netflix = try XCTUnwrap(store.apps.first { $0.host == "www.netflix.com" })
+        XCTAssertTrue(netflix.isEnabled)
+        XCTAssertEqual(store.apps.count, 11)
+        XCTAssertEqual(netflix.effectiveLoginURL.absoluteString, "https://www.netflix.com/login")
+        XCTAssertEqual(LaunchCommand.parse("Lets Go, abre Netflix", apps: store.visibleApps), .app(netflix.id))
+    }
 }

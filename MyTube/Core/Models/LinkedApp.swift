@@ -32,6 +32,7 @@ struct LinkedApp: Identifiable, Codable, Hashable, Sendable {
             ("instagram.com", "https://www.instagram.com/accounts/login/"),
             ("tiktok.com", "https://www.tiktok.com/login"),
             ("x.com", "https://x.com/i/flow/login"),
+            ("netflix.com", "https://www.netflix.com/login"),
             ("twitter.com", "https://x.com/i/flow/login"),
         ]
         for (domain, login) in known where host == domain || host.hasSuffix("." + domain) {
@@ -106,10 +107,16 @@ extension LinkedApp {
                   names: ["es": "YouTube Music", "en": "YouTube Music"],
                   symbolName: "play.circle.fill", tintHex: "#FF0033",
                   isEnabled: true, sortOrder: 9),
+        // Versión 3 del catálogo por defecto.
+        LinkedApp(url: URL(string: "https://www.netflix.com")!,
+                  names: ["es": "Netflix", "en": "Netflix"],
+                  symbolName: "film.fill", tintHex: "#E50914",
+                  isEnabled: true, sortOrder: 10, useDesktopMode: true,
+                  loginURL: URL(string: "https://www.netflix.com/login")),
     ]
 
     /// Versión del catálogo por defecto: al subirla, las apps nuevas se agregan una vez a los catálogos existentes.
-    static let defaultsVersion = 2
+    static let defaultsVersion = 3
 }
 
 extension Color {
