@@ -22,7 +22,6 @@
 "Ciudad o país" = "City or country";
 "Ciudades" = "Cities";
 "Color" = "Color";
-"Conectando…" = "Connecting…";
 "Configuración" = "Settings";
 "Desactivado" = "Off";
 "Desbloquea para administrar las apps vinculadas." = "Unlock to manage linked apps.";
@@ -166,7 +165,6 @@
 "Se quitará de Lets Go MyCar en el iPhone y en CarPlay." = "It will be removed from Lets Go MyCar on iPhone and CarPlay.";
 "Efectos de sonido en juegos" = "Game Sound Effects";
 "Privacidad y datos" = "Privacy & Data";
-"Privacidad" = "Privacy";
 "Política de privacidad, términos, permisos, notificaciones y eliminar tus datos." = "Privacy policy, terms, permissions, notifications and deleting your data.";
 "Actualizar contenido de juegos" = "Update Game Content";
 "Última actualización" = "Last Updated";
@@ -316,7 +314,6 @@
 "Ovni" = "UFO";
 "Kilómetros y metros" = "Kilometers and meters";
 "Millas y pies" = "Miles and feet";
-"Accidente" = "Accident";
 "Peligro" = "Hazard";
 "Cámara" = "Camera";
 "Vía cerrada" = "Road closed";
@@ -436,7 +433,6 @@
 "Sigue ahí (%lld)" = "Still there (%lld)";
 "Ya no está (%lld)" = "Not there (%lld)";
 "¡Gracias! Lo quitaremos si otros lo confirman" = "Thanks! We'll remove it if others confirm";
-"Reportar contenido inapropiado" = "Report inappropriate content";
 "Reporte enviado. El equipo lo revisará." = "Report sent. The team will review it.";
 "Bloquear a %@" = "Block %@";
 "Conductor bloqueado" = "Driver blocked";
@@ -506,7 +502,6 @@
 
 /* Diseño: vidrio líquido, resultados por voz, juegos nuevos */
 "Di «Go» o «Lets Go»" = "Say “Go” or “Lets Go”";
-"Centrar en mi ubicación" = "Center on my location";
 "Mantener presionado" = "Hold to talk";
 "Elige con tu voz" = "Choose with your voice";
 "Di «el primero», un número o el nombre del lugar" = "Say “the first one”, a number or the place name";
@@ -661,8 +656,6 @@
 "Quitar aviso" = "Dismiss";
 "Ayuda" = "Help";
 "Centrar" = "Center";
-"Tráfico" = "Traffic";
-"Reportar" = "Report";
 "Garaje" = "Garage";
 "Mapa" = "Map";
 "Tipo de mapa" = "Map type";
@@ -793,3 +786,62 @@
 "Aeropuerto" = "Airport";
 "Terminal de buses" = "Bus station";
 "Cine" = "Cinema";
+
+/* Radioteléfono (Fase 2) */
+"Radioteléfono" = "Walkie-Talkie";
+"Habla con conductores de tu ciudad, como un walkie-talkie" = "Talk to drivers in your city, like a walkie-talkie";
+"Conectando…" = "Connecting…";
+"Conectado" = "Connected";
+"Reconectando…" = "Reconnecting…";
+"Sin conexión" = "Offline";
+"Tráfico" = "Traffic";
+"Accidente" = "Accident";
+"Peligro en la vía" = "Road hazard";
+"Vía bloqueada" = "Road blocked";
+"Cierre vial" = "Road closure";
+"Información" = "Information";
+"Sin confirmar" = "Unconfirmed";
+"Confirmado por 1 conductor" = "Confirmed by 1 driver";
+"Confirmado por %lld conductores" = "Confirmed by %lld drivers";
+"ahora" = "now";
+"hace %lld min" = "%lld min ago";
+"hace %lld h" = "%lld h ago";
+"Mantén presionado para hablar" = "Press and hold to talk";
+"Sigue presionando…" = "Keep holding…";
+"Transmitiendo · suelta para terminar" = "Transmitting · release to finish";
+"%@ está hablando · presiona para pedir turno" = "%@ is talking · press to request a turn";
+"Turno pedido · te avisamos cuando puedas hablar" = "Turn requested · we'll let you know when you can talk";
+"Conectando a la sala…" = "Connecting to the room…";
+"No se pudo conectar · toca para reintentar" = "Couldn't connect · tap to retry";
+"Cancelar turno" = "Cancel turn";
+"Tu turno: mantén presionado para hablar" = "Your turn: press and hold to talk";
+"%lld conductores conectados" = "%lld drivers connected";
+"%lld comparten ubicación" = "%lld sharing location";
+"Ver mapa" = "View map";
+"Volver a radio" = "Back to radio";
+"¿Qué reportaste?" = "What did you report?";
+"GPS automático" = "Automatic GPS";
+"Manual" = "Manual";
+"Estás transmitiendo" = "You're transmitting";
+"%@ está hablando" = "%@ is talking";
+"Sala libre · nadie está hablando" = "Room free · nobody is talking";
+"Reportes recientes" = "Recent reports";
+"Aún no hay reportes en esta sala." = "No reports in this room yet.";
+"Mensaje de voz de %lld s" = "%lld s voice message";
+"Transcripción" = "Transcript";
+"Confirmar: sigue ahí" = "Confirm: still there";
+"Confirmaste este reporte" = "You confirmed this report";
+"Ir al lugar" = "Go there";
+"Reportar contenido inapropiado" = "Report inappropriate content";
+"Gracias, lo revisaremos" = "Thanks, we'll review it";
+"Sala por ciudad" = "Room by city";
+"Automática por GPS" = "Automatic by GPS";
+"Elegir ciudad" = "Choose city";
+"Compartir mi ubicación en la sala" = "Share my location in the room";
+"Avisos de reportes nuevos" = "New report alerts";
+"Privacidad" = "Privacy";
+"Hablando" = "Talking";
+"Bloquear" = "Block";
+"Reportar" = "Report";
+"Centrar en mi ubicación" = "Center on my location";
+"Abrir Lets Go Maps" = "Open Lets Go Maps";

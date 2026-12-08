@@ -12,6 +12,7 @@ struct HomeView: View {
     @ObservedObject private var assistant = HomeAssistant.shared
     @State private var showRadio = false
     @State private var showMap = false
+    @State private var showRadioPhone = false
     @State private var pendingService: ServiceKind?
     @State private var showPaywall = false
     @State private var playingGame: GameSession?
@@ -388,7 +389,10 @@ struct HomeView: View {
             SectionHeader(title: "Navegación", systemImage: "map.fill")
             Button { showMap = true } label: { MapCard() }
                 .buttonStyle(PressableStyle())
+            Button { showRadioPhone = true } label: { WalkieTalkieCard() }
+                .buttonStyle(PressableStyle())
         }
+        .fullScreenCover(isPresented: $showRadioPhone) { WalkieTalkieView() }
     }
 
     private var radioSection: some View {

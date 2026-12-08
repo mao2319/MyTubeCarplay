@@ -761,3 +761,22 @@ final class SubtypeIconTests: XCTestCase {
         XCTAssertEqual(ReportIcon.imageName(.hazard, nil), "report-hazard")
     }
 }
+
+@MainActor
+final class WalkieTalkieTests: XCTestCase {
+    func testCityDetection() {
+        XCTAssertEqual(RadioCity.containing(.init(latitude: 4.70, longitude: -74.05))?.id, "bogota")
+        XCTAssertEqual(RadioCity.containing(.init(latitude: 6.21, longitude: -75.57))?.id, "medellin")
+        XCTAssertNil(RadioCity.containing(.init(latitude: 5.5, longitude: -72.0)), "Fuera de las ciudades con sala")
+    }
+
+    func testRadioImagesExist() {
+        for category in VoiceReportCategory.allCases { XCTAssertNotNil(UIImage(named: category.imageName), category.rawValue) }
+        for name in ["radio-mic", "radio-walkie", "radio-info"] { XCTAssertNotNil(UIImage(named: name), name) }
+    }
+
+    func testSeededGeneratorIsRepeatable() {
+        var a = SeededGenerator(seed: 42), b = SeededGenerator(seed: 42)
+        XCTAssertEqual((0..<5).map { _ in a.next() }, (0..<5).map { _ in b.next() })
+    }
+}
