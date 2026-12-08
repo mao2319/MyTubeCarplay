@@ -734,7 +734,7 @@ final class DecemberUpdatesTests: XCTestCase {
 final class LiveShareTests: XCTestCase {
     func testLiveShareURL() {
         let id = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
-        XCTAssertEqual(LetsGoCloud.liveShareURL(id).absoluteString, "https://capitalgames.vercel.app/viaje/11111111-2222-3333-4444-555555555555")
+        XCTAssertEqual(LetsGoCloud.liveShareURL(id).absoluteString, "https://capitalgamescolombia.com/viaje/11111111-2222-3333-4444-555555555555")
     }
 
     @MainActor

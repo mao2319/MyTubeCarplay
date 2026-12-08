@@ -294,10 +294,17 @@ final class HomeAssistant: ObservableObject {
         let launchVerbs = ["abre", "abrir", "abreme", "pon", "ponme", "poner", "juega", "jugar", "juguemos", "open", "play", "launch"]
         if let first = text.split(separator: " ").first, launchVerbs.contains(String(first)) { return .launch }
 
-        if let service = ServiceKind.match(text) { return .places(service) }
-
         let navWords = ["llevame", "lleveme", "vamos a", "vamos al", "navega", "ruta a", "ruta al", "como llego", "quiero ir",
                         "take me", "navigate", "directions to", "drive to", "go to"]
+        if let service = ServiceKind.match(text) {
+            // "Llévame al aeropuerto": son lugares de destino, se navega directo en vez de mostrar una lista.
+            let destinations: Set<ServiceKind> = [.airport, .busStation, .mall]
+            if destinations.contains(service), navWords.contains(where: { text.contains($0) }) {
+                let query = MapAssistant.destinationQuery(from: raw)
+                if !query.isEmpty { return .navigate(query) }
+            }
+            return .places(service)
+        }
         if navWords.contains(where: { text.contains($0) }) {
             let query = MapAssistant.destinationQuery(from: raw)
                 .replacingOccurrences(of: "cómo llego a ", with: "").replacingOccurrences(of: "como llego a ", with: "")
