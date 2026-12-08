@@ -117,6 +117,17 @@ extension ServiceKind: AppEnum {
             .carWash: DisplayRepresentation(title: "Lavaderos"),
             .tow: DisplayRepresentation(title: "Grúas"),
             .police: DisplayRepresentation(title: "Policía"),
+            .fastFood: DisplayRepresentation(title: "Comida rápida"),
+            .pizza: DisplayRepresentation(title: "Pizzerías"),
+            .cafe: DisplayRepresentation(title: "Cafeterías"),
+            .bakery: DisplayRepresentation(title: "Panaderías"),
+            .bar: DisplayRepresentation(title: "Bares"),
+            .supermarket: DisplayRepresentation(title: "Supermercados"),
+            .mall: DisplayRepresentation(title: "Centros comerciales"),
+            .bank: DisplayRepresentation(title: "Bancos"),
+            .airport: DisplayRepresentation(title: "Aeropuertos"),
+            .busStation: DisplayRepresentation(title: "Terminales de buses"),
+            .cinema: DisplayRepresentation(title: "Cines"),
         ]
     }
 }
