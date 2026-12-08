@@ -49,8 +49,8 @@ Módulo de voz en tiempo real por ciudad para Lets Go MyCar. Este documento es l
 |---|---|---|
 | 1 | Diagnóstico y plan (este documento) | ✅ |
 | 2 | Interfaz navegable con datos simulados | ✅ en esta entrega |
-| 3 | Validación en iPhone: gestos, accesibilidad, ajustes visuales | Pendiente (requiere revisión del equipo) |
-| 4 | Audio real: **LiveKit** recomendado (SDK Swift nativo, salas por ciudad, servidor propio o LiveKit Cloud, token firmado por una Edge Function de Supabase). Agora es alternativa. Turnos de palabra con metadatos de sala. | Pendiente |
+| 3 | Validación en iPhone: gestos, accesibilidad, ajustes visuales | ✅ diseño aprobado |
+| 4 | ✅ Audio real con **LiveKit** (SDK Swift nativo, salas por ciudad, servidor propio o LiveKit Cloud, token firmado por una Edge Function de Supabase). Agora es alternativa. Turnos de palabra con metadatos de sala. | Pendiente |
 | 5 | Ciudad automática estable (ya simulada), ubicación compartida con consentimiento en Supabase (tabla con vencimiento, sin historial), reportes de voz geolocalizados con id único por transmisión (idempotencia) | Pendiente |
 | 6 | Reportes de voz en Lets Go Maps; CarPlay: Apple solo permite audio PTT en apps de la categoría *Communication/Push to Talk* (framework PushToTalk de iOS 16+); se evalúa sin interacción visual en movimiento | Pendiente |
 | 7 | Pruebas de conectividad, permisos, privacidad, duplicados y varios conductores | Pendiente |
@@ -84,3 +84,31 @@ Archivos nuevos en `MyTube/Phone/WalkieTalkie/`:
 
 Se entra desde el inicio (tarjeta **Radioteléfono**, sección Navegación). Todo es simulado: no se conecta audio,
 no se envía la ubicación y no se cambia el backend.
+
+## 7. Fase 4 — voz real con LiveKit
+
+| Pieza | Dónde |
+|---|---|
+| SDK `client-sdk-swift` 2.21 (Apache 2.0) | `project.yml` › `packages` |
+| Conexión, micrófono y canal de datos | `MyTube/Phone/WalkieTalkie/RadioVoiceService.swift` |
+| Sala, turnos, reportes y ubicación compartida | `WalkieTalkieStore.swift` (modo real o demostración) |
+| Token de entrada a la sala (verifica la sesión, bloquea suspendidos) | portal `supabase/functions/radio-token/index.ts` |
+| Pedir el token desde la app | `LetsGoCloud.radioToken(city:)` |
+
+**Cómo funciona**
+- Una sala por ciudad: `radio-<ciudad>`. La identidad es el id del conductor; se ven apodo y avatar.
+- **Micrófono abierto solo mientras se mantiene el botón** (`setMicrophone(true/false)`).
+- **Turnos**: mensaje `floor start/stop` por el canal de datos. Si dos empiezan a la vez gana quien empezó antes
+  (o el id menor); el otro suelta y queda «ocupado». Quien pide turno recibe «Tu turno» al liberarse la sala.
+- **Reportes de voz**: al soltar se envía `report` con un id único por transmisión; si se cambia la categoría se
+  reenvía con el mismo id (no se duplica). Viajan solo a quienes están en la sala; **no se guardan** todavía (Fase 5).
+- **Ubicación compartida**: solo si el conductor la activa; cada 10 s a la sala, nunca a un servidor ni en historial.
+- **Sin configuración o sin internet**: la radio entra en **modo demostración** (aviso «Demo» en el encabezado).
+
+**Configuración (una vez)**
+1. Cuenta en LiveKit Cloud (plan gratuito) › proyecto › *Settings › Keys*: URL `wss://…livekit.cloud`, API key y secret.
+2. Supabase › Edge Functions › Secrets: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
+3. Desplegar la función: `supabase functions deploy radio-token` (desde el portal).
+
+**Pendiente (Fases 5–7)**: guardar reportes de voz en Supabase con vencimiento y moderación, transcripción,
+audio en segundo plano con el framework PushToTalk de Apple, CarPlay y pruebas con varios conductores.

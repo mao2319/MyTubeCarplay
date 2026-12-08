@@ -489,6 +489,28 @@ final class LetsGoCloud: ObservableObject {
         driverStars[driver, default: 0] += 1
     }
 
+    // MARK: - Radioteléfono
+
+    /// Permiso para entrar a la sala de voz de una ciudad (función radio-token de Supabase, firma un token de LiveKit).
+    func radioToken(city: String) async throws -> (url: String, token: String) {
+        guard let baseURL, let anonKey else { throw CloudError.notConfigured }
+        try? await syncProfile()
+        var request = URLRequest(url: URL(string: "functions/v1/radio-token", relativeTo: baseURL)!)
+        request.httpMethod = "POST"
+        request.setValue(anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(try await token())", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["city": city])
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) else {
+            throw CloudError.server(String(data: data, encoding: .utf8) ?? "radio_token")
+        }
+        struct Reply: Decodable { let url: String; let token: String }
+        let reply = try JSONDecoder().decode(Reply.self, from: data)
+        return (reply.url, reply.token)
+    }
+
     // MARK: - Viaje en vivo
 
     /// Enlace público del viaje compartido (página del portal).

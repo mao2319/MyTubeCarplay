@@ -815,3 +815,16 @@ final class VoiceLaunchTests: XCTestCase {
         XCTAssertFalse(MapAssistant.isOpenCommand(GameText.normalize("busca una gasolinera")))
     }
 }
+
+final class RadioSignalTests: XCTestCase {
+    func testSignalRoundTrip() throws {
+        let signal = RadioSignal(t: "report", ts: 100, id: UUID().uuidString, cat: "accident", lat: 4.6, lng: -74.1, alias: "Puma", avatar: "f:man", dur: 3)
+        let decoded = try JSONDecoder().decode(RadioSignal.self, from: JSONEncoder().encode(signal))
+        XCTAssertEqual(decoded.cat, "accident")
+        XCTAssertEqual(decoded.lat, 4.6)
+        // Un "floor" mínimo (solo t y ts) también se decodifica.
+        let floor = try JSONDecoder().decode(RadioSignal.self, from: Data(#"{"t":"stop","ts":5}"#.utf8))
+        XCTAssertEqual(floor.t, "stop")
+        XCTAssertNil(floor.id)
+    }
+}

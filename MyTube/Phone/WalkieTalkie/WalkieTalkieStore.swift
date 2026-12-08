@@ -5,8 +5,9 @@ import SwiftUI
 /// Sesión única del Radioteléfono. Vive fuera de las pantallas: abrir o cerrar el mapa, la lista de
 /// conductores o Lets Go Maps no la reinicia.
 ///
-/// FASE 2: todo es simulado (conductores, turnos, reportes y conexión). No se abre el micrófono,
-/// no se envía la ubicación y no se usa el backend. Ver docs/RADIOTELEFONO.md.
+/// FASE 4: si la radio está configurada en Supabase (función radio-token + LiveKit) la voz es real:
+/// micrófono solo mientras se mantiene el botón, turnos y reportes por el canal de datos de la sala.
+/// Si no, funciona en modo demostración con datos simulados. Ver docs/RADIOTELEFONO.md.
 @MainActor
 final class WalkieTalkieStore: ObservableObject {
     static let shared = WalkieTalkieStore()
@@ -27,6 +28,10 @@ final class WalkieTalkieStore: ObservableObject {
     @Published var pendingCategoryReport: UUID?
     /// Momento en que se liberó la sala para quien pidió turno (la pantalla muestra «Tu turno»).
     @Published private(set) var turnGranted: Date?
+    /// Sin servidor de voz: conductores y conversación simulados.
+    @Published private(set) var isDemo = true
+    /// El iPhone no dio permiso de micrófono.
+    @Published private(set) var micDenied = false
 
     // Privacidad (local)
     @Published var sharesLocation = false {
@@ -37,7 +42,10 @@ final class WalkieTalkieStore: ObservableObject {
     }
     @Published var hiddenCategories: Set<VoiceReportCategory> = []
 
-    let myId = UUID()
+    private(set) var myId = UUID()
+    private var voice: RadioVoiceService?
+    /// Cuándo empecé a hablar (para resolver si dos conductores empiezan a la vez).
+    private var myFloorStart: Double = 0
     private var timers: Set<AnyCancellable> = []
     private var cityCandidate: (city: RadioCity, count: Int)?
     private var started = false
@@ -68,26 +76,64 @@ final class WalkieTalkieStore: ObservableObject {
         Timer.publish(every: 10, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in self?.checkCity() }
             .store(in: &timers)
-        // Conversación simulada de la sala.
+        // Conversación simulada (solo en modo demostración).
         Timer.publish(every: 9, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in self?.simulateRoom() }
+            .store(in: &timers)
+        // Ubicación compartida con la sala (solo si el conductor lo activó).
+        Timer.publish(every: 10, on: .main, in: .common).autoconnect()
+            .sink { [weak self] _ in self?.sendLocation() }
             .store(in: &timers)
     }
 
     private func connect() {
         connection = .connecting
         ptt = .connecting
+        speakerId = nil
+        let target = city
         Task {
-            try? await Task.sleep(for: .milliseconds(900))
+            if await connectLive(target) { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard city == target else { return }
+            isDemo = true
             loadRoom()
             connection = .connected
             if ptt == .connecting { ptt = .idle }
         }
     }
 
-    /// Simula una caída y reconexión (para ver el estado en la Fase 2).
+    /// Entra a la sala real de la ciudad. false si la radio aún no está configurada o no hay internet.
+    private func connectLive(_ target: RadioCity) async -> Bool {
+        guard LetsGoCloud.shared.isConfigured,
+              let credentials = try? await LetsGoCloud.shared.radioToken(city: target.id) else { return false }
+        let service: RadioVoiceService
+        if let voice {
+            service = voice
+            await service.disconnect()
+        } else {
+            service = RadioVoiceService()
+            service.onEvent = { [weak self] event in self?.handle(event) }
+            voice = service
+        }
+        do {
+            try await service.connect(url: credentials.url, token: credentials.token)
+        } catch {
+            return false
+        }
+        guard city == target else { return true }
+        isDemo = false
+        if let userId = LetsGoCloud.shared.userId { myId = userId }
+        reports = []
+        refreshParticipants()
+        connection = .connected
+        ptt = .idle
+        sendLocation(force: true)
+        return true
+    }
+
+    /// Simula una caída y reconexión (modo demostración).
     func simulateReconnect() {
-        guard connection == .connected else { return }
+        guard isDemo, connection == .connected else { return }
         connection = .reconnecting
         ptt = .connecting
         Task {
@@ -152,7 +198,22 @@ final class WalkieTalkieStore: ObservableObject {
         ptt = .transmitting
         speakerId = myId
         transmittingSince = Date()
+        myFloorStart = Date().timeIntervalSince1970
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        guard let voice, !isDemo else { return }
+        let start = myFloorStart
+        Task {
+            await voice.send(RadioSignal(t: "start", ts: start), topic: "floor")
+            do {
+                try await voice.setMicrophone(true)
+                micDenied = false
+            } catch {
+                // Sin permiso de micrófono u otro error: se suelta el turno.
+                micDenied = true
+                if ptt == .transmitting { pressEnded(cancelled: true) }
+                ptt = .error
+            }
+        }
     }
 
     /// Soltó o deslizó fuera: si transmitía, se crea un único reporte de esa transmisión.
@@ -162,6 +223,12 @@ final class WalkieTalkieStore: ObservableObject {
             ptt = .idle
         case .transmitting:
             let duration = Date().timeIntervalSince(transmittingSince ?? Date())
+            if let voice, !isDemo {
+                Task {
+                    try? await voice.setMicrophone(false)
+                    await voice.send(RadioSignal(t: "stop"), topic: "floor")
+                }
+            }
             speakerId = nil
             transmittingSince = nil
             ptt = .idle
@@ -185,6 +252,7 @@ final class WalkieTalkieStore: ObservableObject {
                                  date: Date(), coordinate: coordinate, category: .info, transcript: nil, duration: duration)
         reports.insert(report, at: 0)
         pendingCategoryReport = report.id
+        sendReport(report)
         Task {
             try? await Task.sleep(for: .seconds(8))
             if pendingCategoryReport == report.id { pendingCategoryReport = nil }
@@ -195,6 +263,127 @@ final class WalkieTalkieStore: ObservableObject {
         guard let index = reports.firstIndex(where: { $0.id == id }) else { return }
         reports[index].category = category
         pendingCategoryReport = nil
+        sendReport(reports[index])
+    }
+
+    /// El reporte viaja a la sala con el mismo id: si cambia la categoría, se actualiza (no se duplica).
+    private func sendReport(_ report: VoiceReport) {
+        guard let voice, !isDemo else { return }
+        let signal = RadioSignal(t: "report", id: report.id.uuidString, cat: report.category.rawValue,
+                                 lat: report.coordinate?.latitude, lng: report.coordinate?.longitude,
+                                 alias: report.alias, avatar: report.avatar, dur: report.duration)
+        Task { await voice.send(signal, topic: "report") }
+    }
+
+    private func sendLocation(force: Bool = false) {
+        guard let voice, !isDemo, connection == .connected else { return }
+        if sharesLocation, let here = NavigationEngine.shared.location?.coordinate {
+            Task { await voice.send(RadioSignal(t: "loc", lat: here.latitude, lng: here.longitude), topic: "loc") }
+        } else if force {
+            Task { await voice.send(RadioSignal(t: "loc"), topic: "loc") }
+        }
+    }
+
+    // MARK: - Sala real
+
+    private func handle(_ event: RadioVoiceService.Event) {
+        guard !isDemo || connection != .connected else { return }
+        switch event {
+        case .state(let state):
+            switch state {
+            case .connected:
+                connection = .connected
+                if ptt == .connecting || ptt == .error { ptt = speakerId == nil ? .idle : .busy }
+            case .reconnecting:
+                connection = .reconnecting
+                ptt = .connecting
+            case .connecting:
+                connection = .connecting
+            case .disconnected, .disconnecting:
+                if !isDemo {
+                    connection = .offline
+                    speakerId = nil
+                    ptt = .error
+                }
+            @unknown default:
+                break
+            }
+        case .participantsChanged:
+            refreshParticipants()
+        case .left(let identity):
+            if let id = UUID(uuidString: identity) {
+                drivers.removeAll { $0.id == id }
+                if speakerId == id { floorReleased() }
+            }
+        case .signal(let from, let topic, let signal):
+            guard let id = UUID(uuidString: from) else { return }
+            receive(signal, topic: topic, from: id)
+        }
+    }
+
+    private func receive(_ signal: RadioSignal, topic: String, from id: UUID) {
+        switch (topic, signal.t) {
+        case ("floor", "start"):
+            if ptt == .transmitting {
+                // Empezaron casi a la vez: gana quien empezó antes (o el id menor si empataron).
+                let theyWin = signal.ts < myFloorStart || (signal.ts == myFloorStart && id.uuidString < myId.uuidString)
+                guard theyWin else { return }
+                pressEnded(cancelled: true)
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            }
+            speakerId = id
+            if ptt == .idle || ptt == .pressing { ptt = .busy }
+        case ("floor", "stop"):
+            if speakerId == id { floorReleased() }
+        case ("report", _):
+            guard let reportId = signal.id.flatMap(UUID.init(uuidString:)) else { return }
+            let category = signal.cat.flatMap(VoiceReportCategory.init(rawValue:)) ?? .info
+            if let index = reports.firstIndex(where: { $0.id == reportId }) {
+                reports[index].category = category
+            } else {
+                let coordinate = signal.lat.flatMap { lat in signal.lng.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } }
+                reports.insert(VoiceReport(id: reportId, driverId: id, alias: signal.alias ?? "Conductor", avatar: signal.avatar ?? "",
+                                           city: city.name, date: Date(timeIntervalSince1970: signal.ts), coordinate: coordinate,
+                                           category: category, transcript: nil, duration: signal.dur ?? 0), at: 0)
+            }
+        case ("loc", _):
+            guard let index = drivers.firstIndex(where: { $0.id == id }) else { return }
+            if let lat = signal.lat, let lng = signal.lng {
+                drivers[index].sharesLocation = true
+                drivers[index].coordinate = .init(latitude: lat, longitude: lng)
+            } else {
+                drivers[index].sharesLocation = false
+                drivers[index].coordinate = nil
+            }
+        default:
+            break
+        }
+    }
+
+    /// Quedó libre la sala: si pidió turno, se le avisa.
+    private func floorReleased() {
+        speakerId = nil
+        if ptt == .queued {
+            ptt = .idle
+            turnGranted = Date()
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else if ptt == .busy {
+            ptt = .idle
+        }
+    }
+
+    private func refreshParticipants() {
+        guard let voice else { return }
+        let profile = MapStore.shared.profile
+        let me = RadioDriver(id: myId, alias: profile.nickname, avatar: profile.avatar, vehicle: profile.vehicle.title,
+                             sharesLocation: sharesLocation, coordinate: sharesLocation ? NavigationEngine.shared.location?.coordinate : nil, isMe: true)
+        let previous = Dictionary(drivers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        drivers = [me] + voice.participants.compactMap { participant in
+            guard let id = UUID(uuidString: participant.identity) else { return nil }
+            let old = previous[id]
+            return RadioDriver(id: id, alias: participant.name, avatar: participant.avatar.isEmpty ? "f:person" : participant.avatar,
+                               vehicle: "", sharesLocation: old?.sharesLocation ?? false, coordinate: old?.coordinate)
+        }
     }
 
     // MARK: - Reportes y conductores
@@ -233,6 +422,7 @@ final class WalkieTalkieStore: ObservableObject {
     // MARK: - Datos simulados
 
     private func refreshMe() {
+        if !isDemo { sendLocation(force: true) }
         guard let index = drivers.firstIndex(where: { $0.isMe }) else { return }
         drivers[index].sharesLocation = sharesLocation
         drivers[index].coordinate = sharesLocation ? NavigationEngine.shared.location?.coordinate : nil
@@ -275,7 +465,7 @@ final class WalkieTalkieStore: ObservableObject {
 
     /// Cada ~9 s puede hablar un conductor (unos segundos) y se mueven los que comparten ubicación.
     private func simulateRoom() {
-        guard connection == .connected else { return }
+        guard isDemo, connection == .connected else { return }
         for index in drivers.indices where !drivers[index].isMe && drivers[index].sharesLocation {
             if let c = drivers[index].coordinate {
                 drivers[index].coordinate = .init(latitude: c.latitude + Double.random(in: -0.002...0.002),

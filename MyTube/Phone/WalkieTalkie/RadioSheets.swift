@@ -53,8 +53,7 @@ struct ReportBottomSheet: View {
                         .padding(14)
                         .background(RadioPalette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    Label("El audio no se guarda en la vista previa. En la versión final se conservará máximo 1 hora y solo con autorización.",
-                          systemImage: "waveform.slash")
+                    Label("El audio se escucha en vivo y no se guarda.", systemImage: "waveform.slash")
                         .font(.footnote).foregroundStyle(RadioPalette.muted)
                     if report.coordinate == nil {
                         Label("Sin ubicación: este reporte no aparece en el mapa.", systemImage: "location.slash")
@@ -242,7 +241,7 @@ struct RadioPrivacySheet: View {
                 }
                 Section("Permisos del iPhone") {
                     Label("GPS: \(permissionText)", systemImage: "location.fill")
-                    Label("Micrófono: se pedirá al conectar la voz real (Fase 4)", systemImage: "mic.fill")
+                    Label("Micrófono: se abre solo mientras mantienes presionado el botón", systemImage: "mic.fill")
                 }
                 if !MapStore.shared.blockedDrivers.isEmpty {
                     Section {

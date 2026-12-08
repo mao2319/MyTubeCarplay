@@ -29,6 +29,12 @@ struct WalkieTalkieView: View {
                     CityHeader(radio: radio, close: { dismiss() }, openMaps: { showMaps = true },
                                openCity: { sheet = .city }, openPrivacy: { sheet = .privacy })
                     SpeakerIndicator(radio: radio)
+                    if radio.micDenied {
+                        Label("Activa el micrófono en Ajustes para hablar en la radio.", systemImage: "mic.slash.fill")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(RadioPalette.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     participants
                     compactMap(height: max(190, height * 0.32))
                     RecentReportsList(radio: radio) { selectedReport = $0 }
@@ -255,6 +261,10 @@ struct CityHeader: View {
                 pill(radio.automaticCity ? "location.fill" : "hand.point.up.left.fill",
                      radio.automaticCity ? String(localized: "GPS automático") : String(localized: "Manual"),
                      radio.automaticCity ? Color(hex: "#3D8BFF") : RadioPalette.orange)
+                if radio.isDemo && radio.connection == .connected {
+                    pill("theatermasks.fill", String(localized: "Demo"), RadioPalette.muted)
+                        .accessibilityLabel(Text("Modo demostración: conductores simulados"))
+                }
                 Spacer(minLength: 0)
                 Button { radio.simulateReconnect() } label: {
                     HStack(spacing: 6) {
