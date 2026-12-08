@@ -284,6 +284,8 @@ final class WalkieTalkieStore: ObservableObject {
                         confirmedByMe: mine.contains(row.id), duration: row.duration)
         }
         let savedIds = Set(saved.map(\.id))
+        // Estrellas de los autores (perfil del conductor en el detalle).
+        await LetsGoCloud.shared.loadStars(for: Array(Set(rows.map(\.author_id))))
         // Los recién llegados por la sala que aún no se han guardado se conservan.
         let recent = reports.filter { !savedIds.contains($0.id) && Date().timeIntervalSince($0.date) < 120 }
         reports = (recent + saved).sorted { $0.date > $1.date }
@@ -432,8 +434,8 @@ final class WalkieTalkieStore: ObservableObject {
 
     var visibleReports: [VoiceReport] {
         let blocked = MapStore.shared.blockedDrivers
-        // En la sala real los reportes vencen a las 2 horas (igual que en Supabase).
-        let oldest = isDemo ? Date.distantPast : Date().addingTimeInterval(-2 * 60 * 60)
+        // En la sala real vencen como en Supabase: 30 min por defecto, ajustable en el panel.
+        let oldest = isDemo ? Date.distantPast : Date().addingTimeInterval(-Double(Self.reportMinutes) * 60)
         return reports.filter { !hiddenCategories.contains($0.category) && !blocked.contains($0.driverId) && $0.date > oldest }
     }
 
@@ -443,6 +445,8 @@ final class WalkieTalkieStore: ObservableObject {
     }
 
     var speaker: RadioDriver? { speakerId.flatMap { id in drivers.first { $0.id == id } } }
+
+    static var reportMinutes: Int { RemoteConfigStore.shared.config.radio.reportMinutes }
 
     /// La radio real está abierta y conectada (Lets Go Maps muestra su barra y sus reportes).
     var isLive: Bool { started && !isDemo && connection != .offline }

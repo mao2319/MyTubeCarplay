@@ -56,8 +56,21 @@ struct LetsGoConfig: Codable, Equatable {
         }
     }
 
+    /// Radioteléfono: minutos que duran los reportes de voz (30 por defecto; 5–240).
+    struct Radio: Codable, Equatable {
+        var reportMinutes = 30
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            reportMinutes = min(240, max(5, (try? c.decode(Int.self, forKey: .reportMinutes)) ?? 30))
+        }
+    }
+
     var version = 0
     var rewards = Rewards()
+    var radio = Radio()
     var sections = Sections()
     var apps: [AppRule] = []
     var icons = Icons()
@@ -74,6 +87,7 @@ struct LetsGoConfig: Codable, Equatable {
         icons = (try? c.decode(Icons.self, forKey: .icons)) ?? Icons()
         games = (try? c.decode([String: String].self, forKey: .games)) ?? [:]
         rewards = (try? c.decode(Rewards.self, forKey: .rewards)) ?? Rewards()
+        radio = (try? c.decode(Radio.self, forKey: .radio)) ?? Radio()
     }
 }
 

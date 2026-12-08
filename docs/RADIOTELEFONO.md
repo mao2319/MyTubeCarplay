@@ -116,7 +116,7 @@ audio en segundo plano con el framework PushToTalk de Apple, CarPlay y pruebas c
 ## 8. Fases 5 y 6 — reportes guardados e integración con Lets Go Maps
 
 - **Tabla `letsgo_radio_reports`** (portal, `0025_letsgo_radio_reports.sql`): un reporte por transmisión (id del iPhone,
-  `on conflict` actualiza solo la categoría), vence a las 2 horas, **sin audio**. Apodo y avatar los pone la base.
+  `on conflict` actualiza solo la categoría), vence a los **30 minutos por defecto** (ajustable en Panel › Configuración › Radioteléfono, migración 0026), **sin audio**. Apodo y avatar los pone la base.
   Confirmaciones (`letsgo_radio_report_votes`, una por conductor, no la propia) y denuncias
   (`letsgo_radio_report_flags`): con 3 se oculta hasta revisarlo en **Panel › Lets Go › Moderación**.
   17 pruebas de permisos en `supabase/tests/rls.mjs`.

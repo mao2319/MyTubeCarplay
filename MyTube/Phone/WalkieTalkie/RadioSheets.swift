@@ -5,6 +5,8 @@ import SwiftUI
 
 struct ReportBottomSheet: View {
     @ObservedObject var radio: WalkieTalkieStore
+    @ObservedObject private var cloud = LetsGoCloud.shared
+    @State private var starMessage: String?
     let reportId: UUID
     let onNavigate: (VoiceReport) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -16,17 +18,7 @@ struct ReportBottomSheet: View {
         if let report {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 12) {
-                        DriverAvatarView(avatar: report.avatar, size: 52)
-                            .frame(width: 60, height: 60)
-                            .background(RadioPalette.card, in: Circle())
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(report.alias).font(.title3.weight(.bold))
-                            Text("\(report.city) · \(report.date.formatted(date: .omitted, time: .shortened)) · \(report.date.radioAgo)")
-                                .font(.subheadline).foregroundStyle(RadioPalette.muted)
-                        }
-                        Spacer()
-                    }
+                    driverCard(report)
                     HStack(spacing: 10) {
                         Image(report.category.imageName).resizable().scaledToFit().frame(width: 34, height: 34)
                         Text(report.category.title).font(.headline)
@@ -53,7 +45,7 @@ struct ReportBottomSheet: View {
                         .padding(14)
                         .background(RadioPalette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    Label("El audio se escucha en vivo y no se guarda. El reporte vence a las 2 horas.", systemImage: "waveform.slash")
+                    Label("El audio se escucha en vivo y no se guarda. El reporte vence a los \(WalkieTalkieStore.reportMinutes) minutos.", systemImage: "waveform.slash")
                         .font(.footnote).foregroundStyle(RadioPalette.muted)
                     if report.coordinate == nil {
                         Label("Sin ubicación: este reporte no aparece en el mapa.", systemImage: "location.slash")
@@ -100,6 +92,72 @@ struct ReportBottomSheet: View {
         } else {
             Text("El reporte ya no está disponible.").padding()
         }
+    }
+
+    /// Datos públicos del conductor: avatar, apodo, estrellas y actividad en la sala. Nunca correo ni placa.
+    private func driverCard(_ report: VoiceReport) -> some View {
+        let isMe = report.driverId == radio.myId
+        let inRoom = radio.drivers.first { $0.id == report.driverId }
+        let count = radio.reports.filter { $0.driverId == report.driverId }.count
+        let stars = cloud.driverStars[report.driverId] ?? 0
+        let given = cloud.givenStars.contains(LetsGoCloud.starKey(report.driverId, nil))
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                DriverAvatarView(avatar: report.avatar, size: 60)
+                    .frame(width: 72, height: 72)
+                    .background(RadioPalette.card, in: Circle())
+                    .overlay(Circle().strokeBorder(radio.speakerId == report.driverId ? RadioPalette.green : .clear, lineWidth: 3))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isMe ? String(localized: "\(report.alias) (tú)") : report.alias).font(.title3.weight(.bold))
+                    HStack(spacing: 10) {
+                        Label("\(stars)", systemImage: "star.fill").foregroundStyle(Color(hex: "#F5B400"))
+                        Label(count == 1 ? String(localized: "1 reporte") : String(localized: "\(count) reportes"), systemImage: "waveform")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    Label(inRoom != nil ? String(localized: "Conectado en la sala") : String(localized: "Fuera de la sala"),
+                          systemImage: inRoom != nil ? "dot.radiowaves.left.and.right" : "moon.zzz.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(inRoom != nil ? RadioPalette.green : RadioPalette.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            if let vehicle = inRoom?.vehicle, !vehicle.isEmpty {
+                Label(vehicle, systemImage: "car.fill").font(.subheadline).foregroundStyle(RadioPalette.muted)
+            }
+            Text("\(report.city) · \(report.date.formatted(date: .omitted, time: .shortened)) · \(report.date.radioAgo)")
+                .font(.subheadline).foregroundStyle(RadioPalette.muted)
+            if !isMe && !radio.isDemo {
+                HStack(spacing: 10) {
+                    Button {
+                        Task {
+                            do {
+                                try await cloud.giveStar(to: report.driverId, for: nil)
+                                starMessage = String(localized: "Estrella enviada a \(report.alias)")
+                            } catch {
+                                starMessage = error.localizedDescription
+                            }
+                        }
+                    } label: {
+                        Label(given ? String(localized: "Estrella enviada") : String(localized: "Dar estrella"), systemImage: "star.fill")
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(.bordered).tint(Color(hex: "#F5B400"))
+                    .disabled(given)
+                    Button(role: .destructive) {
+                        radio.block(report.driverId)
+                        dismiss()
+                    } label: {
+                        Label("Bloquear", systemImage: "hand.raised.fill").frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .font(.subheadline.weight(.semibold))
+                if let starMessage { Text(starMessage).font(.caption).foregroundStyle(RadioPalette.muted) }
+            }
+        }
+        .padding(14)
+        .background(RadioPalette.card.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .contain)
     }
 
     private func distance(_ report: VoiceReport) -> CLLocationDistance? {

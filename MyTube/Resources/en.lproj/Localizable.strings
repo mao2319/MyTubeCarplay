@@ -859,3 +859,10 @@
 "Sala ocupada" = "Room busy";
 "%lld conectados · mantén para hablar" = "%lld connected · hold to talk";
 "Abre el Radioteléfono" = "Opens the Walkie-Talkie";
+"El audio se escucha en vivo y no se guarda. El reporte vence a los %lld minutos." = "Audio is heard live and isn't saved. The report expires after %lld minutes.";
+"Conectado en la sala" = "Connected to the room";
+"Fuera de la sala" = "Not in the room";
+"1 reporte" = "1 report";
+"%lld reportes" = "%lld reports";
+"Dar estrella" = "Give a star";
+"Estrella enviada" = "Star sent";
