@@ -800,6 +800,8 @@ final class VoiceLaunchTests: XCTestCase {
         let apps = AppCatalogStore.shared.visibleApps
         XCTAssertEqual(LaunchCommand.parse("abre el radioteléfono", apps: apps), .radioPhone)
         XCTAssertEqual(LaunchCommand.parse("abre el walkie talkie", apps: apps), .radioPhone)
+        XCTAssertEqual(LaunchCommand.parse("open the drivers' radio", apps: apps), .radioPhone)
+        XCTAssertEqual(LaunchCommand.parse("abre la radio de conductores", apps: apps), .radioPhone)
         XCTAssertEqual(LaunchCommand.parse("pon la radio", apps: apps), .radio)
         XCTAssertEqual(LaunchCommand.parse("abre lets go maps", apps: apps), .map)
         XCTAssertEqual(LaunchCommand.parse("abre los mapas", apps: apps), .map)

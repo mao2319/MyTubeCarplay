@@ -120,7 +120,7 @@ enum LaunchCommand {
         candidates.append((.radio, ["radio", "radio en vivo", "emisoras", "emisora", "estaciones", "live radio", "stations"]))
         candidates.append((.karaoke, GameKind.karaoke.aliases + [GameKind.karaoke.title]))
         candidates.append((.map, ["mapa", "mapas", "lets go map", "lets go maps", "navegacion", "navegar", "navegador", "gps", "map", "maps", "navigation"]))
-        candidates.append((.radioPhone, ["radiotelefono", "radio telefono", "walkie talkie", "walkie", "walki", "radio de conductores", "radio conductores",
+        candidates.append((.radioPhone, ["radiotelefono", "radio telefono", "walkie talkie", "walkie", "walki", "radio de conductores", "radio conductores", "drivers radio", "driver radio", "drivers walkie talkie",
                                          "hablar con conductores", "radio de la ciudad", "push to talk"]))
         for kind in UtilityKind.allCases {
             candidates.append((.utility(kind), kind.aliases))
