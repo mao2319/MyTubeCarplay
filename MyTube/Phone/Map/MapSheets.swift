@@ -68,7 +68,8 @@ struct ReportSheet: View {
     @State private var writing = false
     @State private var sending = false
 
-    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
+    /// Tres columnas fijas: caben todos los tipos, el mensaje de texto y el reporte de voz sin desplazarse.
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
     var body: some View {
         if writing {
@@ -114,7 +115,7 @@ struct ReportSheet: View {
                                 }
                             }
                         }
-                        .frame(width: 90, height: 90)
+                        .frame(width: 68, height: 68)
                         .disabled(!MapStore.shared.acceptedRules || !LetsGoCloud.shared.isConfigured)
                         Text(recorder.isRecording ? "Grabando… suelta" : "Reporte de voz").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary)
                             .lineLimit(1).minimumScaleFactor(0.8)

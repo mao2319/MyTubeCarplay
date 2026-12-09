@@ -124,6 +124,8 @@ struct LetsGoMapView: View {
     private func detents(for sheet: MapSheet) -> Set<PresentationDetent> {
         switch sheet {
         case .pin, .driver, .chat, .shareConsent: [.medium]
+        // Reportar: todas las opciones a la vista (incluidos texto y voz).
+        case .report: [.large]
         case .garage, .places, .search, .settings, .help, .helpChat, .expenses, .history, .calendar, .inbox: [.large]
         default: [.medium, .large]
         }
