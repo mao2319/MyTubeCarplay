@@ -314,7 +314,7 @@ final class MapAssistant: ObservableObject {
     }
 
     /// "habla en la radio" → "" (abre el micrófono); "reporta en la radio trancón en la 80" → "trancón en la 80".
-    static func radioMessage(in raw: String) -> String? {
+    nonisolated static func radioMessage(in raw: String) -> String? {
         let text = GameText.normalize(raw)
         let triggers = ["habla en la radio", "hablar en la radio", "hablar por la radio", "habla por la radio", "reporta en la radio",
                         "reportar en la radio", "di en la radio", "dile a la radio", "avisa en la radio", "talk on the radio", "report on the radio"]
@@ -326,7 +326,7 @@ final class MapAssistant: ObservableObject {
     }
 
     /// "abre…", "pon la radio", "quiero jugar…", "open…".
-    static func isOpenCommand(_ text: String) -> Bool {
+    nonisolated static func isOpenCommand(_ text: String) -> Bool {
         let t = " " + text + " "
         return [" abre ", " abrir ", " abreme ", " pon ", " ponme ", " quiero jugar", " jugar ", " juguemos", " open ", " launch ", " play ", " inicia "]
             .contains { t.contains($0) }
