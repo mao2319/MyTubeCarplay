@@ -889,3 +889,16 @@ final class RadioSoundsTests: XCTestCase {
         }
     }
 }
+
+final class InboxDecodingTests: XCTestCase {
+    func testThreadAndStarDecoding() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let thread = #"[{"other_id":"11111111-1111-1111-1111-111111111111","other_name":"Puma","other_avatar":"f:fox","last_body":"Gracias","last_at":"2026-12-09T15:00:00Z","last_from_me":false,"unread":2}]"#
+        let rows = try decoder.decode([LetsGoCloud.Thread].self, from: Data(thread.utf8))
+        XCTAssertEqual(rows.first?.unread, 2)
+        XCTAssertEqual(rows.first?.other_name, "Puma")
+        let star = #"[{"id":"22222222-2222-2222-2222-222222222222","from_id":"11111111-1111-1111-1111-111111111111","from_name":"Puma","from_avatar":"","created_at":"2026-12-09T15:00:00Z"}]"#
+        XCTAssertEqual(try decoder.decode([LetsGoCloud.ReceivedStar].self, from: Data(star.utf8)).first?.from_name, "Puma")
+    }
+}

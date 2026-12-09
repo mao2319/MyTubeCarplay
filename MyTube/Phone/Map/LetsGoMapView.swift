@@ -39,7 +39,7 @@ struct LetsGoMapView: View {
     @Namespace private var mapScope
 
     enum MapSheet: Identifiable {
-        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history, more, shareConsent
+        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history, more, shareConsent, inbox
         case pin(MapPin), driver(NearbyDriver), helpChat(MapPin)
         var id: String {
             switch self {
@@ -124,7 +124,7 @@ struct LetsGoMapView: View {
     private func detents(for sheet: MapSheet) -> Set<PresentationDetent> {
         switch sheet {
         case .pin, .driver, .chat, .shareConsent: [.medium]
-        case .garage, .places, .search, .settings, .help, .helpChat, .expenses, .history, .calendar: [.large]
+        case .garage, .places, .search, .settings, .help, .helpChat, .expenses, .history, .calendar, .inbox: [.large]
         default: [.medium, .large]
         }
     }
@@ -392,7 +392,7 @@ struct LetsGoMapView: View {
                                 .transition(.scale.combined(with: .opacity))
                         } else {
                             Button { showRadio = true } label: {
-                                MapRoundAction(title: "Radio", symbol: "dot.radiowaves.left.and.right", color: RadioPalette.green)
+                                MapRoundAction(title: "Entrar a la radio", symbol: "dot.radiowaves.left.and.right", color: RadioPalette.green)
                             }
                             .buttonStyle(PressableStyle())
                             .accessibilityLabel(Text("Abrir Radio de conductores"))
@@ -463,10 +463,30 @@ struct LetsGoMapView: View {
                 CommunityChip(drivers: cloud.nearbyDrivers.count, live: cloud.isLive, sharing: store.shareLocation)
             }
             if !isCar {
-                MapRoundButton(symbol: "gearshape.fill") { sheet = .settings }
-                    .accessibilityLabel(Text("Ajustes del mapa"))
+                // Mensajes y estrellas recibidas (con contador).
+                InboxButton { sheet = .inbox }
+                // Brújula y «Centrar» dentro de la cabecera (los ajustes están en «Más»).
+                MapCompass(scope: mapScope)
+                    .mapControlVisibility(.visible)
+                    .frame(width: 44, height: 44)
+                if !following {
+                    Button {
+                        following = true
+                        follow()
+                    } label: {
+                        Image(systemName: "location.north.line.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Color(hex: "#1A5CFF"))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(Text("Centrar el mapa en mi posición"))
+                    .transition(.scale.combined(with: .opacity))
+                }
             }
         }
+        .animation(.spring(duration: 0.3), value: following)
         .padding(.horizontal, 6)
         .frame(minHeight: 52)
         .liquidGlass(in: Capsule())
@@ -492,32 +512,6 @@ struct LetsGoMapView: View {
             if (assistant.isWaitingForWakeWord || !store.handsFree) && !assistant.isActive {
                 SiriWakePill(title: "Di «Go»") { assistant.listen() }
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
-            }
-            HStack(alignment: .top) {
-                Spacer()
-                // Brújula y, debajo, «Centrar» cuando el mapa dejó de seguir al vehículo.
-                VStack(spacing: 8) {
-                    MapCompass(scope: mapScope)
-                        .mapControlVisibility(.visible)
-                    if !following, !isCar {
-                        Button {
-                            following = true
-                            follow()
-                        } label: {
-                            // Mismo tamaño y estilo que la brújula de Apple: círculo de 44 pt, sin etiqueta.
-                            Image(systemName: "location.north.line.fill")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(Color(hex: "#1A5CFF"))
-                                .frame(width: 44, height: 44)
-                                .background(.regularMaterial, in: Circle())
-                                .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
-                        }
-                        .buttonStyle(PressableStyle())
-                        .accessibilityLabel(Text("Centrar el mapa en mi posición"))
-                        .transition(.scale.combined(with: .opacity))
-                    }
-                }
-                .animation(.spring(duration: 0.3), value: following)
             }
         }
         .frame(minHeight: 44)

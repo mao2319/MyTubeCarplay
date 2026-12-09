@@ -16,6 +16,7 @@ struct WalkieTalkieView: View {
     @State private var sheet: Sheet?
     @State private var showMaps = false
     @State private var toast: String?
+    @State private var confirmLeave = false
 
     enum Sheet: String, Identifiable {
         case drivers, city, privacy
@@ -29,7 +30,7 @@ struct WalkieTalkieView: View {
                 RadioPalette.graphite.ignoresSafeArea()
                 VStack(spacing: 12) {
                     CityHeader(radio: radio, close: { dismiss() }, openMaps: allowsMaps ? { showMaps = true } : nil,
-                               openCity: { sheet = .city }, openPrivacy: { sheet = .privacy })
+                               openCity: { sheet = .city }, openPrivacy: { sheet = .privacy }, leave: { confirmLeave = true })
                     SpeakerIndicator(radio: radio)
                     if radio.micDenied {
                         Label("Activa el micrófono en Ajustes para hablar en la radio.", systemImage: "mic.slash.fill")
@@ -84,6 +85,15 @@ struct WalkieTalkieView: View {
             case .city: CitySelector(radio: radio)
             case .privacy: RadioPrivacySheet(radio: radio)
             }
+        }
+        .confirmationDialog("¿Salir de la sala de \(radio.city.name)?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Salir de la sala", role: .destructive) {
+                radio.leave()
+                dismiss()
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Dejarás de escuchar a los conductores. Si solo cierras esta pantalla, sigues conectado y puedes hablar desde el mapa.")
         }
         // La sesión de radio sigue viva: Lets Go Maps se abre encima sin cerrarla.
         .fullScreenCover(isPresented: $showMaps) { LetsGoMapView() }
@@ -233,6 +243,7 @@ struct CityHeader: View {
     let openMaps: (() -> Void)?
     let openCity: () -> Void
     let openPrivacy: () -> Void
+    var leave: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 10) {
@@ -248,6 +259,15 @@ struct CityHeader: View {
                 }
                 Spacer(minLength: 4)
                 roundButton("lock.shield", label: "Privacidad", action: openPrivacy)
+                Button(action: leave) {
+                    Label("Salir", systemImage: "rectangle.portrait.and.arrow.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(RadioPalette.red)
+                        .padding(.horizontal, 10).frame(height: 38)
+                        .background(RadioPalette.red.opacity(0.16), in: Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(Text("Salir de la sala"))
                 if let openMaps {
                     Button(action: openMaps) {
                         MapAppIcon(size: 38)
@@ -568,30 +588,41 @@ struct RadioMapBar: View {
     }
 }
 
-/// Micrófono compacto de la radio sobre el mapa: mantener para hablar; tocar el nombre abre el Radioteléfono.
+/// Radio sobre el mapa (conectada): micrófono grande con «Mantén para hablar» y, aparte, «Ver sala».
 struct RadioMicButton: View {
     @ObservedObject var radio: WalkieTalkieStore
     let open: () -> Void
 
     var body: some View {
         VStack(spacing: 4) {
-            PushToTalkButton(radio: radio, size: 50, compact: true)
+            PushToTalkButton(radio: radio, size: 54, compact: true)
+            Text(hint)
+                .font(.system(size: 11, weight: .heavy))
+                .foregroundStyle(radio.ptt == .transmitting ? Color.white : Color.primary)
+                .lineLimit(1)
+                .padding(.horizontal, 8).frame(height: 22)
+                .background(radio.ptt == .transmitting ? AnyShapeStyle(RadioPalette.red) : AnyShapeStyle(.regularMaterial), in: Capsule())
+                .accessibilityHidden(true)
             Button(action: open) {
-                Text(label)
+                Label("Ver sala", systemImage: "person.3.fill")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 8).frame(height: 22)
-                    .liquidGlass(in: Capsule())
+                    .foregroundStyle(RadioPalette.green)
+                    .padding(.horizontal, 8).frame(height: 24)
+                    .background(.regularMaterial, in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Abrir Radioteléfono"))
+            .accessibilityLabel(Text("Abrir la sala de la Radio de conductores"))
         }
     }
 
-    private var label: String {
-        if radio.ptt == .transmitting { return String(localized: "Hablando") }
-        if let speaker = radio.speaker, radio.ptt == .busy || radio.ptt == .queued { return speaker.alias }
-        return String(localized: "Radio · \(radio.city.name)")
+    private var hint: String {
+        switch radio.ptt {
+        case .transmitting: String(localized: "Hablando… suelta")
+        case .busy: radio.speaker.map { String(localized: "Habla \($0.alias)") } ?? String(localized: "Sala ocupada")
+        case .queued: String(localized: "Turno pedido")
+        case .connecting: String(localized: "Conectando…")
+        case .error: String(localized: "Sin conexión")
+        default: String(localized: "Mantén para hablar")
+        }
     }
 }

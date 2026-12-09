@@ -67,7 +67,6 @@
 "Restablecer" = "Reset";
 "Restablecer catálogo" = "Reset Catalog";
 "Rock" = "Rock";
-"Salir" = "Exit";
 "Salir de pantalla completa" = "Exit Full Screen";
 "Se aplica a la radio y, cuando el sitio lo permite, al audio de los videos." = "Applies to radio and, when the site allows it, to video audio.";
 "Se muestra el nombre del idioma del dispositivo; si falta, se usa inglés o el dominio." = "The name in the device language is shown; if missing, English or the domain is used.";
@@ -431,7 +430,6 @@
 "Ya no está (%lld)" = "Not there (%lld)";
 "¡Gracias! Lo quitaremos si otros lo confirman" = "Thanks! We'll remove it if others confirm";
 "Reporte enviado. El equipo lo revisará." = "Report sent. The team will review it.";
-"Bloquear a %@" = "Block %@";
 "Conductor bloqueado" = "Driver blocked";
 "Reporte" = "Report";
 "Enviar saludo" = "Send a greeting";
@@ -559,7 +557,6 @@
 "¿Cuánto tardas?" = "How long will you take?";
 "Estoy a la derecha" = "I'm on the right side";
 "¡Gracias!" = "Thank you!";
-"Voy en camino" = "On my way";
 "Tengo cables" = "I have jumper cables";
 "Tengo repuesto" = "I have a spare";
 "¿Qué necesitas?" = "What do you need?";
@@ -574,7 +571,6 @@
 "Ayuda a %@" = "Help %@";
 "Más opciones" = "More options";
 "Reportar mensaje" = "Report message";
-"Enviar" = "Send";
 "Peaje %@" = "Toll %@";
 "Con peajes" = "Has tolls";
 "1 peaje" = "1 toll";
@@ -909,3 +905,45 @@
 "Puedes escuchar tu mensaje" = "You can play your message";
 "Abrir Radio de conductores" = "Open drivers' radio";
 "Centrar el mapa en mi posición" = "Center the map on my position";
+
+/* Chat, bandeja y radio */
+"Bandeja" = "Inbox";
+"Mensajes (%lld)" = "Messages (%lld)";
+"Mensajes" = "Messages";
+"Estrellas (%lld)" = "Stars (%lld)";
+"Estrellas" = "Stars";
+"Sin mensajes" = "No messages";
+"Toca el avatar de un conductor en el mapa o en la radio para escribirle." = "Tap a driver's avatar on the map or the radio to message them.";
+"Tú: " = "You: ";
+"Aún no tienes estrellas" = "No stars yet";
+"Los conductores te dan estrellas cuando los ayudas en la vía o les sirven tus reportes." = "Drivers give you stars when you help them on the road or your reports help them.";
+"%@ te dio una estrella" = "%@ gave you a star";
+"Agradecer con un mensaje" = "Thank them with a message";
+"¡Gracias por la ayuda!" = "Thanks for the help!";
+"¿Necesitas ayuda?" = "Do you need help?";
+"Gracias por el reporte" = "Thanks for the report";
+"Voy en camino" = "On my way";
+"Solo tú y %@ ven esta conversación. Nunca compartas tu ubicación exacta, placa ni datos personales." = "Only you and %@ see this conversation. Never share your exact location, plate or personal details.";
+"Escribe un mensaje" = "Write a message";
+"Enviar" = "Send";
+"Bloquear a %@" = "Block %@";
+"Leído" = "Read";
+"Denunciar mensaje" = "Report message";
+"Copiar" = "Copy";
+"Bandeja, %lld sin ver" = "Inbox, %lld unseen";
+"Mensaje de %@: %@" = "Message from %@: %@";
+"Ese conductor ya no está disponible." = "That driver is no longer available.";
+"Enviar mensaje a %@" = "Message %@";
+"Ver sala" = "View room";
+"Abrir la sala de la Radio de conductores" = "Open the drivers' radio room";
+"Hablando… suelta" = "Talking… release";
+"Habla %@" = "%@ is talking";
+"Turno pedido" = "Turn requested";
+"Mantén para hablar" = "Hold to talk";
+"Entrar a la radio" = "Join the radio";
+"¿Salir de la sala de %@?" = "Leave the %@ room?";
+"Salir de la sala" = "Leave the room";
+"Dejarás de escuchar a los conductores. Si solo cierras esta pantalla, sigues conectado y puedes hablar desde el mapa." = "You'll stop hearing drivers. If you only close this screen, you stay connected and can talk from the map.";
+"Salir" = "Leave";
+"Enviar mensaje" = "Send message";
+"Toca un conductor para escribirle. Solo se muestran el apodo, el avatar y el tipo de vehículo. Desliza a la izquierda para bloquear o reportar." = "Tap a driver to message them. Only nickname, avatar and vehicle type are shown. Swipe left to block or report.";

@@ -53,6 +53,7 @@ struct MapSheetContent: View {
         case .driver(let driver): DriverSheet(driver: driver, show: show)
         case .more: MapMoreSheet(recorder: recorder, show: show, switchTo: switchTo)
         case .shareConsent: ShareConsentSheet()
+        case .inbox: InboxView()
         }
     }
 }
@@ -835,6 +836,13 @@ struct DriverSheet: View {
                         Text("\(option.emoji)  \(GameLanguage.current.t(option.es, option.en))")
                     }
                     .foregroundStyle(.primary)
+                }
+            }
+            Section {
+                NavigationLink {
+                    ChatThreadView(otherId: driver.id, otherName: driver.nickname, otherAvatar: driver.avatar)
+                } label: {
+                    Label("Enviar mensaje a \(driver.nickname)", systemImage: "bubble.left.and.bubble.right.fill")
                 }
             }
             Section {

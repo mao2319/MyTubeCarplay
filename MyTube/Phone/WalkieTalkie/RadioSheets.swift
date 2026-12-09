@@ -7,6 +7,7 @@ struct ReportBottomSheet: View {
     @ObservedObject var radio: WalkieTalkieStore
     @ObservedObject private var cloud = LetsGoCloud.shared
     @State private var starMessage: String?
+    @State private var chatOpen = false
     let reportId: UUID
     let onNavigate: (VoiceReport) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -149,6 +150,10 @@ struct ReportBottomSheet: View {
                     }
                     .buttonStyle(.bordered).tint(Color(hex: "#F5B400"))
                     .disabled(given)
+                    Button { chatOpen = true } label: {
+                        Label("Mensaje", systemImage: "bubble.left.fill").frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(.bordered).tint(Color(hex: "#3D8BFF"))
                     Button(role: .destructive) {
                         radio.block(report.driverId)
                         dismiss()
@@ -156,6 +161,9 @@ struct ReportBottomSheet: View {
                         Label("Bloquear", systemImage: "hand.raised.fill").frame(maxWidth: .infinity, minHeight: 40)
                     }
                     .buttonStyle(.bordered)
+                }
+                .sheet(isPresented: $chatOpen) {
+                    NavigationStack { ChatThreadView(otherId: report.driverId, otherName: report.alias, otherAvatar: report.avatar) }
                 }
                 .font(.subheadline.weight(.semibold))
                 if let starMessage { Text(starMessage).font(.caption).foregroundStyle(RadioPalette.muted) }
@@ -177,6 +185,7 @@ struct RadioDriversList: View {
     @ObservedObject var radio: WalkieTalkieStore
     @Environment(\.dismiss) private var dismiss
     @State private var reportedDriver: RadioDriver?
+    @State private var chatWith: RadioDriver?
 
     var body: some View {
         NavigationStack {
@@ -189,21 +198,31 @@ struct RadioDriversList: View {
                                 if !driver.isMe {
                                     Button(role: .destructive) { radio.block(driver.id) } label: { Label("Bloquear", systemImage: "hand.raised.fill") }
                                     Button { reportedDriver = driver } label: { Label("Reportar", systemImage: "flag.fill") }.tint(RadioPalette.orange)
+                                    if !radio.isDemo {
+                                        Button { chatWith = driver } label: { Label("Mensaje", systemImage: "bubble.left.fill") }.tint(Color(hex: "#3D8BFF"))
+                                    }
                                 }
                             }
+                            .onTapGesture { if !driver.isMe && !radio.isDemo { chatWith = driver } }
                             .contextMenu {
                                 if !driver.isMe {
+                                    if !radio.isDemo {
+                                        Button { chatWith = driver } label: { Label("Enviar mensaje", systemImage: "bubble.left.fill") }
+                                    }
                                     Button(role: .destructive) { radio.block(driver.id) } label: { Label("Bloquear", systemImage: "hand.raised.fill") }
                                     Button { reportedDriver = driver } label: { Label("Reportar", systemImage: "flag.fill") }
                                 }
                             }
                     }
                 } footer: {
-                    Text("Solo se muestran el apodo, el avatar y el tipo de vehículo. Desliza a la izquierda para bloquear o reportar.")
+                    Text("Toca un conductor para escribirle. Solo se muestran el apodo, el avatar y el tipo de vehículo. Desliza a la izquierda para bloquear o reportar.")
                 }
             }
             .scrollContentBackground(.hidden)
             .background(RadioPalette.slate)
+            .navigationDestination(item: $chatWith) { driver in
+                ChatThreadView(otherId: driver.id, otherName: driver.alias, otherAvatar: driver.avatar)
+            }
             .navigationTitle("Conductores en \(radio.city.name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } } }

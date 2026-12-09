@@ -100,6 +100,7 @@ final class LetsGoCloud: ObservableObject {
             try await refresh(around: location.coordinate)
             try await checkGreetings()
             await refreshHelpChats()
+            if threads.isEmpty && receivedStars.isEmpty { await refreshInbox() }
             connectRealtime(around: location.coordinate)
             lastError = nil
         } catch {
@@ -110,8 +111,11 @@ final class LetsGoCloud: ObservableObject {
 
     private func handleBroadcast(topic: String, event: String) async {
         guard let location = NavigationEngine.shared.location else { return }
-        if event == "star" {
+        if event == "dm" {
+            await refreshInbox(announce: true)
+        } else if event == "star" {
             await refreshMyStars(announce: true)
+            await refreshInbox(announce: false)
         } else if event == "greeting" {
             try? await checkGreetings()
         } else if event == "help" {
@@ -240,6 +244,7 @@ final class LetsGoCloud: ObservableObject {
         if message.contains("letsgo_stars_once") || message.contains("duplicate key") { return String(localized: "Ya le diste una estrella por esta ayuda.") }
         if message.contains("letsgo_help_active") { return String(localized: "Ya tienes una solicitud de ayuda activa en el mapa.") }
         if message.contains("letsgo_banned") { return String(localized: "Tu cuenta no puede publicar en la comunidad.") }
+        if message.contains("letsgo_unknown_driver") { return String(localized: "Ese conductor ya no está disponible.") }
         if message.contains("letsgo_own_report") { return String(localized: "No puedes confirmar tu propio reporte.") }
         if message.contains("letsgo_blocked_words") { return String(localized: "El mensaje tiene palabras no permitidas por las normas de la comunidad.") }
         return message
@@ -488,6 +493,121 @@ final class LetsGoCloud: ObservableObject {
         try await rest("rest/v1/letsgo_stars", method: "POST", body: try JSONSerialization.data(withJSONObject: row), prefer: "return=minimal")
         givenStars.insert(Self.starKey(driver, pin))
         driverStars[driver, default: 0] += 1
+    }
+
+    // MARK: - Chat privado y bandeja
+
+    struct DirectMessage: Decodable, Identifiable, Sendable, Equatable {
+        let id: UUID
+        let from_id: UUID
+        let to_id: UUID
+        let body: String
+        let read_at: Date?
+        let created_at: Date
+    }
+
+    struct Thread: Decodable, Identifiable, Sendable, Equatable {
+        let other_id: UUID
+        let other_name: String
+        let other_avatar: String
+        let last_body: String
+        let last_at: Date
+        let last_from_me: Bool
+        let unread: Int
+        var id: UUID { other_id }
+    }
+
+    struct ReceivedStar: Decodable, Identifiable, Sendable, Equatable {
+        let id: UUID
+        let from_id: UUID
+        let from_name: String
+        let from_avatar: String
+        let created_at: Date
+    }
+
+    struct DriverCard: Decodable, Sendable {
+        let id: UUID
+        let nickname: String
+        let avatar: String
+        let stars: Int
+    }
+
+    /// Conversaciones y estrellas recibidas; cambian con los avisos en vivo ('dm', 'star').
+    @Published private(set) var threads: [Thread] = []
+    @Published private(set) var receivedStars: [ReceivedStar] = []
+    /// Cambia cada vez que llega algo nuevo (los chats abiertos recargan).
+    @Published private(set) var inboxVersion = 0
+
+    /// Lo que hay sin ver: mensajes sin leer y estrellas nuevas desde la última visita a la bandeja.
+    var unseenCount: Int {
+        let seen = UserDefaults.standard.object(forKey: "letsgo.starsSeenAt") as? Date ?? .distantPast
+        return threads.reduce(0) { $0 + $1.unread } + receivedStars.filter { $0.created_at > seen }.count
+    }
+
+    func markStarsSeen() {
+        UserDefaults.standard.set(Date(), forKey: "letsgo.starsSeenAt")
+        objectWillChange.send()
+    }
+
+    func refreshInbox(announce: Bool = false) async {
+        guard isConfigured else { return }
+        let before = threads.reduce(0) { $0 + $1.unread }
+        if let data = try? await rest("rest/v1/rpc/letsgo_my_threads", method: "POST", body: Data("{}".utf8)),
+           let rows = try? Self.decoder.decode([Thread].self, from: data) {
+            let blocked = MapStore.shared.blockedDrivers
+            threads = rows.filter { !blocked.contains($0.other_id) }
+        }
+        if let data = try? await rest("rest/v1/rpc/letsgo_my_received_stars", method: "POST", body: Data("{}".utf8)),
+           let rows = try? Self.decoder.decode([ReceivedStar].self, from: data) {
+            receivedStars = rows
+        }
+        inboxVersion += 1
+        let after = threads.reduce(0) { $0 + $1.unread }
+        if announce, after > before, let latest = threads.first(where: { $0.unread > 0 }) {
+            NavigationEngine.shared.say(String(localized: "Mensaje de \(latest.other_name): \(latest.last_body)"), .social)
+        }
+    }
+
+    func messages(with other: UUID) async throws -> [DirectMessage] {
+        guard let me = userId?.uuidString.lowercased() else { return [] }
+        let them = other.uuidString.lowercased()
+        let data = try await rest("rest/v1/letsgo_direct_messages", query: [
+            URLQueryItem(name: "select", value: "id,from_id,to_id,body,read_at,created_at"),
+            URLQueryItem(name: "or", value: "(and(from_id.eq.\(me),to_id.eq.\(them)),and(from_id.eq.\(them),to_id.eq.\(me)))"),
+            URLQueryItem(name: "order", value: "created_at.asc"),
+            URLQueryItem(name: "limit", value: "300"),
+        ])
+        return try Self.decoder.decode([DirectMessage].self, from: data)
+    }
+
+    func sendMessage(to other: UUID, body: String) async throws {
+        try await syncProfile()
+        try await rest("rest/v1/letsgo_direct_messages", method: "POST",
+                       body: try JSONSerialization.data(withJSONObject: ["to_id": other.uuidString, "body": String(body.prefix(500))]),
+                       prefer: "return=minimal")
+    }
+
+    /// Marca como leídos los mensajes que ese conductor me envió.
+    func markRead(from other: UUID) async {
+        guard let me = userId?.uuidString.lowercased() else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        _ = try? await rest("rest/v1/letsgo_direct_messages", method: "PATCH", query: [
+            URLQueryItem(name: "from_id", value: "eq.\(other.uuidString.lowercased())"),
+            URLQueryItem(name: "to_id", value: "eq.\(me)"),
+            URLQueryItem(name: "read_at", value: "is.null"),
+        ], body: try? JSONSerialization.data(withJSONObject: ["read_at": now]), prefer: "return=minimal")
+        await refreshInbox()
+    }
+
+    func flagMessage(_ id: UUID) async throws {
+        try await rest("rest/v1/letsgo_direct_message_flags", method: "POST",
+                       body: try JSONSerialization.data(withJSONObject: ["message_id": id.uuidString]), prefer: "return=minimal")
+    }
+
+    func driverCard(_ id: UUID) async -> DriverCard? {
+        guard let body = try? JSONSerialization.data(withJSONObject: ["p_id": id.uuidString]),
+              let data = try? await rest("rest/v1/rpc/letsgo_driver_card", method: "POST", body: body) else { return nil }
+        return (try? JSONDecoder().decode([DriverCard].self, from: data))?.first
     }
 
     // MARK: - Radioteléfono

@@ -163,6 +163,25 @@ final class WalkieTalkieStore: ObservableObject {
         }
     }
 
+    /// Salir de la sala: se desconecta la voz y deja de aparecer en el mapa. Al volver a abrirla se entra de nuevo.
+    func leave() {
+        guard started else { return }
+        if ptt == .transmitting { pressEnded(cancelled: true) }
+        timers.removeAll()
+        started = false
+        let old = voice
+        voice = nil
+        old?.onEvent = nil
+        Task { await old?.disconnect() }
+        speakerId = nil
+        drivers = []
+        reports = []
+        pendingCategoryReport = nil
+        isDemo = true
+        connection = .offline
+        ptt = .connecting
+    }
+
     // MARK: - Ciudad
 
     func selectCity(_ newCity: RadioCity) {
