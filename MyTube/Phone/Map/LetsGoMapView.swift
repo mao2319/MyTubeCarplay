@@ -463,8 +463,6 @@ struct LetsGoMapView: View {
                 CommunityChip(drivers: cloud.nearbyDrivers.count, live: cloud.isLive, sharing: store.shareLocation)
             }
             if !isCar {
-                MapRoundButton(symbol: "clock.arrow.circlepath") { sheet = .history }
-                    .accessibilityLabel(Text("Historial de reportes"))
                 MapRoundButton(symbol: "gearshape.fill") { sheet = .settings }
                     .accessibilityLabel(Text("Ajustes del mapa"))
             }
