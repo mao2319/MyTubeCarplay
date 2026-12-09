@@ -97,12 +97,25 @@ final class WalkieTalkieStore: ObservableObject {
         let target = city
         Task {
             if await connectLive(target) { return }
+            #if DEBUG
+            // Solo en pruebas: sala simulada para revisar la interfaz sin servidor.
             try? await Task.sleep(for: .milliseconds(700))
             guard city == target else { return }
             isDemo = true
             loadRoom()
             connection = .connected
             if ptt == .connecting { ptt = .idle }
+            #else
+            // En producción nunca se muestran conductores falsos: sin conexión y reintento.
+            guard city == target else { return }
+            isDemo = false
+            drivers = []
+            reports = []
+            connection = .offline
+            ptt = .error
+            try? await Task.sleep(for: .seconds(15))
+            if city == target, connection == .offline { connect() }
+            #endif
         }
     }
 
@@ -190,6 +203,7 @@ final class WalkieTalkieStore: ObservableObject {
 
     /// Dedo sobre el botón (aún no transmite).
     func pressBegan() {
+        if ptt == .error, connection == .offline { connect(); return }
         switch ptt {
         case .idle: ptt = .pressing
         case .busy: ptt = .queued // pide turno
@@ -242,6 +256,40 @@ final class WalkieTalkieStore: ObservableObject {
         default:
             break
         }
+    }
+
+    // MARK: - Manos libres ("Go, habla en la radio")
+
+    /// Sin tocar la pantalla. Con texto ("reporta en la radio trancón en la 80") se publica el reporte con su
+    /// categoría y transcripción; sin texto se abre el micrófono hasta 10 s. Devuelve lo que dice el asistente.
+    @discardableResult
+    func talkHandsFree(message: String?) -> String {
+        let lang = GameLanguage.current
+        guard isLive else { return lang.t("Abre la Radio de conductores para hablar en la sala.", "Open the drivers' radio to talk in the room.") }
+        let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !text.isEmpty {
+            let me = NavigationEngine.shared.location
+            let coordinate = (me?.horizontalAccuracy ?? 999) < 100 ? me?.coordinate : nil
+            let profile = MapStore.shared.profile
+            let category = VoiceReportCategory.infer(from: text) ?? .info
+            let report = VoiceReport(id: UUID(), driverId: myId, alias: profile.nickname, avatar: profile.avatar, city: city.name,
+                                     date: Date(), coordinate: coordinate, category: category, transcript: String(text.prefix(500)), duration: 0)
+            reports.insert(report, at: 0)
+            sendReport(report)
+            return lang.t("Listo, reporté \(category.title.lowercased()) en la radio de \(city.name).",
+                          "Done, I reported \(category.title.lowercased()) on the \(city.name) radio.")
+        }
+        guard speakerId == nil else {
+            ptt = .queued
+            return lang.t("Alguien está hablando. Te aviso cuando sea tu turno.", "Someone is talking. I'll let you know when it's your turn.")
+        }
+        ptt = .pressing
+        pressConfirmed()
+        Task {
+            try? await Task.sleep(for: .seconds(10))
+            if ptt == .transmitting { pressEnded() }
+        }
+        return lang.t("Te escuchan. Habla ahora.", "They can hear you. Talk now.")
     }
 
     func cancelTurn() {
@@ -301,14 +349,15 @@ final class WalkieTalkieStore: ObservableObject {
     /// El reporte viaja a la sala con el mismo id: si cambia la categoría, se actualiza (no se duplica).
     private func sendReport(_ report: VoiceReport) {
         guard let voice, !isDemo else { return }
+        let transcript = report.transcript
         let cityId = city.id
         Task {
             try? await LetsGoCloud.shared.saveRadioReport(id: report.id, city: cityId, category: report.category.rawValue,
-                                                          coordinate: report.coordinate, duration: report.duration)
+                                                          coordinate: report.coordinate, duration: report.duration, transcript: transcript)
         }
         let signal = RadioSignal(t: "report", id: report.id.uuidString, cat: report.category.rawValue,
                                  lat: report.coordinate?.latitude, lng: report.coordinate?.longitude,
-                                 alias: report.alias, avatar: report.avatar, dur: report.duration)
+                                 alias: report.alias, avatar: report.avatar, dur: report.duration, text: report.transcript)
         Task { await voice.send(signal, topic: "report") }
     }
 
@@ -381,7 +430,7 @@ final class WalkieTalkieStore: ObservableObject {
                 let coordinate = signal.lat.flatMap { lat in signal.lng.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } }
                 reports.insert(VoiceReport(id: reportId, driverId: id, alias: signal.alias ?? "Conductor", avatar: signal.avatar ?? "",
                                            city: city.name, date: Date(timeIntervalSince1970: signal.ts), coordinate: coordinate,
-                                           category: category, transcript: nil, duration: signal.dur ?? 0), at: 0)
+                                           category: category, transcript: signal.text, duration: signal.dur ?? 0), at: 0)
             }
         case ("confirm", _):
             guard let reportId = signal.id.flatMap(UUID.init(uuidString:)), let index = reports.firstIndex(where: { $0.id == reportId }) else { return }

@@ -21,6 +21,14 @@ struct LinkedApp: Identifiable, Codable, Hashable, Sendable {
 
     var host: String { url.host ?? url.absoluteString }
 
+    /// Apps de video: en movimiento se tapa la imagen y solo queda el audio.
+    var isVideo: Bool {
+        let host = self.host.lowercased()
+        if host.hasPrefix("music.") { return false }
+        return ["youtube.com", "netflix.com", "primevideo.com", "tiktok.com", "instagram.com", "disneyplus.com", "max.com",
+                "twitch.tv", "facebook.com", "x.com", "vimeo.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
     var effectiveLoginURL: URL {
         if let loginURL { return loginURL }
         let host = self.host.lowercased()

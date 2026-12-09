@@ -32,7 +32,7 @@ targets:
     info:
       path: MyTube/Info.plist
       properties:
-        CFBundleDisplayName: Lets Go
+        CFBundleDisplayName: "Let's Go"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:

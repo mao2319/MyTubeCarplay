@@ -541,8 +541,10 @@ final class LetsGoCloud: ObservableObject {
     }
 
     /// Guarda (o actualiza la categoría de) un reporte de voz. El id es el de la transmisión: no se duplica.
-    func saveRadioReport(id: UUID, city: String, category: String, coordinate: CLLocationCoordinate2D?, duration: Double) async throws {
+    func saveRadioReport(id: UUID, city: String, category: String, coordinate: CLLocationCoordinate2D?, duration: Double,
+                         transcript: String? = nil) async throws {
         var row: [String: Any] = ["id": id.uuidString, "city": city, "category": category, "duration": min(300, max(0, duration))]
+        if let transcript, !transcript.isEmpty { row["transcript"] = String(transcript.prefix(500)) }
         if let coordinate {
             row["latitude"] = coordinate.latitude
             row["longitude"] = coordinate.longitude

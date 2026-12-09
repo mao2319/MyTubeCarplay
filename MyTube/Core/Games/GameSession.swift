@@ -19,7 +19,7 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .hangman: String(localized: "Ahorcado")
         case .song: String(localized: "Adivina la canción")
         case .film: String(localized: "Adivina la película")
-        case .radio: String(localized: "Adivina la radio")
+        case .radio: String(localized: "Adivina la emisora")
         case .animals: String(localized: "Detective de animales")
         case .ispy: String(localized: "Veo veo")
         case .boom: String(localized: "Boom")
@@ -62,7 +62,7 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .hangman: ["ahorcado", "el ahorcado", "hangman"]
         case .song: ["adivina la cancion", "cancion", "canciones", "guess the song", "song"]
         case .film: ["adivina la pelicula", "pelicula", "peliculas", "bandas sonoras", "film quiz", "guess the movie", "movie", "movies", "film"]
-        case .radio: ["adivina la radio", "guess the radio"]
+        case .radio: ["adivina la emisora", "adivina la radio", "guess the station", "guess the radio"]
         case .animals: ["detective de animales", "animales", "animal detective", "animals"]
         case .ispy: ["veo veo", "i spy", "ispy"]
         case .boom: ["boom", "bum", "calculo", "matematicas", "tablas", "math"]

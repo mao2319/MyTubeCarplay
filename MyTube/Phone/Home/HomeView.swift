@@ -13,6 +13,8 @@ struct HomeView: View {
     @State private var showRadio = false
     @State private var showMap = false
     @State private var showRadioPhone = false
+    @State private var passengerGame: GameKind?
+    @State private var showOnboarding = false
     @State private var pendingService: ServiceKind?
     @State private var showPaywall = false
     @State private var playingGame: GameSession?
@@ -41,11 +43,12 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    if remote.config.sections.apps { appsSection }
+                    // Primero lo que se usa manejando; karaoke y juegos (para pasajeros) al final.
                     if remote.config.sections.map { mapSection }
                     if remote.config.sections.radio { radioSection }
-                    if remote.config.sections.karaoke { karaokeSection }
+                    if remote.config.sections.apps { appsSection }
                     if remote.config.sections.utilities { utilitiesSection }
+                    if remote.config.sections.karaoke { karaokeSection }
                     if remote.config.sections.games { gamesSection }
                 }
                 .padding(.horizontal, 20)
@@ -135,6 +138,19 @@ struct HomeView: View {
         }
         .fullScreenCover(item: $openedApp) { app in WebPlayerView(app: app) }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            OnboardingView { UserDefaults.standard.set(true, forKey: "onboarding.done") }
+        }
+        .confirmationDialog("¿Vas de pasajero?", isPresented: Binding(get: { passengerGame != nil }, set: { if !$0 { passengerGame = nil } }),
+                            titleVisibility: .visible, presenting: passengerGame) { kind in
+            Button("Sí, no voy conduciendo") {
+                DrivingState.shared.confirmPassenger()
+                start(kind)
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: { _ in
+            Text("El carro está en movimiento. Los juegos con pantalla son para pasajeros; quien maneja puede jugar solo con la voz desde el asistente «Go».")
+        }
         .fullScreenCover(isPresented: $showMap, onDismiss: { pendingService = nil; openPendingSoon() }) {
             LetsGoMapView()
                 .task {
@@ -343,9 +359,18 @@ struct HomeView: View {
     }
 
     /// La primera vez se ofrece la prueba de 30 días (no aplica a compilaciones de desarrollo).
+    /// Primero la presentación; la prueba gratis se ofrece en una visita posterior, no al abrir por primera vez.
     private func offerTrialOnce() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "onboarding.done") else {
+            showOnboarding = true
+            return
+        }
+        let launches = defaults.integer(forKey: "onboarding.launchesAfter") + 1
+        defaults.set(launches, forKey: "onboarding.launchesAfter")
+        guard launches >= 2 else { return }
         let key = "onboarding.trialOffered"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        guard !defaults.bool(forKey: key) else { return }
         Task {
             await store.refresh()
             guard store.access == .free, !store.trialUsed else { return }
@@ -358,6 +383,11 @@ struct HomeView: View {
     private func start(_ kind: GameKind) {
         guard store.canPlay(kind) else {
             showPaywall = true
+            return
+        }
+        // Modo pasajero: con el carro en movimiento, los juegos en pantalla piden confirmar que no conduce.
+        if DrivingState.shared.restrictsTouch {
+            passengerGame = kind
             return
         }
         openedApp = nil
@@ -409,7 +439,7 @@ struct HomeView: View {
 
     private var radioSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Radio", systemImage: "dot.radiowaves.left.and.right")
+            SectionHeader(title: "Emisoras", systemImage: "dot.radiowaves.left.and.right")
             NavigationLink {
                 RadioView()
             } label: {
@@ -582,7 +612,7 @@ struct RadioCard: View {
             SectionIcon(section: .radio)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("Radio en vivo")
+                Text("Emisoras en vivo")
                     .font(.headline)
                     .foregroundStyle(.primary)
                 Label {

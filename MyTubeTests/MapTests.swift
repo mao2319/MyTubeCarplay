@@ -87,7 +87,9 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertEqual(reopened.home?.name, String(localized: "Hogar"))
         XCTAssertEqual(reopened.wallet, Wallet(coins: 1, diamonds: 1))
         XCTAssertEqual(reopened.trips.first?.duration ?? 0, 600, accuracy: 2)
-        XCTAssertTrue(reopened.shareLocation, "Mostrarse a otros conductores viene activado")
+        XCTAssertFalse(reopened.shareLocation, "Mostrarse a otros conductores viene desactivado (consentimiento)")
+        reopened.shareLocation = true
+        XCTAssertTrue(MapStore(directory: dir).shareLocation, "Si el conductor lo activa, se respeta")
         XCTAssertTrue(reopened.autoPlayAudio)
         XCTAssertTrue(reopened.readCommunity)
         XCTAssertTrue(reopened.handsFree)
@@ -826,5 +828,47 @@ final class RadioSignalTests: XCTestCase {
         let floor = try JSONDecoder().decode(RadioSignal.self, from: Data(#"{"t":"stop","ts":5}"#.utf8))
         XCTAssertEqual(floor.t, "stop")
         XCTAssertNil(floor.id)
+    }
+}
+
+@MainActor
+final class DrivingStateTests: XCTestCase {
+    func testMovingNeedsTwoFastReadingsAndStopsAfter15s() {
+        let driving = DrivingState.shared
+        let t0 = Date()
+        driving.update(0, at: t0.addingTimeInterval(-1000))
+        driving.update(0, at: t0)
+        driving.update(0, at: t0.addingTimeInterval(20))
+        XCTAssertFalse(driving.isMoving)
+        driving.update(15, at: t0.addingTimeInterval(21))
+        XCTAssertFalse(driving.isMoving, "Una lectura aislada no cuenta")
+        driving.update(15, at: t0.addingTimeInterval(22))
+        XCTAssertTrue(driving.isMoving)
+        XCTAssertTrue(driving.restrictsTouch)
+        driving.update(0, at: t0.addingTimeInterval(23))
+        XCTAssertTrue(driving.isMoving, "Un semáforo corto no lo detiene")
+        driving.update(0, at: t0.addingTimeInterval(40))
+        XCTAssertFalse(driving.isMoving)
+    }
+
+    func testVideoApps() {
+        func app(_ url: String) -> LinkedApp { LinkedApp(url: URL(string: url)!, names: ["es": "X"], symbolName: "", tintHex: "#000000") }
+        XCTAssertTrue(app("https://m.youtube.com").isVideo)
+        XCTAssertTrue(app("https://www.netflix.com").isVideo)
+        XCTAssertFalse(app("https://music.youtube.com").isVideo)
+        XCTAssertFalse(app("https://open.spotify.com").isVideo)
+    }
+}
+
+final class RadioVoiceCommandTests: XCTestCase {
+    func testRadioCommands() {
+        XCTAssertEqual(MapAssistant.radioMessage(in: "Go, habla en la radio"), "")
+        XCTAssertEqual(MapAssistant.radioMessage(in: "Lets Go, reporta en la radio que hay trancón en la 80"), "hay trancon en la 80")
+        XCTAssertNil(MapAssistant.radioMessage(in: "pon la radio"))
+        XCTAssertEqual(VoiceReportCategory.infer(from: "hay trancón en la 80"), .traffic)
+        XCTAssertEqual(VoiceReportCategory.infer(from: "choque en la autopista"), .accident)
+        XCTAssertEqual(VoiceReportCategory.infer(from: "hueco grande"), .hazard)
+        XCTAssertEqual(VoiceReportCategory.infer(from: "cierre por obras"), .closure)
+        XCTAssertNil(VoiceReportCategory.infer(from: "buenas tardes"))
     }
 }

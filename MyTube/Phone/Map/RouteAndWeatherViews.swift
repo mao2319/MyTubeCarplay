@@ -209,12 +209,12 @@ struct MapButtonLabel<Icon: View>: View {
         VStack(spacing: 1) {
             icon.frame(height: 30)
             Text(title)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .frame(width: 60, height: 47)
+        .frame(width: 64, height: 58)
         .contentShape(Rectangle())
     }
 }

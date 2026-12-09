@@ -8,12 +8,14 @@ struct MapSheetContent: View {
     let show: (String) -> Void
     /// Abre un reporte desde el historial.
     let open: (MapPin) -> Void
+    /// Desde «Más»: abrir otra hoja.
+    var switchTo: (LetsGoMapView.MapSheet) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
 
     /// Hojas sin botón propio de cerrar.
     private var needsClose: Bool {
         switch sheet {
-        case .helpChat, .tolls: false
+        case .helpChat, .tolls, .shareConsent: false
         default: true
         }
     }
@@ -49,6 +51,8 @@ struct MapSheetContent: View {
         case .tolls: TollsSheet()
         case .pin(let pin): PinDetailSheet(pin: pin, show: show)
         case .driver(let driver): DriverSheet(driver: driver, show: show)
+        case .more: MapMoreSheet(recorder: recorder, show: show, switchTo: switchTo)
+        case .shareConsent: ShareConsentSheet()
         }
     }
 }
@@ -79,7 +83,7 @@ struct ReportSheet: View {
                 subtypes(for: kind)
             } else {
                 LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(IncidentKind.allCases.filter { $0 != .help }) { item in
+                    ForEach(IncidentKind.allCases.filter { $0 != .help && $0 != .trafficLight }) { item in
                         Button { withAnimation(.snappy) { kind = item } } label: { IncidentTile(kind: item) }
                             .buttonStyle(PressableStyle())
                     }
@@ -655,7 +659,7 @@ struct MapSettingsSheet: View {
             } header: {
                 Text("Comunidad")
             } footer: {
-                Text("Viene activado: otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras.")
+                Text("Viene desactivado. Si lo activas, otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras.")
             }
         }
         .navigationTitle("Ajustes del mapa")
@@ -843,5 +847,126 @@ struct DriverSheet: View {
         }
         .navigationTitle(driver.nickname)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Más (lo que no se usa manejando)
+
+/// Todo lo secundario del mapa, con botones grandes: voz, tipo de mapa, tráfico, compartir, nota de voz,
+/// gastos, garaje, historial y ajustes.
+struct MapMoreSheet: View {
+    @ObservedObject var recorder: AudioNoteRecorder
+    let show: (String) -> Void
+    let switchTo: (LetsGoMapView.MapSheet) -> Void
+    @ObservedObject private var store = MapStore.shared
+    @ObservedObject private var engine = NavigationEngine.shared
+    @ObservedObject private var cloud = LetsGoCloud.shared
+    @Environment(\.dismiss) private var dismiss
+
+    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 12)]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Voz").font(.headline)
+                    Picker("Voz", selection: $store.voiceMode) {
+                        ForEach(VoiceMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Mapa").font(.headline)
+                    Picker("Tipo de mapa", selection: $store.mapType) {
+                        ForEach(MapType.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Mapa en 3D", isOn: $store.map3D)
+                    Toggle("Tráfico en vivo", isOn: $store.showTraffic)
+                }
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ShareMenu(engine: engine, place: engine.destination) {
+                        tile(engine.liveShareID == nil ? "Compartir" : "En vivo", "square.and.arrow.up", Color(hex: "#1A5CFF"))
+                    }
+                    Button { switchTo(.chat) } label: { tile("Mensaje", "text.bubble.fill", Color(hex: "#5E5CE6")) }
+                    Button { switchTo(.expenses) } label: { tile("Gastos", "wallet.pass.fill", Color(hex: "#34C759")) }
+                    Button { switchTo(.garage) } label: { tile("Garaje", "car.side.fill", Color(hex: "#F23D5C")) }
+                    Button { switchTo(.history) } label: { tile("Mis reportes", "clock.arrow.circlepath", Color(hex: "#FF9F0A")) }
+                    Button { switchTo(.settings) } label: { tile("Ajustes", "gearshape.fill", Color(hex: "#5B6475")) }
+                }
+                .buttonStyle(PressableStyle())
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Nota de voz").font(.headline)
+                    HStack(spacing: 14) {
+                        VoiceNoteButton(recorder: recorder) { file in
+                            guard let file, let location = engine.location else { return }
+                            Task {
+                                do {
+                                    try await cloud.publishAudio(file, at: location.coordinate)
+                                    show(String(localized: "Nota de voz publicada por 1 hora"))
+                                } catch {
+                                    show(error.localizedDescription)
+                                }
+                            }
+                        }
+                        .disabled(!store.acceptedRules || !cloud.isConfigured)
+                        Text("Mantén presionado para grabar. Mejor aún: usa la Radio de conductores o di «Go, habla en la radio».")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .navigationTitle("Más")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func tile(_ title: LocalizedStringKey, _ symbol: String, _ color: Color) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 52, height: 52)
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: 96)
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+// MARK: - Consentimiento para mostrarse a otros conductores
+
+struct ShareConsentSheet: View {
+    @ObservedObject private var store = MapStore.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "person.2.wave.2.fill")
+                .font(.system(size: 44, weight: .semibold))
+                .foregroundStyle(Color(hex: "#1A5CFF"))
+                .padding(.top, 24)
+            Text("¿Quieres que otros conductores te vean?").font(.title3.weight(.bold)).multilineTextAlignment(.center)
+            Text("Verán tu apodo, avatar, vehículo y posición aproximada mientras el mapa esté abierto, para saludarte o ayudarte en la vía. Nunca tu nombre, placa ni correo. Puedes cambiarlo en Ajustes del mapa.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            VStack(spacing: 10) {
+                Button {
+                    store.shareLocation = true
+                    dismiss()
+                } label: {
+                    Text("Sí, mostrarme").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                Button {
+                    store.shareLocation = false
+                    dismiss()
+                } label: {
+                    Text("Ahora no").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 20)
     }
 }

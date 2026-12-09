@@ -233,6 +233,10 @@ final class MapAssistant: ObservableObject {
         let text = GameText.normalize(answer)
         let navigating = engine.routeTarget != nil
 
+        if let message = Self.radioMessage(in: answer) {
+            engine.say(WalkieTalkieStore.shared.talkHandsFree(message: message.isEmpty ? nil : message), .requested)
+            return
+        }
         if let reply = ExpenseAssistant.respond(to: answer, lang) {
             engine.say(reply)
             return
@@ -307,6 +311,18 @@ final class MapAssistant: ObservableObject {
         let query = Self.destinationQuery(from: answer)
         guard !query.isEmpty else { return }
         await showResults(text: query, addAsStop: navigating && wantsStop(text))
+    }
+
+    /// "habla en la radio" → "" (abre el micrófono); "reporta en la radio trancón en la 80" → "trancón en la 80".
+    static func radioMessage(in raw: String) -> String? {
+        let text = GameText.normalize(raw)
+        let triggers = ["habla en la radio", "hablar en la radio", "hablar por la radio", "habla por la radio", "reporta en la radio",
+                        "reportar en la radio", "di en la radio", "dile a la radio", "avisa en la radio", "talk on the radio", "report on the radio"]
+        guard let trigger = triggers.first(where: { text.contains($0) }) else { return nil }
+        let rest = text.components(separatedBy: trigger).dropFirst().joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        let cleaned = rest.hasPrefix("que ") ? String(rest.dropFirst(4)) : rest
+        return cleaned
     }
 
     /// "abre…", "pon la radio", "quiero jugar…", "open…".

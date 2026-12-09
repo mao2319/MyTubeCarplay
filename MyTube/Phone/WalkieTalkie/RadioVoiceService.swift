@@ -15,6 +15,8 @@ struct RadioSignal: Codable, Sendable {
     var alias: String? = nil
     var avatar: String? = nil
     var dur: Double? = nil
+    /// Texto del reporte dicho al asistente.
+    var text: String? = nil
 }
 
 /// Conexión de audio en tiempo real (LiveKit). Una sola por app: la maneja WalkieTalkieStore.

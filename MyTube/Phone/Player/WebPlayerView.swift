@@ -13,6 +13,7 @@ struct WebPlayerView: View {
     @StateObject private var session: WebSession
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
+    @ObservedObject private var driving = DrivingState.shared
 
     init(app: LinkedApp, startURL: URL? = nil, appleMusicURL: URL? = nil) {
         self.app = app
@@ -37,6 +38,13 @@ struct WebPlayerView: View {
                     .allowsHitTesting(false)
             }
 
+            // Carro en movimiento: la imagen se tapa y el audio sigue (seguridad y normas de Apple).
+            if app.isVideo && driving.restrictsTouch {
+                DrivingVideoShield(driving: driving) { dismiss() }
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
+
             controls
                 .opacity(controlsVisible ? 1 : 0)
                 .allowsHitTesting(controlsVisible)
@@ -49,10 +57,12 @@ struct WebPlayerView: View {
                 .accessibilityHidden(controlsVisible)
                 .animation(.easeInOut(duration: 0.25), value: controlsVisible)
         }
+        .animation(.easeInOut(duration: 0.3), value: driving.restrictsTouch)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear {
             OrientationController.lock(.allButUpsideDown) // sigue la rotación del iPhone
+            if app.isVideo { driving.beginWatching() }
             RadioPlayer.shared.pause()
             WebPlayback.shared.didExpand(session)
             session.onUserInteraction = { showControls() }
@@ -61,6 +71,7 @@ struct WebPlayerView: View {
         .onDisappear {
             // Si algo suena, sigue en la barra del inicio.
             session.onUserInteraction = nil
+            if app.isVideo { driving.endWatching() }
             WebPlayback.shared.minimize(session)
             OrientationController.lock(.portrait)
         }

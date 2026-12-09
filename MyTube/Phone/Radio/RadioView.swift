@@ -66,7 +66,7 @@ struct RadioView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Radio")
+        .navigationTitle("Emisoras")
         .searchable(text: $query, prompt: Text("Buscar estación o género"))
         .refreshable { await directory.reload() }
         .task { await directory.loadIfNeeded() }

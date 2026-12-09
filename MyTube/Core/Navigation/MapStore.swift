@@ -55,11 +55,19 @@ final class MapStore: ObservableObject {
         self.directory = base
         profile = Self.read(DriverProfile.self, "profile", in: base) ?? .random
         unit = Self.read(DistanceUnit.self, "unit", in: base) ?? (Locale.current.measurementSystem == .us ? .imperial : .metric)
-        shareLocation = Self.read(Bool.self, "shareLocation", in: base) ?? true
+        // Mostrarse a otros conductores: desactivado por defecto (consentimiento). Una sola vez se apaga para
+        // quienes lo tenían activado de fábrica, y el mapa vuelve a preguntar.
+        let consentAsked = Self.read(Bool.self, "shareConsentV2", in: base) ?? false
+        shareLocation = consentAsked ? (Self.read(Bool.self, "shareLocation", in: base) ?? false) : false
         readCommunity = Self.read(Bool.self, "readCommunity", in: base) ?? true
         autoPlayAudio = Self.read(Bool.self, "autoPlayAudio", in: base) ?? true
         acceptedRules = Self.read(Bool.self, "acceptedRules", in: base) ?? false
-        sharingNoticeShown = Self.read(Bool.self, "sharingNoticeShown", in: base) ?? false
+        sharingNoticeShown = consentAsked ? (Self.read(Bool.self, "sharingNoticeShown", in: base) ?? false) : false
+        if !consentAsked {
+            Self.write(true, "shareConsentV2", in: base)
+            Self.write(false, "shareLocation", in: base)
+            Self.write(false, "sharingNoticeShown", in: base)
+        }
         handsFree = Self.read(Bool.self, "handsFree", in: base) ?? true
         cameraAlerts = Self.read(Bool.self, "cameraAlerts", in: base) ?? true
         trafficLightAlerts = Self.read(Bool.self, "trafficLightAlerts", in: base) ?? false
@@ -158,6 +166,12 @@ final class MapStore: ObservableObject {
             try? data.write(to: url, options: .atomic)
         } else {
             try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private static func write<T: Encodable>(_ value: T, _ name: String, in directory: URL) {
+        if let data = try? JSONEncoder().encode(value) {
+            try? data.write(to: directory.appendingPathComponent("\(name).json"), options: .atomic)
         }
     }
 

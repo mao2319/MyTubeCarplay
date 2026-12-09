@@ -189,7 +189,6 @@
 "Voces instaladas" = "Installed Voices";
 "Descarga más voces en Ajustes › Accesibilidad › Contenido leído › Voces. Las voces de Siri no están disponibles para otras apps." = "Download more voices in Settings › Accessibility › Spoken Content › Voices. Siri voices are not available to other apps.";
 "Mejorada" = "Enhanced";
-"Ahora no" = "Not Now";
 "No se pudo completar" = "Could Not Complete";
 "Todo tu auto en una app: videos, radio, karaoke y juegos de voz." = "Your whole car in one app: videos, radio, karaoke and voice games.";
 "Apps ilimitadas" = "Unlimited Apps";
@@ -414,7 +413,6 @@
 "Desbloquear %lld conductores" = "Unblock %lld drivers";
 "Comunidad" = "Community";
 "Si te muestras, otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras." = "If you show yourself, other drivers see your nickname, avatar, vehicle and approximate position while the map is open. You can hide anytime.";
-"Ajustes del mapa" = "Map settings";
 "Normas de la comunidad" = "Community rules";
 "Seguridad primero" = "Safety first";
 "No escribas ni mires la pantalla mientras conduces. Usa la voz o pide ayuda a un pasajero." = "Don't type or look at the screen while driving. Use your voice or ask a passenger.";
@@ -437,7 +435,6 @@
 "Bloquear a %@" = "Block %@";
 "Conductor bloqueado" = "Driver blocked";
 "Reporte" = "Report";
-"Nota de voz" = "Voice note";
 "Enviar saludo" = "Send a greeting";
 "Saludo enviado" = "Greeting sent";
 "Destinos" = "Destinations";
@@ -578,7 +575,6 @@
 "Ayuda a %@" = "Help %@";
 "Más opciones" = "More options";
 "Reportar mensaje" = "Report message";
-"Mensaje" = "Message";
 "Enviar" = "Send";
 "Peaje %@" = "Toll %@";
 "Con peajes" = "Has tolls";
@@ -766,7 +762,6 @@
 "No se pudo crear el enlace." = "Couldn't create the link.";
 "Enviar enlace otra vez" = "Send link again";
 "Dejar de compartir" = "Stop sharing";
-"En vivo" = "Live";
 "Compartiendo el viaje en vivo" = "Sharing trip live";
 "Revisa la placa: carros como ABC123 y motos como ABC12D." = "Check the plate: cars like ABC123 and motorcycles like ABC12D.";
 "En %@ el pico y placa no aplica a motos." = "In %@ pico y placa doesn't apply to motorcycles.";
@@ -867,3 +862,43 @@
 "Dar estrella" = "Give a star";
 "Estrella enviada" = "Star sent";
 "Abrir Radioteléfono" = "Open Walkie-Talkie";
+
+/* Revisión de UX */
+"Di «Go» y pide lo que necesites" = "Say “Go” and ask for anything";
+"«Go, llévame a casa», «Go, pon la radio», «Go, busca una gasolinera». Manejas con las manos en el volante." = "“Go, take me home”, “Go, play the radio”, “Go, find a gas station”. Keep your hands on the wheel.";
+"Rutas con voz, tráfico en vivo, peajes, pico y placa y reportes de la comunidad. Pide ayuda en la vía con SOS." = "Voice routes, live traffic, tolls, pico y placa and community reports. Ask for roadside help with SOS.";
+"Radio de conductores" = "Drivers' radio";
+"Habla con los conductores de tu ciudad como en un walkie-talkie. Di «Go, habla en la radio» sin tocar la pantalla." = "Talk to drivers in your city like a walkie-talkie. Say “Go, talk on the radio” without touching the screen.";
+"Siguiente" = "Next";
+"Empezar" = "Get started";
+"Saltar" = "Skip";
+"Sin pagos para empezar. Puedes probar la versión completa más adelante." = "No payment to start. You can try the full version later.";
+"Video disponible al detenerte" = "Video available when you stop";
+"Por tu seguridad, mientras el carro se mueve solo suena el audio." = "For your safety, only audio plays while the car is moving.";
+"Soy pasajero" = "I'm a passenger";
+"Seguir con audio" = "Keep audio";
+"¿Vas de pasajero?" = "Are you a passenger?";
+"Sí, no voy conduciendo" = "Yes, I'm not driving";
+"Confirma que no eres quien maneja. Mirar video al conducir es peligroso y está prohibido." = "Confirm you're not the driver. Watching video while driving is dangerous and prohibited.";
+"El carro está en movimiento. Los juegos con pantalla son para pasajeros; quien maneja puede jugar solo con la voz desde el asistente «Go»." = "The car is moving. On-screen games are for passengers; the driver can play by voice only with the “Go” assistant.";
+"SOS" = "SOS";
+"Más" = "More";
+"Mensaje" = "Message";
+"Mis reportes" = "My reports";
+"Ajustes" = "Settings";
+"En vivo" = "Live";
+"Nota de voz" = "Voice note";
+"Mantén presionado para grabar. Mejor aún: usa la Radio de conductores o di «Go, habla en la radio»." = "Press and hold to record. Better: use the drivers' radio or say “Go, talk on the radio”.";
+"¿Quieres que otros conductores te vean?" = "Do you want other drivers to see you?";
+"Verán tu apodo, avatar, vehículo y posición aproximada mientras el mapa esté abierto, para saludarte o ayudarte en la vía. Nunca tu nombre, placa ni correo. Puedes cambiarlo en Ajustes del mapa." = "They'll see your nickname, avatar, vehicle and approximate position while the map is open, to greet or help you on the road. Never your name, plate or email. You can change it in Map settings.";
+"Sí, mostrarme" = "Yes, show me";
+"Ahora no" = "Not now";
+"Viene desactivado. Si lo activas, otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras." = "Off by default. If you turn it on, other drivers see your nickname, avatar, vehicle and approximate position while the map is open. You can hide anytime.";
+"Riesgo de seguridad" = "Safety risk";
+"Zona insegura" = "Unsafe area";
+"Robo reciente" = "Recent robbery";
+"Adivina la emisora" = "Guess the station";
+"Emisoras" = "Stations";
+"Emisoras en vivo" = "Live stations";
+"Ajustes del mapa" = "Map settings";
+"Garaje y conductor" = "Garage and driver";

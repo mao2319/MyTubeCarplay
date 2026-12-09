@@ -19,11 +19,11 @@ enum LaunchTarget: Equatable, Hashable {
     var title: String {
         switch self {
         case .app(let id): AppCatalogStore.shared.apps.first { $0.id == id }?.displayName ?? "App"
-        case .radio: String(localized: "Radio en vivo")
+        case .radio: String(localized: "Emisoras")
         case .karaoke: GameKind.karaoke.title
         case .game(let kind): kind.title
         case .map: String(localized: "Lets Go Maps")
-        case .radioPhone: String(localized: "Radioteléfono")
+        case .radioPhone: String(localized: "Radio de conductores")
         case .service(let service): service.title
         case .utility(let kind): kind.title
         }
@@ -117,10 +117,10 @@ enum LaunchCommand {
             let base = host.split(separator: ".").first.map(String.init) ?? host
             candidates.append((.app(app.id), [app.displayName, base] + Array(app.names.values)))
         }
-        candidates.append((.radio, ["radio", "radio en vivo", "emisoras", "estaciones", "live radio", "stations"]))
+        candidates.append((.radio, ["radio", "radio en vivo", "emisoras", "emisora", "estaciones", "live radio", "stations"]))
         candidates.append((.karaoke, GameKind.karaoke.aliases + [GameKind.karaoke.title]))
         candidates.append((.map, ["mapa", "mapas", "lets go map", "lets go maps", "navegacion", "navegar", "navegador", "gps", "map", "maps", "navigation"]))
-        candidates.append((.radioPhone, ["radiotelefono", "radio telefono", "walkie talkie", "walkie", "walki", "radio de conductores",
+        candidates.append((.radioPhone, ["radiotelefono", "radio telefono", "walkie talkie", "walkie", "walki", "radio de conductores", "radio conductores",
                                          "hablar con conductores", "radio de la ciudad", "push to talk"]))
         for kind in UtilityKind.allCases {
             candidates.append((.utility(kind), kind.aliases))

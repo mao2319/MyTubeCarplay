@@ -282,7 +282,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .closure: String(localized: "Vía cerrada")
         case .roadside: String(localized: "Ayuda en la vía")
         case .help: String(localized: "Necesita ayuda")
-        case .suspicious: String(localized: "Persona sospechosa")
+        case .suspicious: String(localized: "Riesgo de seguridad")
         case .trafficLight: String(localized: "Semáforo")
         }
     }
@@ -298,7 +298,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .closure: "xmark.octagon.fill"
         case .roadside: "wrench.and.screwdriver.fill"
         case .help: "sos"
-        case .suspicious: "person.fill.questionmark"
+        case .suspicious: "shield.lefthalf.filled.trianglebadge.exclamationmark"
         case .trafficLight: "light.beacon.max.fill"
         }
     }
@@ -314,7 +314,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .closure: "#D7261E"
         case .roadside: "#34C759"
         case .help: "#FF3B30"
-        case .suspicious: "#1C1C1E"
+        case .suspicious: "#8E44AD"
         case .trafficLight: "#FF9F0A"
         }
     }
@@ -336,8 +336,9 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .help: [("flatTire", String(localized: "Estoy pinchado")), ("stranded", String(localized: "Estoy varado")), ("battery", String(localized: "Sin batería")),
                      ("noStart", String(localized: "No prende")), ("noFuel", String(localized: "Sin gasolina")), ("overheated", String(localized: "Recalentado")),
                      ("medical", String(localized: "Emergencia médica")), ("other", String(localized: "Otra ayuda"))]
-        case .suspicious: [("person", String(localized: "Persona sospechosa")), ("robbery", String(localized: "Robo en la zona")),
-                           ("motorbike", String(localized: "Moto sospechosa")), ("trafficLightRobbery", String(localized: "Atracos en semáforo"))]
+        // Sin describir personas (evita señalamientos): solo el riesgo y el lugar.
+        case .suspicious: [("person", String(localized: "Zona insegura")), ("robbery", String(localized: "Robo reciente")),
+                           ("trafficLightRobbery", String(localized: "Atracos en semáforo"))]
         case .trafficLight: [("off", String(localized: "Apagado")), ("blinking", String(localized: "Intermitente")), ("broken", String(localized: "Dañado"))]
         }
     }

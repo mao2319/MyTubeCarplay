@@ -86,7 +86,16 @@ struct SettingsView: View {
                     Text("Efecto de luz animada, como el de Siri, alrededor del video.")
                 }
 
-                Section("Radio") {
+                Section("Lets Go Maps") {
+                    NavigationLink { MapSettingsSheet() } label: {
+                        SettingsRow(title: "Ajustes del mapa", systemImage: "map.fill", tint: Color(hex: "#1A5CFF"))
+                    }
+                    NavigationLink { GarageSheet() } label: {
+                        SettingsRow(title: "Garaje y conductor", systemImage: "car.side.fill", tint: Color(hex: "#F23D5C"))
+                    }
+                }
+
+                Section("Emisoras") {
                     NavigationLink {
                         RadioLocationView()
                     } label: {

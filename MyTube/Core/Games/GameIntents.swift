@@ -14,7 +14,7 @@ extension GameKind: AppEnum {
             .hangman: DisplayRepresentation(title: "Ahorcado"),
             .song: DisplayRepresentation(title: "Adivina la canción"),
             .film: DisplayRepresentation(title: "Adivina la película"),
-            .radio: DisplayRepresentation(title: "Adivina la radio"),
+            .radio: DisplayRepresentation(title: "Adivina la emisora"),
             .animals: DisplayRepresentation(title: "Detective de animales"),
             .ispy: DisplayRepresentation(title: "Veo veo"),
             .boom: DisplayRepresentation(title: "Boom"),

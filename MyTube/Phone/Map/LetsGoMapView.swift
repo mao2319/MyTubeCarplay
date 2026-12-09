@@ -39,7 +39,7 @@ struct LetsGoMapView: View {
     @Namespace private var mapScope
 
     enum MapSheet: Identifiable {
-        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history
+        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history, more, shareConsent
         case pin(MapPin), driver(NearbyDriver), helpChat(MapPin)
         var id: String {
             switch self {
@@ -75,9 +75,13 @@ struct LetsGoMapView: View {
             CommunityAnnouncer.shared.attach()
             cloud.start()
             RoadFeatures.shared.start()
-            if store.shareLocation && !store.sharingNoticeShown {
+            // Ubicación compartida: apagada por defecto; se pregunta una vez con su explicación.
+            if !store.shareLocation && !store.sharingNoticeShown && !isCar {
                 store.sharingNoticeShown = true
-                engine.showBanner(String(localized: "Otros conductores te ven como \(store.profile.nickname). Puedes ocultarte en Ajustes del mapa."))
+                Task {
+                    try? await Task.sleep(for: .seconds(2.5))
+                    if sheet == nil { sheet = .shareConsent }
+                }
             }
             Task {
                 try? await Task.sleep(for: .seconds(1))
@@ -110,7 +114,8 @@ struct LetsGoMapView: View {
             if usesMicrophone { assistant.stopHandsFree() } else if !isCar { assistant.startHandsFree() }
         }
         .sheet(item: $sheet) { sheet in
-            MapSheetContent(sheet: sheet, recorder: recorder, show: { message in show(message) }, open: { pin in openFromHistory(pin) })
+            MapSheetContent(sheet: sheet, recorder: recorder, show: { message in show(message) }, open: { pin in openFromHistory(pin) },
+                            switchTo: { next in switchSheet(to: next) })
                 .presentationDetents(detents(for: sheet))
                 .presentationDragIndicator(.visible)
         }
@@ -118,7 +123,7 @@ struct LetsGoMapView: View {
 
     private func detents(for sheet: MapSheet) -> Set<PresentationDetent> {
         switch sheet {
-        case .pin, .driver, .chat: [.medium]
+        case .pin, .driver, .chat, .shareConsent: [.medium]
         case .garage, .places, .search, .settings, .help, .helpChat, .expenses, .history, .calendar: [.large]
         default: [.medium, .large]
         }
@@ -454,8 +459,8 @@ struct LetsGoMapView: View {
                     .accessibilityLabel(Text("Cerrar"))
             }
             ViewThatFits(in: .horizontal) {
-                headerInfo(time: true, weather: true)
-                headerInfo(time: true, weather: false)
+                // Sin hora: ya está en la barra del iPhone.
+                headerInfo(time: false, weather: true)
                 headerInfo(time: false, weather: false)
             }
             Spacer(minLength: 0)
@@ -520,47 +525,44 @@ struct LetsGoMapView: View {
         Image(systemName: name).font(.system(size: 19, weight: .semibold)).foregroundStyle(color)
     }
 
+    /// Solo lo que se usa manejando (como Waze): SOS, reportar, radio y «Más». El resto va en la hoja «Más».
     private var sideContent: some View {
-        VStack(spacing: 3) {
-            MapLabeledButton(title: "Ayuda") { openHelp() } icon: { HelpIcon(size: 30) }
-            voiceMenu
-            mapTypeMenu
-            MapLabeledButton(title: "Tráfico") {
-                store.showTraffic.toggle()
-                show(store.showTraffic ? String(localized: "Tráfico en vivo activado") : String(localized: "Tráfico en vivo desactivado"))
-            } icon: { sideSymbol("car.2.fill", store.showTraffic ? Color(hex: "#34C759") : .secondary) }
-            MapLabeledButton(title: "Reportar") { requireRules(.report) } icon: {
-                Image(systemName: "plus")
-                    .font(.system(size: 17, weight: .black))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Color(hex: "#FF9F0A").gradient, in: Circle())
-            }
-            ShareMenu(engine: engine, place: engine.destination) {
-                MapButtonLabel(title: "Compartir") {
-                    sideSymbol(engine.liveShareID == nil ? "square.and.arrow.up" : "location.fill.viewfinder",
-                               engine.liveShareID == nil ? Color(hex: "#1A5CFF") : Color(hex: "#FF3B30"))
-                }
-            }
+        VStack(spacing: 4) {
+            MapLabeledButton(title: "SOS") { openHelp() } icon: { railIcon("sos", Color(hex: "#FF3B30")) }
+            MapLabeledButton(title: "Reportar") { requireRules(.report) } icon: { railIcon("plus", Color(hex: "#FF9F0A")) }
             MapLabeledButton(title: "Radio") { showRadio = true } icon: {
-                Image("radio-walkie").resizable().scaledToFit().padding(2)
-                    .frame(width: 30, height: 30)
-                    .background(RadioPalette.green.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                railIcon("dot.radiowaves.left.and.right", RadioPalette.green)
                     .overlay(alignment: .topTrailing) {
                         if radio.isLive {
-                            Circle().fill(Color(hex: "#FF3B30")).frame(width: 9, height: 9)
+                            Circle().fill(Color(hex: "#FF3B30")).frame(width: 10, height: 10)
                                 .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                                 .offset(x: 3, y: -3)
                         }
                     }
             }
-            MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 30) }
-            MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { sideSymbol("car.side.fill", Color(hex: "#F23D5C")) }
-            voiceNote
+            MapLabeledButton(title: "Más") { sheet = .more } icon: {
+                railIcon("ellipsis", Color(hex: "#5B6475"))
+                    .overlay(alignment: .topTrailing) {
+                        // Compartiendo en vivo: se recuerda con un punto.
+                        if engine.liveShareID != nil {
+                            Circle().fill(Color(hex: "#1A5CFF")).frame(width: 10, height: 10)
+                                .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                                .offset(x: 3, y: -3)
+                        }
+                    }
+            }
         }
-        .padding(.top, 8)
-        .padding(.bottom, 14)
+        .padding(.vertical, 10)
         .padding(.horizontal, 6)
+    }
+
+    /// Icono de la barra lateral: un solo estilo (círculo de color con símbolo blanco).
+    private func railIcon(_ symbol: String, _ color: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 34, height: 34)
+            .background(color.gradient, in: Circle())
     }
 
     /// Qué dice la voz (como Waze).
@@ -672,6 +674,15 @@ struct LetsGoMapView: View {
             return
         }
         sheet = store.acceptedRules ? next : .rules
+    }
+
+    /// Desde «Más» se abre otra hoja: se cierra la actual y se abre la nueva.
+    private func switchSheet(to next: MapSheet) {
+        sheet = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            if case .report = next { requireRules(.report) } else { sheet = next }
+        }
     }
 
     private func show(_ message: String) {

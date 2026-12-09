@@ -125,7 +125,6 @@ struct PushToTalkButton: View {
             .onChanged { value in
                 if startPoint == nil {
                     startPoint = value.startLocation
-                    if radio.ptt == .error { return }
                     radio.pressBegan()
                     guard radio.ptt == .pressing else { return }
                     holdTask = Task {

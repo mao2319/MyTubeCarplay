@@ -139,6 +139,19 @@ enum VoiceReportCategory: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Categoría a partir de lo dicho ("trancón en la 80" → tráfico). nil si no se reconoce.
+    static func infer(from text: String) -> VoiceReportCategory? {
+        let t = " " + GameText.normalize(text) + " "
+        let table: [(VoiceReportCategory, [String])] = [
+            (.accident, ["choque", "accidente", "estrellad", "volcad", "atropell", "crash", "accident"]),
+            (.blocked, ["bloquead", "bloqueo", "manifestacion", "protesta", "paro", "blocked"]),
+            (.closure, ["cierre", "cerrad", "obra", "desvio", "closed", "closure", "roadwork"]),
+            (.hazard, ["hueco", "peligro", "derrumbe", "aceite", "inundad", "animal", "objeto", "hazard", "pothole"]),
+            (.traffic, ["trancon", "tranco", "trafico", "congest", "lento", "pesado", "detenido", "traffic", "jam"]),
+        ]
+        return table.first { entry in entry.1.contains { t.contains($0) } }?.0
+    }
+
     var color: Color {
         switch self {
         case .traffic: RadioPalette.orange

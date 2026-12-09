@@ -237,7 +237,7 @@ struct CityHeader: View {
                     .frame(width: 44, height: 44)
                     .background(RadioPalette.green.gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Radioteléfono").font(.title3.weight(.heavy))
+                    Text("Radio de conductores").font(.title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.8)
                     Text("Lets Go MyCar · Walkie-Talkie").font(.caption.weight(.semibold)).foregroundStyle(RadioPalette.muted)
                 }
                 Spacer(minLength: 4)
@@ -499,7 +499,7 @@ struct WalkieTalkieCard: View {
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text("Radioteléfono").font(.headline).foregroundStyle(.primary)
+                    Text("Radio de conductores").font(.headline).foregroundStyle(.primary)
                     Text("NUEVO").font(.caption2.weight(.heavy)).foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(RadioPalette.green, in: Capsule())
