@@ -69,7 +69,10 @@ struct PushToTalkButton: View {
     }
 
     private var caption: String {
-        if !radio.started { return String(localized: "Radio desconectada · actívala arriba") }
+        radio.started ? stateCaption : String(localized: "Radio desconectada · actívala arriba")
+    }
+
+    private var stateCaption: String {
         switch radio.ptt {
         case .idle: String(localized: "Mantén presionado para hablar")
         case .pressing: String(localized: "Sigue presionando…")
