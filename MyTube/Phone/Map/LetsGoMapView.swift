@@ -525,7 +525,8 @@ struct LetsGoMapView: View {
         Image(systemName: name).font(.system(size: 19, weight: .semibold)).foregroundStyle(color)
     }
 
-    /// Solo lo que se usa manejando (como Waze): SOS, reportar, radio y «Más». El resto va en la hoja «Más».
+    /// Barra lateral: SOS, reportar, radio, compartir, gastos, garaje, reporte de voz y «Más» (voz, mapa, tráfico,
+    /// mensaje, mis reportes y ajustes). Un solo estilo de icono; si no cabe, se desplaza.
     private var sideContent: some View {
         VStack(spacing: 4) {
             MapLabeledButton(title: "SOS") { openHelp() } icon: { railIcon("sos", Color(hex: "#FF3B30")) }
@@ -540,20 +541,46 @@ struct LetsGoMapView: View {
                         }
                     }
             }
-            MapLabeledButton(title: "Más") { sheet = .more } icon: {
-                railIcon("ellipsis", Color(hex: "#5B6475"))
-                    .overlay(alignment: .topTrailing) {
-                        // Compartiendo en vivo: se recuerda con un punto.
-                        if engine.liveShareID != nil {
-                            Circle().fill(Color(hex: "#1A5CFF")).frame(width: 10, height: 10)
-                                .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
-                                .offset(x: 3, y: -3)
-                        }
-                    }
+            ShareMenu(engine: engine, place: engine.destination) {
+                MapButtonLabel(title: engine.liveShareID == nil ? "Compartir" : "En vivo") {
+                    railIcon(engine.liveShareID == nil ? "square.and.arrow.up" : "location.fill.viewfinder",
+                             engine.liveShareID == nil ? Color(hex: "#1A5CFF") : Color(hex: "#FF3B30"))
+                }
             }
+            MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { railIcon("wallet.pass.fill", Color(hex: "#34C759")) }
+            MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { railIcon("car.side.fill", Color(hex: "#F23D5C")) }
+            voiceReport
+            MapLabeledButton(title: "Más") { sheet = .more } icon: { railIcon("ellipsis", Color(hex: "#5B6475")) }
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
+    }
+
+    /// Nota de voz a la comunidad: mantener presionado para grabar (se publica donde estás por 1 hora).
+    private var voiceReport: some View {
+        VStack(spacing: 1) {
+            VoiceNoteButton(recorder: recorder) { file in
+                guard let file, let location = engine.location else { return }
+                Task {
+                    do {
+                        try await cloud.publishAudio(file, at: location.coordinate)
+                        show(String(localized: "Nota de voz publicada por 1 hora"))
+                    } catch {
+                        show(error.localizedDescription)
+                    }
+                }
+            }
+            .frame(height: 34)
+            .disabled(!store.acceptedRules || !cloud.isConfigured)
+            Text("Reporte voz")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(width: 64, height: 58)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Mantén presionado para grabar un reporte de voz"))
     }
 
     /// Icono de la barra lateral: un solo estilo (círculo de color con símbolo blanco).
@@ -1164,10 +1191,11 @@ struct VoiceNoteButton: View {
 
     var body: some View {
         ZStack {
+            // Mismo estilo que la barra lateral: círculo de color con símbolo blanco; al grabar crece y se pone rojo.
             Circle()
-                .fill(recorder.isRecording ? Color(hex: "#FF453A") : Color(.systemBackground).opacity(0.001))
+                .fill(recorder.isRecording ? AnyShapeStyle(Color(hex: "#FF453A")) : AnyShapeStyle(Color(hex: "#BF5AF2").gradient))
                 .contentShape(Circle())
-                .frame(width: recorder.isRecording ? 60 : 44, height: recorder.isRecording ? 60 : 44)
+                .frame(width: recorder.isRecording ? 60 : 34, height: recorder.isRecording ? 60 : 34)
             if recorder.isRecording {
                 Circle()
                     .trim(from: 0, to: recorder.elapsed / AudioNoteRecorder.maxSeconds)
@@ -1176,8 +1204,8 @@ struct VoiceNoteButton: View {
                     .frame(width: 54, height: 54)
             }
             Image(systemName: "mic.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(recorder.isRecording ? .white : Color(hex: "#BF5AF2"))
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
         }
         .opacity(isEnabled ? 1 : 0.4)
         .gesture(

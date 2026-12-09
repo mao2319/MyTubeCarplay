@@ -852,8 +852,7 @@ struct DriverSheet: View {
 
 // MARK: - Más (lo que no se usa manejando)
 
-/// Todo lo secundario del mapa, con botones grandes: voz, tipo de mapa, tráfico, compartir, nota de voz,
-/// gastos, garaje, historial y ajustes.
+/// Lo secundario del mapa, con botones grandes: voz, tipo de mapa, 3D, tráfico, mensaje, mis reportes y ajustes.
 struct MapMoreSheet: View {
     @ObservedObject var recorder: AudioNoteRecorder
     let show: (String) -> Void
@@ -885,35 +884,11 @@ struct MapMoreSheet: View {
                     Toggle("Tráfico en vivo", isOn: $store.showTraffic)
                 }
                 LazyVGrid(columns: columns, spacing: 12) {
-                    ShareMenu(engine: engine, place: engine.destination) {
-                        tile(engine.liveShareID == nil ? "Compartir" : "En vivo", "square.and.arrow.up", Color(hex: "#1A5CFF"))
-                    }
                     Button { switchTo(.chat) } label: { tile("Mensaje", "text.bubble.fill", Color(hex: "#5E5CE6")) }
-                    Button { switchTo(.expenses) } label: { tile("Gastos", "wallet.pass.fill", Color(hex: "#34C759")) }
-                    Button { switchTo(.garage) } label: { tile("Garaje", "car.side.fill", Color(hex: "#F23D5C")) }
                     Button { switchTo(.history) } label: { tile("Mis reportes", "clock.arrow.circlepath", Color(hex: "#FF9F0A")) }
                     Button { switchTo(.settings) } label: { tile("Ajustes", "gearshape.fill", Color(hex: "#5B6475")) }
                 }
                 .buttonStyle(PressableStyle())
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Nota de voz").font(.headline)
-                    HStack(spacing: 14) {
-                        VoiceNoteButton(recorder: recorder) { file in
-                            guard let file, let location = engine.location else { return }
-                            Task {
-                                do {
-                                    try await cloud.publishAudio(file, at: location.coordinate)
-                                    show(String(localized: "Nota de voz publicada por 1 hora"))
-                                } catch {
-                                    show(error.localizedDescription)
-                                }
-                            }
-                        }
-                        .disabled(!store.acceptedRules || !cloud.isConfigured)
-                        Text("Mantén presionado para grabar. Mejor aún: usa la Radio de conductores o di «Go, habla en la radio».")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
             }
             .padding(20)
         }

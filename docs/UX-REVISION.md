@@ -16,7 +16,7 @@ Revisión crítica de toda la app (inicio, Lets Go Maps, Radio de conductores, e
 | # | Hallazgo | Aplicado |
 |---|---|---|
 | 7 | Tres «radios» | **Emisoras** (radio en vivo), **Radio de conductores** (walkie-talkie), juego **Adivina la emisora**. La voz entiende los nombres viejos. |
-| 8 | ~20 controles en el mapa | Barra lateral de 10 a 4: **SOS, Reportar, Radio, Más**. «Más» (hoja con botones grandes): voz, tipo de mapa, 3D, tráfico, compartir, mensaje, gastos, garaje, mis reportes, ajustes y nota de voz. |
+| 8 | ~20 controles en el mapa | Barra lateral (a pedido): **SOS, Reportar, Radio, Compartir, Gastos, Garaje, Reporte de voz y Más**, todos con el mismo estilo. «Más»: voz, tipo de mapa, 3D, tráfico, mensaje, mis reportes y ajustes. |
 | 9 | Hora repetida | Fuera de la cabecera del mapa (queda el día y el clima). |
 | 10 | Inicio largo | Orden: Navegación (mapa y radio de conductores) → Emisoras → Apps → Utilidades → Karaoke → Juegos. |
 | 11 | Dos pantallas de ajustes | Ajustes de la app incluye «Ajustes del mapa» y «Garaje y conductor». |
