@@ -69,6 +69,7 @@ struct PushToTalkButton: View {
     }
 
     private var caption: String {
+        if !radio.started { return String(localized: "Radio desconectada · actívala arriba") }
         switch radio.ptt {
         case .idle: String(localized: "Mantén presionado para hablar")
         case .pressing: String(localized: "Sigue presionando…")
@@ -123,6 +124,7 @@ struct PushToTalkButton: View {
     private var press: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
+                guard radio.started else { return }
                 if startPoint == nil {
                     startPoint = value.startLocation
                     radio.pressBegan()

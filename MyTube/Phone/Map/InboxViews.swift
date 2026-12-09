@@ -255,7 +255,8 @@ struct InboxButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "tray.fill")
+            Image(systemName: cloud.unseenCount > 0 ? "bell.badge.fill" : "bell.fill")
+                .symbolRenderingMode(cloud.unseenCount > 0 ? .multicolor : .monochrome)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Color.primary)
                 .frame(width: 44, height: 44)

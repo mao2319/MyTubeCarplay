@@ -902,3 +902,16 @@ final class InboxDecodingTests: XCTestCase {
         XCTAssertEqual(try decoder.decode([LetsGoCloud.ReceivedStar].self, from: Data(star.utf8)).first?.from_name, "Puma")
     }
 }
+
+final class PublishThrottleTests: XCTestCase {
+    func testPositionIsWrittenOnlyWhenMovedOrAfter45s() {
+        let t0 = Date()
+        let a = CLLocation(latitude: 4.6, longitude: -74.08)
+        XCTAssertTrue(LetsGoCloud.shouldPublish(from: nil, to: a, now: t0))
+        let near = CLLocation(latitude: 4.60010, longitude: -74.08)   // ~11 m
+        XCTAssertFalse(LetsGoCloud.shouldPublish(from: (a, t0), to: near, now: t0.addingTimeInterval(10)))
+        let far = CLLocation(latitude: 4.6005, longitude: -74.08)     // ~55 m
+        XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: far, now: t0.addingTimeInterval(10)))
+        XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: near, now: t0.addingTimeInterval(46)))
+    }
+}

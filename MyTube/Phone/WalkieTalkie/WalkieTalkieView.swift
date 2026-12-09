@@ -16,7 +16,6 @@ struct WalkieTalkieView: View {
     @State private var sheet: Sheet?
     @State private var showMaps = false
     @State private var toast: String?
-    @State private var confirmLeave = false
 
     enum Sheet: String, Identifiable {
         case drivers, city, privacy
@@ -30,7 +29,7 @@ struct WalkieTalkieView: View {
                 RadioPalette.graphite.ignoresSafeArea()
                 VStack(spacing: 12) {
                     CityHeader(radio: radio, close: { dismiss() }, openMaps: allowsMaps ? { showMaps = true } : nil,
-                               openCity: { sheet = .city }, openPrivacy: { sheet = .privacy }, leave: { confirmLeave = true })
+                               openCity: { sheet = .city }, openPrivacy: { sheet = .privacy })
                     SpeakerIndicator(radio: radio)
                     if radio.micDenied {
                         Label("Activa el micrófono en Ajustes para hablar en la radio.", systemImage: "mic.slash.fill")
@@ -71,7 +70,8 @@ struct WalkieTalkieView: View {
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .onAppear {
-            radio.start()
+            // Desde el mapa («Entrar a la radio») siempre conecta; desde el inicio respeta el interruptor.
+            if !allowsMaps || !UserDefaults.standard.bool(forKey: "radio.switchedOff") { radio.start() }
             centerOnRoom(animated: false)
         }
         .onChange(of: radio.city) { _, _ in centerOnRoom(animated: true) }
@@ -85,15 +85,6 @@ struct WalkieTalkieView: View {
             case .city: CitySelector(radio: radio)
             case .privacy: RadioPrivacySheet(radio: radio)
             }
-        }
-        .confirmationDialog("¿Salir de la sala de \(radio.city.name)?", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("Salir de la sala", role: .destructive) {
-                radio.leave()
-                dismiss()
-            }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Dejarás de escuchar a los conductores. Si solo cierras esta pantalla, sigues conectado y puedes hablar desde el mapa.")
         }
         // La sesión de radio sigue viva: Lets Go Maps se abre encima sin cerrarla.
         .fullScreenCover(isPresented: $showMaps) { LetsGoMapView() }
@@ -243,7 +234,6 @@ struct CityHeader: View {
     let openMaps: (() -> Void)?
     let openCity: () -> Void
     let openPrivacy: () -> Void
-    var leave: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 10) {
@@ -259,15 +249,7 @@ struct CityHeader: View {
                 }
                 Spacer(minLength: 4)
                 roundButton("lock.shield", label: "Privacidad", action: openPrivacy)
-                Button(action: leave) {
-                    Label("Salir", systemImage: "rectangle.portrait.and.arrow.right")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(RadioPalette.red)
-                        .padding(.horizontal, 10).frame(height: 38)
-                        .background(RadioPalette.red.opacity(0.16), in: Capsule())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(Text("Salir de la sala"))
+
                 if let openMaps {
                     Button(action: openMaps) {
                         MapAppIcon(size: 38)
@@ -297,16 +279,18 @@ struct CityHeader: View {
                         .accessibilityLabel(Text("Modo demostración: conductores simulados"))
                 }
                 Spacer(minLength: 0)
-                Button { radio.simulateReconnect() } label: {
+                // Conectado / desconectado de la sala (reemplaza «Salir»).
+                Toggle(isOn: Binding(get: { radio.started }, set: { on in if on { radio.start() } else { radio.leave() } })) {
                     HStack(spacing: 6) {
-                        Circle().fill(radio.connection.color).frame(width: 9, height: 9)
-                        Text(radio.connection.title).font(.caption.weight(.bold)).lineLimit(1)
+                        Circle().fill(radio.started ? radio.connection.color : RadioPalette.muted).frame(width: 9, height: 9)
+                        Text(radio.started ? radio.connection.title : String(localized: "Desconectado"))
+                            .font(.caption.weight(.bold)).lineLimit(1).fixedSize()
                     }
-                    .padding(.horizontal, 10).frame(height: 30)
-                    .background(radio.connection.color.opacity(0.16), in: Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Estado: \(radio.connection.title)"))
+                .toggleStyle(.switch)
+                .tint(RadioPalette.green)
+                .fixedSize()
+                .accessibilityLabel(Text(radio.started ? "Radio conectada" : "Radio desconectada"))
             }
         }
     }

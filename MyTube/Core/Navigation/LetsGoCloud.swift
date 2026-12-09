@@ -270,7 +270,18 @@ final class LetsGoCloud: ObservableObject {
 
     // MARK: - Mi vehículo y los demás
 
+    private var lastPublished: (location: CLLocation, at: Date)?
+
+    /// Se escribe la posición solo si el conductor se movió 40 m o pasaron 45 s (una fila por conductor que se
+    /// actualiza, no un historial): así la base no se satura aunque haya muchos conductores.
+    nonisolated static func shouldPublish(from last: (location: CLLocation, at: Date)?, to location: CLLocation, now: Date = Date()) -> Bool {
+        guard let last else { return true }
+        return location.distance(from: last.location) >= 40 || now.timeIntervalSince(last.at) >= 45
+    }
+
     private func publishPosition(_ location: CLLocation) async throws {
+        guard Self.shouldPublish(from: lastPublished, to: location) else { return }
+        lastPublished = (location, Date())
         let profile = MapStore.shared.profile
         let row: [String: Any] = [
             "nickname": profile.nickname, "avatar": profile.avatar, "vehicle": profile.vehicle.rawValue, "color": profile.colorHex,
@@ -285,6 +296,7 @@ final class LetsGoCloud: ObservableObject {
 
     /// Deja de mostrarse a los demás.
     func hideMe() async {
+        lastPublished = nil
         _ = try? await rest("rest/v1/letsgo_drivers", method: "PATCH", query: [URLQueryItem(name: "id", value: "eq.\(userId?.uuidString ?? "")")],
                             body: try? JSONSerialization.data(withJSONObject: ["sharing": false]), prefer: "return=minimal")
     }

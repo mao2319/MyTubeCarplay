@@ -474,9 +474,13 @@ struct LetsGoMapView: View {
                         following = true
                         follow()
                     } label: {
+                        // Igual que la brújula de Apple: círculo claro de 40 pt con sombra suave.
                         Image(systemName: "location.north.line.fill")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color(hex: "#1A5CFF"))
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Color(.systemBackground)))
+                            .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
                     }

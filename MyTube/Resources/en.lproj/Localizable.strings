@@ -947,3 +947,7 @@
 "Salir" = "Leave";
 "Enviar mensaje" = "Send message";
 "Toca un conductor para escribirle. Solo se muestran el apodo, el avatar y el tipo de vehículo. Desliza a la izquierda para bloquear o reportar." = "Tap a driver to message them. Only nickname, avatar and vehicle type are shown. Swipe left to block or report.";
+"Desconectado" = "Disconnected";
+"Radio conectada" = "Radio connected";
+"Radio desconectada" = "Radio disconnected";
+"Radio desconectada · actívala arriba" = "Radio off · turn it on above";

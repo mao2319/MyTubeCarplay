@@ -49,7 +49,8 @@ final class WalkieTalkieStore: ObservableObject {
     private var myFloorStart: Double = 0
     private var timers: Set<AnyCancellable> = []
     private var cityCandidate: (city: RadioCity, count: Int)?
-    private var started = false
+    /// La radio está encendida (interruptor de la cabecera). Apagada no escucha ni transmite.
+    @Published private(set) var started = false
 
     private init() {
         sharesLocation = UserDefaults.standard.bool(forKey: "radio.sharesLocation")
@@ -66,6 +67,7 @@ final class WalkieTalkieStore: ObservableObject {
 
     /// Se llama al abrir el módulo. Si ya estaba conectada, no hace nada (una sola sesión).
     func start() {
+        UserDefaults.standard.set(false, forKey: "radio.switchedOff")
         guard !started else { return }
         started = true
         SelfMessageRecorder.clearOld()
@@ -165,6 +167,7 @@ final class WalkieTalkieStore: ObservableObject {
 
     /// Salir de la sala: se desconecta la voz y deja de aparecer en el mapa. Al volver a abrirla se entra de nuevo.
     func leave() {
+        UserDefaults.standard.set(true, forKey: "radio.switchedOff")
         guard started else { return }
         if ptt == .transmitting { pressEnded(cancelled: true) }
         timers.removeAll()
