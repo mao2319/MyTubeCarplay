@@ -190,6 +190,8 @@ struct VoiceReport: Identifiable, Hashable {
     var verification: ReportVerification = .unverified
     var confirmedByMe = false
     var duration: TimeInterval = 6
+    /// Mi propio mensaje grabado en este iPhone (para escucharlo). Nunca se sube.
+    var localAudio: URL? = nil
 
     static func == (a: VoiceReport, b: VoiceReport) -> Bool {
         a.id == b.id && a.category == b.category && a.verification == b.verification && a.confirmedByMe == b.confirmedByMe

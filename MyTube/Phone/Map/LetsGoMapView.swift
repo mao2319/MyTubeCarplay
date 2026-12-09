@@ -384,24 +384,19 @@ struct LetsGoMapView: View {
             Spacer()
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
-                    if !following, !isCar {
-                        Button {
-                            following = true
-                            follow()
-                        } label: {
-                            Label("Centrar", systemImage: "location.north.line.fill")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(Color.primary)
-                                .padding(.horizontal, 14)
-                                .frame(height: 42)
-                                .liquidGlass(in: Capsule())
+                    // Radio de conductores, encima del velocímetro: conectada es el micrófono (mantener para hablar);
+                    // si no, un botón que la abre.
+                    if !isCar, !assistant.isActive {
+                        if radio.isLive {
+                            RadioMicButton(radio: radio) { showRadio = true }
+                                .transition(.scale.combined(with: .opacity))
+                        } else {
+                            Button { showRadio = true } label: {
+                                MapRoundAction(title: "Radio", symbol: "dot.radiowaves.left.and.right", color: RadioPalette.green)
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel(Text("Abrir Radio de conductores"))
                         }
-                        .transition(.scale.combined(with: .opacity))
-                    }
-                    // Radio conectada: micrófono compacto (sin barra que tape el mapa ni el asistente).
-                    if !isCar, radio.isLive, !assistant.isActive {
-                        RadioMicButton(radio: radio) { showRadio = true }
-                            .transition(.scale.combined(with: .opacity))
                     }
                     speedometer
                 }
@@ -495,15 +490,30 @@ struct LetsGoMapView: View {
 
     /// Debajo de la cabecera: palabra clave (efecto Siri) al centro y brújula a la derecha.
     private var belowHeader: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             if (assistant.isWaitingForWakeWord || !store.handsFree) && !assistant.isActive {
                 SiriWakePill(title: "Di «Go»") { assistant.listen() }
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
-            HStack {
+            HStack(alignment: .top) {
                 Spacer()
-                MapCompass(scope: mapScope)
-                    .mapControlVisibility(.visible)
+                // Brújula y, debajo, «Centrar» cuando el mapa dejó de seguir al vehículo.
+                VStack(spacing: 8) {
+                    MapCompass(scope: mapScope)
+                        .mapControlVisibility(.visible)
+                    if !following, !isCar {
+                        Button {
+                            following = true
+                            follow()
+                        } label: {
+                            MapRoundAction(title: "Centrar", symbol: "location.north.line.fill", color: Color(hex: "#1A5CFF"))
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityLabel(Text("Centrar el mapa en mi posición"))
+                        .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .animation(.spring(duration: 0.3), value: following)
             }
         }
         .frame(minHeight: 44)
@@ -531,16 +541,6 @@ struct LetsGoMapView: View {
         VStack(spacing: 4) {
             MapLabeledButton(title: "SOS") { openHelp() } icon: { railIcon("sos", Color(hex: "#FF3B30")) }
             MapLabeledButton(title: "Reportar") { requireRules(.report) } icon: { railIcon("plus", Color(hex: "#FF9F0A")) }
-            MapLabeledButton(title: "Radio") { showRadio = true } icon: {
-                railIcon("dot.radiowaves.left.and.right", RadioPalette.green)
-                    .overlay(alignment: .topTrailing) {
-                        if radio.isLive {
-                            Circle().fill(Color(hex: "#FF3B30")).frame(width: 10, height: 10)
-                                .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
-                                .offset(x: 3, y: -3)
-                        }
-                    }
-            }
             ShareMenu(engine: engine, place: engine.destination) {
                 MapButtonLabel(title: engine.liveShareID == nil ? "Compartir" : "En vivo") {
                     railIcon(engine.liveShareID == nil ? "square.and.arrow.up" : "location.fill.viewfinder",
@@ -1215,5 +1215,30 @@ struct VoiceNoteButton: View {
         )
         .animation(.spring(duration: 0.3), value: recorder.isRecording)
         .accessibilityLabel(Text("Mantén presionado para grabar una nota de voz"))
+    }
+}
+
+/// Botón redondo del mapa (Centrar, Radio): círculo de 50 pt con símbolo blanco y etiqueta debajo.
+struct MapRoundAction: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 50, height: 50)
+                .background(color.gradient, in: Circle())
+                .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+            Text(title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+                .padding(.horizontal, 8).frame(height: 22)
+                .liquidGlass(in: Capsule())
+        }
+        .frame(minWidth: 64)
     }
 }

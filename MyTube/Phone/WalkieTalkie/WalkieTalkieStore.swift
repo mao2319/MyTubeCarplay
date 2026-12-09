@@ -44,6 +44,7 @@ final class WalkieTalkieStore: ObservableObject {
 
     private(set) var myId = UUID()
     private var voice: RadioVoiceService?
+    private let selfRecorder = SelfMessageRecorder()
     /// Cuándo empecé a hablar (para resolver si dos conductores empiezan a la vez).
     private var myFloorStart: Double = 0
     private var timers: Set<AnyCancellable> = []
@@ -67,6 +68,7 @@ final class WalkieTalkieStore: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        SelfMessageRecorder.clearOld()
         NavigationEngine.shared.start()
         if automaticCity, let here = NavigationEngine.shared.location?.coordinate, let detected = RadioCity.containing(here) {
             city = detected
@@ -219,12 +221,15 @@ final class WalkieTalkieStore: ObservableObject {
         transmittingSince = Date()
         myFloorStart = Date().timeIntervalSince1970
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        RadioSounds.shared.play(.talkPermit)
         guard let voice, !isDemo else { return }
         let start = myFloorStart
+        _ = selfRecorder.begin()
         Task {
             await voice.send(RadioSignal(t: "start", ts: start), topic: "floor")
             do {
                 try await voice.setMicrophone(true)
+                voice.attach(selfRecorder)
                 micDenied = false
             } catch {
                 // Sin permiso de micrófono u otro error: se suelta el turno.
@@ -242,17 +247,21 @@ final class WalkieTalkieStore: ObservableObject {
             ptt = .idle
         case .transmitting:
             let duration = Date().timeIntervalSince(transmittingSince ?? Date())
+            var mine: URL?
             if let voice, !isDemo {
+                voice.detach(selfRecorder)
+                mine = selfRecorder.end()
                 Task {
                     try? await voice.setMicrophone(false)
                     await voice.send(RadioSignal(t: "stop"), topic: "floor")
                 }
             }
+            RadioSounds.shared.play(.roger)
             speakerId = nil
             transmittingSince = nil
             ptt = .idle
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            if !cancelled, duration >= 0.6 { addMyReport(duration: duration) }
+            if !cancelled, duration >= 0.6 { addMyReport(duration: duration, audio: mine) }
         default:
             break
         }
@@ -296,13 +305,14 @@ final class WalkieTalkieStore: ObservableObject {
         if ptt == .queued { ptt = speakerId == nil ? .idle : .busy }
     }
 
-    private func addMyReport(duration: TimeInterval) {
+    private func addMyReport(duration: TimeInterval, audio: URL? = nil) {
         let me = NavigationEngine.shared.location
         // Sin permiso o sin buena señal: se transmite igual, pero el reporte queda sin marcador.
         let coordinate = (me?.horizontalAccuracy ?? 999) < 100 ? me?.coordinate : nil
         let profile = MapStore.shared.profile
         let report = VoiceReport(id: UUID(), driverId: myId, alias: profile.nickname, avatar: profile.avatar, city: city.name,
-                                 date: Date(), coordinate: coordinate, category: .info, transcript: nil, duration: duration)
+                                 date: Date(), coordinate: coordinate, category: .info, transcript: nil, duration: duration,
+                                 localAudio: audio)
         reports.insert(report, at: 0)
         pendingCategoryReport = report.id
         sendReport(report)
@@ -331,12 +341,18 @@ final class WalkieTalkieStore: ObservableObject {
                         verification: row.confirmations > 0 ? .confirmed(row.confirmations) : .unverified,
                         confirmedByMe: mine.contains(row.id), duration: row.duration)
         }
+        let myAudio = Dictionary(reports.compactMap { r in r.localAudio.map { (r.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        let savedWithAudio = saved.map { report -> VoiceReport in
+            var copy = report
+            copy.localAudio = myAudio[report.id]
+            return copy
+        }
         let savedIds = Set(saved.map(\.id))
         // Estrellas de los autores (perfil del conductor en el detalle).
         await LetsGoCloud.shared.loadStars(for: Array(Set(rows.map(\.author_id))))
         // Los recién llegados por la sala que aún no se han guardado se conservan.
         let recent = reports.filter { !savedIds.contains($0.id) && Date().timeIntervalSince($0.date) < 120 }
-        reports = (recent + saved).sorted { $0.date > $1.date }
+        reports = (recent + savedWithAudio).sorted { $0.date > $1.date }
     }
 
     /// Denunciar un reporte: se oculta para mí y, con 3 denuncias, para todos hasta que el equipo lo revise.
@@ -417,10 +433,14 @@ final class WalkieTalkieStore: ObservableObject {
                 pressEnded(cancelled: true)
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
             }
+            if speakerId != id { RadioSounds.shared.play(.squelchOpen) }
             speakerId = id
             if ptt == .idle || ptt == .pressing { ptt = .busy }
         case ("floor", "stop"):
-            if speakerId == id { floorReleased() }
+            if speakerId == id {
+                RadioSounds.shared.play(.squelchTail)
+                floorReleased()
+            }
         case ("report", _):
             guard let reportId = signal.id.flatMap(UUID.init(uuidString:)) else { return }
             let category = signal.cat.flatMap(VoiceReportCategory.init(rawValue:)) ?? .info
@@ -588,10 +608,12 @@ final class WalkieTalkieStore: ObservableObject {
         let others = visibleDrivers.filter { !$0.isMe }
         guard let talker = others.randomElement() else { return }
         speakerId = talker.id
+        RadioSounds.shared.play(.squelchOpen)
         if ptt == .idle { ptt = .busy }
         Task {
             try? await Task.sleep(for: .seconds(Double.random(in: 3...5)))
             guard speakerId == talker.id else { return }
+            RadioSounds.shared.play(.squelchTail)
             speakerId = nil
             // Si pidió turno, se le avisa que ya puede hablar (no se abre el micrófono sin su dedo).
             if ptt == .queued {

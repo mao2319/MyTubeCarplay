@@ -26,7 +26,6 @@
 "Desactivado" = "Off";
 "Desbloquea para administrar las apps vinculadas." = "Unlock to manage linked apps.";
 "Desbloquear" = "Unlock";
-"Detener" = "Stop";
 "Directorio: radio-browser.info" = "Directory: radio-browser.info";
 "Dispositivo" = "Device";
 "Ecualizador" = "Equalizer";
@@ -904,3 +903,9 @@
 "Garaje y conductor" = "Garage and driver";
 "Reporte voz" = "Voice report";
 "Mantén presionado para grabar un reporte de voz" = "Press and hold to record a voice report";
+"Escuchar mi mensaje" = "Play my message";
+"Detener" = "Stop";
+"Tu mensaje solo está guardado en este iPhone, para que lo escuches. No se sube a ningún servidor." = "Your message is only saved on this iPhone so you can hear it. It's never uploaded.";
+"Puedes escuchar tu mensaje" = "You can play your message";
+"Abrir Radio de conductores" = "Open drivers' radio";
+"Centrar el mapa en mi posición" = "Center the map on my position";

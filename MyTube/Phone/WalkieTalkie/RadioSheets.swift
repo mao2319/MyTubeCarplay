@@ -36,6 +36,9 @@ struct ReportBottomSheet: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(report.verification == .unverified ? RadioPalette.orange : RadioPalette.green)
 
+                    if let url = report.localAudio {
+                        SelfMessageButton(url: url)
+                    }
                     if let transcript = report.transcript {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Transcripción").font(.caption.weight(.bold)).foregroundStyle(RadioPalette.muted)
@@ -45,7 +48,10 @@ struct ReportBottomSheet: View {
                         .padding(14)
                         .background(RadioPalette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    Label("El audio se escucha en vivo y no se guarda. El reporte vence a los \(WalkieTalkieStore.reportMinutes) minutos.", systemImage: "waveform.slash")
+                    Label(report.localAudio == nil
+                          ? String(localized: "El audio se escucha en vivo y no se guarda. El reporte vence a los \(WalkieTalkieStore.reportMinutes) minutos.")
+                          : String(localized: "Tu mensaje solo está guardado en este iPhone, para que lo escuches. No se sube a ningún servidor."),
+                          systemImage: "waveform.slash")
                         .font(.footnote).foregroundStyle(RadioPalette.muted)
                     if report.coordinate == nil {
                         Label("Sin ubicación: este reporte no aparece en el mapa.", systemImage: "location.slash")

@@ -874,3 +874,18 @@ final class RadioVoiceCommandTests: XCTestCase {
         XCTAssertNil(VoiceReportCategory.infer(from: "buenas tardes"))
     }
 }
+
+@MainActor
+final class RadioSoundsTests: XCTestCase {
+    func testSoundsAreShortAndValidWav() {
+        for sound in RadioSounds.Sound.allCases {
+            let samples = RadioSounds.samples(for: sound)
+            XCTAssertFalse(samples.isEmpty)
+            XCTAssertLessThan(Double(samples.count) / 22_050, 0.4, "Los sonidos de radio son cortos")
+            XCTAssertTrue(samples.allSatisfy { abs($0) <= 1 })
+            let wav = RadioSounds.wav(samples)
+            XCTAssertEqual(String(data: wav.prefix(4), encoding: .ascii), "RIFF")
+            XCTAssertEqual(wav.count, 44 + samples.count * 2)
+        }
+    }
+}

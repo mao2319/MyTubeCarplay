@@ -50,6 +50,17 @@ final class RadioVoiceService: NSObject, RoomDelegate, @unchecked Sendable {
         try await room.localParticipant.setMicrophone(enabled: enabled)
     }
 
+    /// Copia local de lo que digo (para escucharme). Se engancha al micrófono que se está transmitiendo.
+    func attach(_ recorder: SelfMessageRecorder) {
+        guard let track = room.localParticipant.localAudioTracks.first?.track as? LocalAudioTrack else { return }
+        track.add(audioRenderer: recorder)
+    }
+
+    func detach(_ recorder: SelfMessageRecorder) {
+        guard let track = room.localParticipant.localAudioTracks.first?.track as? LocalAudioTrack else { return }
+        track.remove(audioRenderer: recorder)
+    }
+
     func send(_ signal: RadioSignal, topic: String) async {
         guard let data = try? JSONEncoder().encode(signal) else { return }
         try? await room.localParticipant.publish(data: data, options: DataPublishOptions(topic: topic, reliable: true))

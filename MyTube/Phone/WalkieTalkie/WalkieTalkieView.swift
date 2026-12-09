@@ -154,7 +154,13 @@ struct WalkieTalkieView: View {
     private var categoryPicker: some View {
         if let id = radio.pendingCategoryReport {
             VStack(alignment: .leading, spacing: 8) {
-                Text("¿Qué reportaste?").font(.subheadline.weight(.bold))
+                HStack {
+                    Text("¿Qué reportaste?").font(.subheadline.weight(.bold))
+                    Spacer()
+                    if let url = radio.reports.first(where: { $0.id == id })?.localAudio {
+                        SelfMessageButton(url: url)
+                    }
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(VoiceReportCategory.allCases) { category in
@@ -397,6 +403,10 @@ struct RecentReportsList: View {
                 Text(meta(report)).font(.caption2.weight(.semibold)).foregroundStyle(RadioPalette.muted)
             }
             Spacer(minLength: 0)
+            if report.localAudio != nil {
+                Image(systemName: "play.circle.fill").foregroundStyle(RadioPalette.green)
+                    .accessibilityLabel(Text("Puedes escuchar tu mensaje"))
+            }
             Image(systemName: report.coordinate == nil ? "location.slash" : "mappin.circle.fill")
                 .foregroundStyle(report.coordinate == nil ? RadioPalette.muted : report.category.color)
         }
