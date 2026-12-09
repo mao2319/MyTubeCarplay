@@ -506,7 +506,13 @@ struct LetsGoMapView: View {
                             following = true
                             follow()
                         } label: {
-                            MapRoundAction(title: "Centrar", symbol: "location.north.line.fill", color: Color(hex: "#1A5CFF"))
+                            // Mismo tamaño y estilo que la brújula de Apple: círculo de 44 pt, sin etiqueta.
+                            Image(systemName: "location.north.line.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(Color(hex: "#1A5CFF"))
+                                .frame(width: 44, height: 44)
+                                .background(.regularMaterial, in: Circle())
+                                .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
                         }
                         .buttonStyle(PressableStyle())
                         .accessibilityLabel(Text("Centrar el mapa en mi posición"))
