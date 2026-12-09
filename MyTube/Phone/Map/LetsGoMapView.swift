@@ -376,10 +376,6 @@ struct LetsGoMapView: View {
                 BannerView(text: toast, symbol: "checkmark.circle.fill")
                     .swipeToDismiss { self.toast = nil }
             }
-            if !isCar, radio.isLive {
-                RadioMapBar(radio: radio) { showRadio = true }
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
             Spacer()
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -396,6 +392,11 @@ struct LetsGoMapView: View {
                                 .liquidGlass(in: Capsule())
                         }
                         .transition(.scale.combined(with: .opacity))
+                    }
+                    // Radio conectada: micrófono compacto (sin barra que tape el mapa ni el asistente).
+                    if !isCar, radio.isLive, !assistant.isActive {
+                        RadioMicButton(radio: radio) { showRadio = true }
+                            .transition(.scale.combined(with: .opacity))
                     }
                     speedometer
                 }
@@ -545,6 +546,13 @@ struct LetsGoMapView: View {
                 Image("radio-walkie").resizable().scaledToFit().padding(2)
                     .frame(width: 30, height: 30)
                     .background(RadioPalette.green.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(alignment: .topTrailing) {
+                        if radio.isLive {
+                            Circle().fill(Color(hex: "#FF3B30")).frame(width: 9, height: 9)
+                                .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                                .offset(x: 3, y: -3)
+                        }
+                    }
             }
             MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 30) }
             MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { sideSymbol("car.side.fill", Color(hex: "#F23D5C")) }

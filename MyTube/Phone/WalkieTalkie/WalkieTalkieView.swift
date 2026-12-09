@@ -557,3 +557,31 @@ struct RadioMapBar: View {
         }
     }
 }
+
+/// Micrófono compacto de la radio sobre el mapa: mantener para hablar; tocar el nombre abre el Radioteléfono.
+struct RadioMicButton: View {
+    @ObservedObject var radio: WalkieTalkieStore
+    let open: () -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            PushToTalkButton(radio: radio, size: 50, compact: true)
+            Button(action: open) {
+                Text(label)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8).frame(height: 22)
+                    .liquidGlass(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Abrir Radioteléfono"))
+        }
+    }
+
+    private var label: String {
+        if radio.ptt == .transmitting { return String(localized: "Hablando") }
+        if let speaker = radio.speaker, radio.ptt == .busy || radio.ptt == .queued { return speaker.alias }
+        return String(localized: "Radio · \(radio.city.name)")
+    }
+}
