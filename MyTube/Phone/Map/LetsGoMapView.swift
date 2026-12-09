@@ -384,20 +384,6 @@ struct LetsGoMapView: View {
             Spacer()
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
-                    // Radio de conductores, encima del velocímetro: conectada es el micrófono (mantener para hablar);
-                    // si no, un botón que la abre.
-                    if !isCar, !assistant.isActive {
-                        if radio.isLive {
-                            RadioMicButton(radio: radio) { showRadio = true }
-                                .transition(.scale.combined(with: .opacity))
-                        } else {
-                            Button { showRadio = true } label: {
-                                MapRoundAction(title: "Entrar a la radio", symbol: "dot.radiowaves.left.and.right", color: RadioPalette.green)
-                            }
-                            .buttonStyle(PressableStyle())
-                            .accessibilityLabel(Text("Abrir Radio de conductores"))
-                        }
-                    }
                     speedometer
                 }
                 .animation(.spring(duration: 0.3), value: following)
@@ -551,38 +537,18 @@ struct LetsGoMapView: View {
             }
             MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { railIcon("wallet.pass.fill", Color(hex: "#34C759")) }
             MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { railIcon("car.side.fill", Color(hex: "#F23D5C")) }
-            voiceReport
+            // Radio de conductores: desconectada, «Radio» la abre; conectada, botón para hablar y «Ver sala».
+            if radio.isLive {
+                RailTalkButton(radio: radio)
+                MapLabeledButton(title: "Ver sala") { showRadio = true } icon: { railIcon("person.3.fill", RadioPalette.green) }
+            } else {
+                MapLabeledButton(title: "Radio") { showRadio = true } icon: { railIcon("dot.radiowaves.left.and.right", RadioPalette.green) }
+                    .accessibilityHint(Text("Entra a la Radio de conductores"))
+            }
             MapLabeledButton(title: "Más") { sheet = .more } icon: { railIcon("ellipsis", Color(hex: "#5B6475")) }
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
-    }
-
-    /// Nota de voz a la comunidad: mantener presionado para grabar (se publica donde estás por 1 hora).
-    private var voiceReport: some View {
-        VStack(spacing: 1) {
-            VoiceNoteButton(recorder: recorder) { file in
-                guard let file, let location = engine.location else { return }
-                Task {
-                    do {
-                        try await cloud.publishAudio(file, at: location.coordinate)
-                        show(String(localized: "Nota de voz publicada por 1 hora"))
-                    } catch {
-                        show(error.localizedDescription)
-                    }
-                }
-            }
-            .frame(height: 34)
-            .disabled(!store.acceptedRules || !cloud.isConfigured)
-            Text("Reporte voz")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(width: 64, height: 58)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("Mantén presionado para grabar un reporte de voz"))
     }
 
     /// Icono de la barra lateral: un solo estilo (círculo de color con símbolo blanco).
@@ -1188,6 +1154,8 @@ struct PinMarker: View {
 /// Mantén presionado para grabar una nota de voz (máx. 20 s); al soltar se publica.
 struct VoiceNoteButton: View {
     @ObservedObject var recorder: AudioNoteRecorder
+    /// Tamaño en reposo (al grabar crece).
+    var size: CGFloat = 34
     let onFinish: (URL?) -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -1197,16 +1165,16 @@ struct VoiceNoteButton: View {
             Circle()
                 .fill(recorder.isRecording ? AnyShapeStyle(Color(hex: "#FF453A")) : AnyShapeStyle(Color(hex: "#BF5AF2").gradient))
                 .contentShape(Circle())
-                .frame(width: recorder.isRecording ? 60 : 34, height: recorder.isRecording ? 60 : 34)
+                .frame(width: recorder.isRecording ? size + 26 : size, height: recorder.isRecording ? size + 26 : size)
             if recorder.isRecording {
                 Circle()
                     .trim(from: 0, to: recorder.elapsed / AudioNoteRecorder.maxSeconds)
                     .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 54, height: 54)
+                    .frame(width: size + 20, height: size + 20)
             }
             Image(systemName: "mic.fill")
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: size * 0.5, weight: .bold))
                 .foregroundStyle(.white)
         }
         .opacity(isEnabled ? 1 : 0.4)
@@ -1243,4 +1211,69 @@ struct MapRoundAction: View {
         }
         .frame(minWidth: 64)
     }
+}
+
+/// Hablar en la radio desde la barra lateral: mantener presionado; el texto se desplaza en una sola línea.
+struct RailTalkButton: View {
+    @ObservedObject var radio: WalkieTalkieStore
+
+    var body: some View {
+        VStack(spacing: 1) {
+            PushToTalkButton(radio: radio, size: 34, compact: true)
+                .frame(width: 64, height: 40)
+            MarqueeText(text: hint, font: .system(size: 12, weight: .semibold), width: 60)
+                .foregroundStyle(radio.ptt == .transmitting ? RadioPalette.red : Color.primary)
+        }
+        .frame(width: 64, height: 58)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Radio: mantén presionado para hablar"))
+    }
+
+    private var hint: String {
+        switch radio.ptt {
+        case .transmitting: String(localized: "Hablando… suelta")
+        case .busy: radio.speaker.map { String(localized: "Habla \($0.alias)") } ?? String(localized: "Sala ocupada")
+        case .queued: String(localized: "Turno pedido")
+        case .connecting: String(localized: "Conectando…")
+        case .error: String(localized: "Sin conexión")
+        default: String(localized: "Mantén para hablar")
+        }
+    }
+}
+
+/// Texto en una sola línea: si no cabe, se desplaza de derecha a izquierda y de vuelta (no se parte en dos).
+struct MarqueeText: View {
+    let text: String
+    var font: Font = .caption
+    let width: CGFloat
+    @State private var textWidth: CGFloat = 0
+    @State private var phase = false
+
+    private var overflow: CGFloat { max(0, textWidth - width) }
+
+    var body: some View {
+        Text(text)
+            .font(font)
+            .lineLimit(1)
+            .fixedSize()
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: MarqueeWidthKey.self, value: proxy.size.width)
+            })
+            .onPreferenceChange(MarqueeWidthKey.self) { textWidth = $0 }
+            .offset(x: overflow > 0 ? (phase ? -overflow / 2 : overflow / 2) : 0)
+            .frame(width: width)
+            .clipped()
+            .task(id: "\(text)|\(Int(textWidth))") {
+                phase = false
+                guard overflow > 0 else { return }
+                try? await Task.sleep(for: .milliseconds(600))
+                withAnimation(.easeInOut(duration: max(1.2, Double(overflow) / 18)).repeatForever(autoreverses: true)) { phase = true }
+            }
+            .accessibilityLabel(Text(text))
+    }
+}
+
+private struct MarqueeWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

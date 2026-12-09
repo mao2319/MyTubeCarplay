@@ -36,7 +36,7 @@ struct MapSheetContent: View {
     @ViewBuilder
     private var content: some View {
         switch sheet {
-        case .report: ReportSheet(show: show)
+        case .report: ReportSheet(show: show, recorder: recorder)
         case .chat: ChatSheet(show: show)
         case .search: ServiceSearchSheet()
         case .places: PlacesSheet()
@@ -62,6 +62,7 @@ struct MapSheetContent: View {
 
 struct ReportSheet: View {
     let show: (String) -> Void
+    @ObservedObject var recorder: AudioNoteRecorder
     @Environment(\.dismiss) private var dismiss
     @State private var kind: IncidentKind?
     @State private var writing = false
@@ -99,6 +100,26 @@ struct ReportSheet: View {
                         }
                     }
                     .buttonStyle(PressableStyle())
+                    // Reporte de voz: mantener presionado para grabar (se publica donde estás por 1 hora).
+                    VStack(spacing: 8) {
+                        VoiceNoteButton(recorder: recorder, size: 64) { file in
+                            guard let file, let location = NavigationEngine.shared.location else { return }
+                            Task {
+                                do {
+                                    try await LetsGoCloud.shared.publishAudio(file, at: location.coordinate)
+                                    show(String(localized: "Nota de voz publicada por 1 hora"))
+                                    dismiss()
+                                } catch {
+                                    show(error.localizedDescription)
+                                }
+                            }
+                        }
+                        .frame(width: 90, height: 90)
+                        .disabled(!MapStore.shared.acceptedRules || !LetsGoCloud.shared.isConfigured)
+                        Text(recorder.isRecording ? "Grabando… suelta" : "Reporte de voz").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                        Text("Mantén presionado").font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
                 .padding()
             }
