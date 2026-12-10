@@ -252,7 +252,7 @@ struct ServiceSearchSheet: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 14) {
-                ForEach(ServiceKind.allCases) { service in
+                ForEach(ServiceKind.sortedByTitle) { service in
                     Button { search(service) } label: { ServiceTile(service: service) }
                         .buttonStyle(PressableStyle())
                 }

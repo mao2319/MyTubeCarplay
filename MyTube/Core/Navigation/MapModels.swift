@@ -463,10 +463,16 @@ struct Greeting: Codable, Identifiable, Equatable {
 /// Servicios que se pueden buscar cerca.
 enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
     case gasStation, evCharger, restroom, tireRepair, mechanic, carWash, parking, tow,
-         restaurant, fastFood, pizza, cafe, bakery, bar, supermarket, mall, hotel,
-         bank, atm, airport, busStation, cinema, hospital, pharmacy, police
+         restaurant, fastFood, pizza, cafe, bakery, bar, supermarket, mall, hotel, motel,
+         bank, atm, airport, busStation, cinema, hospital, pharmacy, police,
+         amusementPark, university, school
 
     var id: String { rawValue }
+
+    /// Todos los servicios ordenados alfabéticamente por su nombre (para la lista del mapa).
+    static var sortedByTitle: [ServiceKind] {
+        allCases.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
 
     var title: String {
         switch self {
@@ -476,6 +482,7 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .gasStation: String(localized: "Gasolinera")
         case .evCharger: String(localized: "Cargador eléctrico")
         case .hotel: String(localized: "Hotel")
+        case .motel: String(localized: "Motel")
         case .restaurant: String(localized: "Restaurante")
         case .parking: String(localized: "Parqueadero")
         case .carWash: String(localized: "Lavadero")
@@ -495,6 +502,9 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .airport: String(localized: "Aeropuerto")
         case .busStation: String(localized: "Terminal de buses")
         case .cinema: String(localized: "Cine")
+        case .amusementPark: String(localized: "Parque de diversiones")
+        case .university: String(localized: "Universidad")
+        case .school: String(localized: "Colegio")
         }
     }
 
@@ -506,6 +516,7 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .gasStation: "fuelpump.fill"
         case .evCharger: "bolt.car.fill"
         case .hotel: "bed.double.fill"
+        case .motel: "bed.double.circle.fill"
         case .restaurant: "fork.knife"
         case .parking: "parkingsign"
         case .carWash: "bubbles.and.sparkles.fill"
@@ -525,6 +536,9 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .airport: "airplane.departure"
         case .busStation: "bus.fill"
         case .cinema: "film.fill"
+        case .amusementPark: "ferriswheel"
+        case .university: "graduationcap.fill"
+        case .school: "building.2.fill"
         }
     }
 
@@ -537,6 +551,7 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .gasStation: language.t("gasolinera", "gas station")
         case .evCharger: language.t("electrolinera cargador eléctrico", "EV charging station")
         case .hotel: language.t("hotel", "hotel")
+        case .motel: language.t("motel", "motel")
         case .restaurant: language.t("restaurante", "restaurant")
         case .parking: language.t("parqueadero", "parking")
         case .carWash: language.t("lavadero de carros", "car wash")
@@ -556,6 +571,21 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .airport: language.t("aeropuerto", "airport")
         case .busStation: language.t("terminal de transporte", "bus station")
         case .cinema: language.t("cine", "movie theater")
+        case .amusementPark: language.t("parque de diversiones", "amusement park")
+        case .university: language.t("universidad", "university")
+        case .school: language.t("colegio", "school")
+        }
+    }
+
+    /// Radio de búsqueda en metros. Los destinos grandes y escasos (aeropuerto, terminal,
+    /// centro comercial) necesitan un radio amplio: en Bogotá El Dorado queda lejos del centro
+    /// y con 15 km no aparecía.
+    var searchRadiusMeters: CLLocationDistance {
+        switch self {
+        case .airport: 250_000
+        case .busStation: 80_000
+        case .mall: 40_000
+        default: 15_000
         }
     }
 
@@ -580,6 +610,9 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .airport: .airport
         case .busStation: .publicTransport
         case .cinema: .movieTheater
+        case .amusementPark: .amusementPark
+        case .university: .university
+        case .school: .school
         default: nil
         }
     }
@@ -599,13 +632,17 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
             (.airport, ["aeropuerto", "airport"]),
             (.busStation, ["terminal", "bus station"]),
             (.cinema, [" cine ", " cines", "cinema", "pelicula", "movie"]),
+            (.amusementPark, ["parque de diversiones", "parque de atracciones", "atracciones", "amusement park", "theme park", "mundo aventura", "salitre magico"]),
+            (.university, ["universidad", "university", "campus", "college"]),
+            (.school, ["colegio", "escuela", "school"]),
             (.bank, ["banco", " bank"]),
             (.restroom, ["baño", "bano", "sanitario", "restroom", "toilet", "bathroom"]),
             (.tireRepair, ["montallanta", "vulcaniz", "llanta", "tire"]),
             (.mechanic, ["taller", "mecanic", "mechanic", "repair"]),
             (.evCharger, ["electrolinera", "cargador", "estacion de carga", "punto de carga", "carga electrica", "cargar el carro", "cargar el auto", "recargar", "ev charg", "charging", "charger", "supercharger"]),
             (.gasStation, ["gasolin", "estacion de servicio", "bomba", "combustible", "gas", "fuel"]),
-            (.hotel, ["hotel", "hospedaje", "motel", "hostal"]),
+            (.motel, ["motel", "auto hotel", "autohotel", "amoblado", "pague por horas"]),
+            (.hotel, ["hotel", "hospedaje", "hostal"]),
             (.restaurant, ["restaurante", "comida", "comer", "restaurant", "food"]),
             (.parking, ["parqueadero", "parking", "estacionamiento"]),
             (.carWash, ["lavadero", "lavar", "car wash"]),

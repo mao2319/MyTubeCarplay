@@ -869,14 +869,14 @@ final class NavigationEngine: NSObject, ObservableObject {
     // MARK: - Búsqueda de servicios
 
     func search(_ service: ServiceKind) async -> [MKMapItem] {
-        await search(text: service.query(language), category: service.poiCategory)
+        await search(text: service.query(language), category: service.poiCategory, radius: service.searchRadiusMeters)
     }
 
-    func search(text: String, category: MKPointOfInterestCategory? = nil) async -> [MKMapItem] {
+    func search(text: String, category: MKPointOfInterestCategory? = nil, radius: CLLocationDistance = 15_000) async -> [MKMapItem] {
         guard let location else { return [] }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
-        request.region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 15_000, longitudinalMeters: 15_000)
+        request.region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: radius, longitudinalMeters: radius)
         if let category { request.pointOfInterestFilter = MKPointOfInterestFilter(including: [category]) }
         let items = (try? await MKLocalSearch(request: request).start())?.mapItems ?? []
         return items.sorted {

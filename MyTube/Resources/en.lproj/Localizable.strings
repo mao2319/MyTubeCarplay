@@ -986,3 +986,9 @@
 "Altitud" = "Altitude";
 "Velocidad" = "Speed";
 "Datos simulados · pronto con vuelos reales" = "Simulated data · real flights coming soon";
+
+/* Servicios nuevos */
+"Motel" = "Motel";
+"Parque de diversiones" = "Amusement park";
+"Universidad" = "University";
+"Colegio" = "School";

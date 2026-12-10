@@ -47,7 +47,20 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertEqual(ServiceKind.match("cine cerca"), .cinema)
         XCTAssertNotEqual(ServiceKind.match("medicine"), .cinema)
         XCTAssertEqual(ServiceKind.match("terminal de transporte"), .busStation)
+        // Servicios nuevos.
+        XCTAssertEqual(ServiceKind.match("busca un motel"), .motel)
+        XCTAssertEqual(ServiceKind.match("find a hotel"), .hotel) // "motel" ya no secuestra "hotel"
+        XCTAssertEqual(ServiceKind.match("un parque de diversiones"), .amusementPark)
+        XCTAssertEqual(ServiceKind.match("universidad cerca"), .university)
+        XCTAssertEqual(ServiceKind.match("un colegio"), .school)
+        XCTAssertEqual(ServiceKind.match("una farmacia"), .pharmacy)
+        // Aeropuerto busca con un radio amplio (en Bogotá El Dorado queda lejos).
+        XCTAssertGreaterThan(ServiceKind.airport.searchRadiusMeters, 100_000)
+        XCTAssertEqual(ServiceKind.gasStation.searchRadiusMeters, 15_000)
         for service in ServiceKind.allCases { XCTAssertNotNil(UIImage(named: "service-\(service.rawValue)"), service.rawValue) }
+        // Orden alfabético por nombre.
+        let titles = ServiceKind.sortedByTitle.map(\.title)
+        XCTAssertEqual(titles, titles.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending })
     }
 
     func testAssistantOpensMapAndServices() {

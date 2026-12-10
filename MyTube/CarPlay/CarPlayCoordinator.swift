@@ -347,7 +347,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             let place = SavedPlace(name: name, address: name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng))
             places.append(destinationItem(title: name, detail: String(localized: "Viaje reciente"), symbol: "clock.arrow.circlepath", place: place))
         }
-        let services: [CPListItem] = [ServiceKind.gasStation, .evCharger, .restroom, .tireRepair, .mechanic, .hotel, .restaurant, .parking].map { service in
+        let services: [CPListItem] = [ServiceKind.gasStation, .evCharger, .restroom, .tireRepair, .mechanic, .pharmacy, .hotel, .motel, .restaurant, .parking].map { service in
             let item = CPListItem(text: service.title, detailText: nil, image: UIImage(systemName: service.symbol))
             item.handler = { [weak self] _, completion in
                 Task { @MainActor in

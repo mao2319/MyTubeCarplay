@@ -109,6 +109,7 @@ extension ServiceKind: AppEnum {
             .restroom: DisplayRepresentation(title: "Baños"),
             .parking: DisplayRepresentation(title: "Parqueaderos"),
             .hotel: DisplayRepresentation(title: "Hoteles"),
+            .motel: DisplayRepresentation(title: "Moteles"),
             .pharmacy: DisplayRepresentation(title: "Farmacias"),
             .hospital: DisplayRepresentation(title: "Hospitales"),
             .atm: DisplayRepresentation(title: "Cajeros"),
@@ -128,6 +129,9 @@ extension ServiceKind: AppEnum {
             .airport: DisplayRepresentation(title: "Aeropuertos"),
             .busStation: DisplayRepresentation(title: "Terminales de buses"),
             .cinema: DisplayRepresentation(title: "Cines"),
+            .amusementPark: DisplayRepresentation(title: "Parques de diversiones"),
+            .university: DisplayRepresentation(title: "Universidades"),
+            .school: DisplayRepresentation(title: "Colegios"),
         ]
     }
 }
