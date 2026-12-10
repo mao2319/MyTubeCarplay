@@ -1054,3 +1054,10 @@
 "Retar" = "Challenge";
 "Cronómetro de ¼ de milla por GPS y retos" = "GPS ¼-mile timer and challenges";
 "Solo para pista cerrada. No corras en vía pública." = "Closed track only. Do not race on public roads.";
+
+/* Traductor */
+"Traductor" = "Translator";
+"Habla y toca el idioma; la app traduce." = "Speak and tap the language; the app translates.";
+"Hablar español" = "Speak Spanish";
+"Traducir" = "Translate";
+"Usa la traducción de Apple. La primera vez puede descargar el idioma." = "Uses Apple's translation. It may download the language the first time.";

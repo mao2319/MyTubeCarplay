@@ -138,6 +138,14 @@ struct UtilityIcon: View {
         case .reminders: reminders
         case .worldClock: worldClock
         case .speedTest: speedTest
+        case .translator: translator
+        }
+    }
+
+    private var translator: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#5E5CE6"), Color(hex: "#3634A3")], startPoint: .top, endPoint: .bottom)
+            Image(systemName: "character.bubble.fill").font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(.white)
         }
     }
 
@@ -325,6 +333,7 @@ struct UtilityScreen: View {
         case .reminders: RemindersView()
         case .worldClock: WorldClockView()
         case .speedTest: SpeedTestView()
+        case .translator: TranslatorView()
         }
     }
 }
