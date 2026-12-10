@@ -1004,3 +1004,12 @@
 "Heladería" = "Ice cream";
 "Donas" = "Donuts";
 "Tortas" = "Cakes";
+
+/* Cronómetro */
+"Cronómetro" = "Stopwatch";
+"Vuelta" = "Lap";
+"Reiniciar" = "Reset";
+"Parar" = "Stop";
+"Controlar con la voz" = "Control by voice";
+"Escuchando… toca para apagar" = "Listening… tap to turn off";
+"Vuelta %lld" = "Lap %lld";

@@ -134,6 +134,19 @@ struct UtilityIcon: View {
         case .weather: weatherIcon
         case .compass: compass
         case .expenses: expenses
+        case .stopwatch: stopwatch
+        }
+    }
+
+    private var stopwatch: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#2B2B30"), Color(hex: "#0E0E10")], startPoint: .top, endPoint: .bottom)
+            Circle().strokeBorder(.white.opacity(0.85), lineWidth: size * 0.06).padding(size * 0.2)
+            // Botón superior del cronómetro.
+            Capsule().fill(.white.opacity(0.85)).frame(width: size * 0.12, height: size * 0.08).offset(y: -size * 0.22)
+            // Aguja.
+            Capsule().fill(Color(hex: "#FF9F0A")).frame(width: size * 0.04, height: size * 0.22)
+                .offset(y: -size * 0.09).rotationEffect(.degrees(40))
         }
     }
 
@@ -284,6 +297,7 @@ struct UtilityScreen: View {
         case .weather: WeatherScreen()
         case .compass: CompassView()
         case .expenses: ExpensesView()
+        case .stopwatch: StopwatchView()
         }
     }
 }
