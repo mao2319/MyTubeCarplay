@@ -152,7 +152,7 @@ enum LaunchCommand {
         }
 
         // Carreras.
-        if ["carreras", "carrera", "modo carrera", "cuarto de milla", "drag race", "piques", "pique"].contains(where: {
+        if ["carreras", "carrera", "modo carrera", "cuarto de milla", "drag race", "piques", "pique", "racing", "race"].contains(where: {
             normalized == $0 || paddedNorm.contains(" \($0) ")
         }) {
             return .race
