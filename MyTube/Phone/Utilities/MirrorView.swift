@@ -1,0 +1,287 @@
+import AVFoundation
+import SwiftUI
+import UIKit
+
+/// Tonos de luz del espejo de camerino.
+enum MirrorLight: String, CaseIterable, Identifiable {
+    case off, warm, neutral, cool, glam
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .off: "Apagada"
+        case .warm: "Cálida"
+        case .neutral: "Neutra"
+        case .cool: "Fría"
+        case .glam: "Glam"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .off: "lightbulb.slash.fill"
+        default: "lightbulb.fill"
+        }
+    }
+
+    /// Color del bombillo.
+    var bulb: Color {
+        switch self {
+        case .off: Color(hex: "#5A5A66")
+        case .warm: Color(hex: "#FFC98A")
+        case .neutral: Color(hex: "#FFF3DF")
+        case .cool: Color(hex: "#CFE6FF")
+        case .glam: Color(hex: "#FFC2DE")
+        }
+    }
+
+    /// Color del relleno de luz sobre el rostro.
+    var glow: Color {
+        switch self {
+        case .off: .clear
+        case .warm: Color(hex: "#FFB152")
+        case .neutral: Color(hex: "#FFF6E6")
+        case .cool: Color(hex: "#9CCBFF")
+        case .glam: Color(hex: "#FF9FC6")
+        }
+    }
+
+    var isOn: Bool { self != .off }
+}
+
+/// Cámara frontal para el espejo. La sesión corre en su propia cola.
+@MainActor
+final class MirrorCamera: ObservableObject {
+    enum State { case idle, ready, denied, failed }
+    @Published private(set) var state: State = .idle
+
+    let session = AVCaptureSession()
+    private let queue = DispatchQueue(label: "mirror.session")
+    private var configured = false
+
+    func start() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            configureAndRun()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                Task { @MainActor in granted ? self.configureAndRun() : (self.state = .denied) }
+            }
+        default:
+            state = .denied
+        }
+    }
+
+    private func configureAndRun() {
+        if !configured {
+            session.beginConfiguration()
+            session.sessionPreset = .high
+            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
+                  let input = try? AVCaptureDeviceInput(device: device),
+                  session.canAddInput(input) else {
+                session.commitConfiguration()
+                state = .failed
+                return
+            }
+            session.addInput(input)
+            session.commitConfiguration()
+            configured = true
+        }
+        state = .ready
+        queue.async { [session] in if !session.isRunning { session.startRunning() } }
+    }
+
+    func stop() {
+        queue.async { [session] in if session.isRunning { session.stopRunning() } }
+    }
+}
+
+/// Espejo de camerino: cámara frontal con marco de bombillos y luz de maquillaje regulable.
+struct MirrorView: View {
+    @StateObject private var camera = MirrorCamera()
+    @State private var light: MirrorLight = .neutral
+    @State private var intensity: Double = 0.6
+    @State private var previousBrightness: CGFloat = UIScreen.main.brightness
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            switch camera.state {
+            case .ready:
+                mirror
+            case .denied:
+                permissionMessage(
+                    title: "Activa la cámara",
+                    message: "El espejo necesita la cámara frontal. Puedes activarla en Ajustes.",
+                    showsSettings: true)
+            case .failed:
+                permissionMessage(title: "Cámara no disponible",
+                                  message: "No se pudo abrir la cámara frontal en este dispositivo.",
+                                  showsSettings: false)
+            case .idle:
+                ProgressView().tint(.white)
+            }
+        }
+        .onAppear { camera.start() }
+        .onDisappear {
+            camera.stop()
+            UIScreen.main.brightness = previousBrightness
+        }
+        .onChange(of: light) { _, _ in applyBrightness() }
+        .statusBarHidden(true)
+    }
+
+    private var mirror: some View {
+        GeometryReader { geo in
+            let minDim = min(geo.size.width, geo.size.height)
+            ZStack {
+                // Imagen de la cámara (ya viene reflejada como un espejo real).
+                MirrorPreview(session: camera.session)
+                    .ignoresSafeArea()
+
+                // Relleno de luz sobre el rostro (simula la luz del camerino).
+                if light.isOn {
+                    RadialGradient(colors: [.clear, light.glow.opacity(intensity)],
+                                   center: .center, startRadius: minDim * 0.28, endRadius: minDim * 0.78)
+                        .blendMode(.screen)
+                        .allowsHitTesting(false)
+                        .ignoresSafeArea()
+                }
+
+                // Marco de bombillos de camerino.
+                BulbFrame(color: light.bulb, on: light.isOn)
+                    .allowsHitTesting(false)
+
+                VStack {
+                    Spacer()
+                    controls
+                }
+                .padding(.bottom, 24)
+                .padding(.horizontal, 20)
+            }
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 16) {
+            // Intensidad (solo con la luz encendida).
+            if light.isOn {
+                HStack(spacing: 12) {
+                    Image(systemName: "sun.min.fill").foregroundStyle(.white.opacity(0.7))
+                    Slider(value: $intensity, in: 0.2...1).tint(light.glow)
+                        .onChange(of: intensity) { _, _ in applyBrightness() }
+                    Image(systemName: "sun.max.fill").foregroundStyle(.white)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .background(.ultraThinMaterial, in: Capsule())
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
+            // Selector de tono de luz.
+            HStack(spacing: 10) {
+                ForEach(MirrorLight.allCases) { tone in
+                    Button {
+                        withAnimation(.spring(duration: 0.3)) { light = tone }
+                    } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: tone.icon)
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(tone == .off ? .white : tone.bulb)
+                            Text(tone.title).font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(light == tone ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.white.opacity(0.08)),
+                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(light == tone ? Color.white.opacity(0.8) : .clear, lineWidth: 1.5))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(Text(tone.title))
+                }
+            }
+        }
+        .animation(.spring(duration: 0.3), value: light)
+    }
+
+    private func permissionMessage(title: LocalizedStringKey, message: LocalizedStringKey, showsSettings: Bool) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: "camera.fill").font(.system(size: 44)).foregroundStyle(.white.opacity(0.8))
+            Text(title).font(.title3.weight(.bold)).foregroundStyle(.white)
+            Text(message).font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                .multilineTextAlignment(.center)
+            if showsSettings {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                } label: {
+                    Text("Abrir ajustes").font(.headline).foregroundStyle(.black)
+                        .padding(.horizontal, 22).padding(.vertical, 12)
+                        .background(.white, in: Capsule())
+                }
+            }
+        }
+        .padding(40)
+    }
+
+    /// Con la luz encendida, sube el brillo de la pantalla para iluminar mejor el rostro.
+    private func applyBrightness() {
+        UIScreen.main.brightness = light.isOn ? min(1, 0.6 + intensity * 0.4) : previousBrightness
+    }
+}
+
+/// Bombillos alrededor del marco, como un espejo de camerino.
+private struct BulbFrame: View {
+    let color: Color
+    let on: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let countX = max(5, Int(w / 46))
+            let countY = max(6, Int(h / 56))
+            ZStack {
+                // Arriba y abajo.
+                ForEach(0..<countX, id: \.self) { i in
+                    let x = w * (Double(i) + 0.5) / Double(countX)
+                    bulb.position(x: x, y: 16)
+                    bulb.position(x: x, y: h - 16)
+                }
+                // Lados.
+                ForEach(0..<countY, id: \.self) { i in
+                    let y = h * (Double(i) + 0.5) / Double(countY)
+                    bulb.position(x: 16, y: y)
+                    bulb.position(x: w - 16, y: y)
+                }
+            }
+        }
+    }
+
+    private var bulb: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 14, height: 14)
+            .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+            .shadow(color: on ? color.opacity(0.9) : .clear, radius: on ? 7 : 0)
+    }
+}
+
+/// Vista de la cámara con capa de previsualización.
+private struct MirrorPreview: UIViewRepresentable {
+    let session: AVCaptureSession
+
+    func makeUIView(context: Context) -> PreviewView {
+        let view = PreviewView()
+        view.videoPreviewLayer.session = session
+        view.videoPreviewLayer.videoGravity = .resizeAspectFill
+        return view
+    }
+
+    func updateUIView(_ uiView: PreviewView, context: Context) {}
+
+    final class PreviewView: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var videoPreviewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    }
+}

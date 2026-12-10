@@ -139,6 +139,26 @@ struct UtilityIcon: View {
         case .worldClock: worldClock
         case .speedTest: speedTest
         case .translator: translator
+        case .mirror: mirror
+        }
+    }
+
+    /// Espejo de camerino: marco oscuro con bombillos alrededor.
+    private var mirror: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#3A2F4A"), Color(hex: "#15101F")], startPoint: .top, endPoint: .bottom)
+            RoundedRectangle(cornerRadius: size * 0.1, style: .continuous)
+                .fill(Color(hex: "#0B0A12"))
+                .padding(size * 0.2)
+            // Bombillos alrededor.
+            ForEach(0..<12, id: \.self) { i in
+                Circle().fill(Color(hex: "#FFE9A8"))
+                    .frame(width: size * 0.07, height: size * 0.07)
+                    .shadow(color: Color(hex: "#FFE9A8").opacity(0.9), radius: size * 0.03)
+                    .offset(y: -size * 0.33)
+                    .rotationEffect(.degrees(Double(i) / 12 * 360))
+            }
+            Image(systemName: "sparkles").font(.system(size: size * 0.22, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
         }
     }
 
@@ -334,6 +354,7 @@ struct UtilityScreen: View {
         case .worldClock: WorldClockView()
         case .speedTest: SpeedTestView()
         case .translator: TranslatorView()
+        case .mirror: MirrorView()
         }
     }
 }

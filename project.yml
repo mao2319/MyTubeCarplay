@@ -57,6 +57,7 @@ targets:
         NSMicrophoneUsageDescription: Lets Go MyCar usa el micrófono para escuchar al asistente («Go» o «Lets Go»), jugar con la voz, grabar notas de voz y hablar en el Radioteléfono mientras mantienes presionado el botón.
         NSSpeechRecognitionUsageDescription: Lets Go MyCar reconoce tu voz para entender tus órdenes, operaciones y respuestas en los juegos.
         NSCalendarsFullAccessUsageDescription: Lets Go MyCar muestra tus eventos del día en Calendario. No se envían a ningún servidor.
+        NSCameraUsageDescription: Lets Go MyCar usa la cámara frontal para el Espejo, con luz tipo camerino para que te arregles antes de salir.
         ITSAppUsesNonExemptEncryption: false
         LSApplicationQueriesSchemes: [music]
         KnowledgeBaseURL: https://capitalgames.vercel.app/api/letsgo/knowledge
