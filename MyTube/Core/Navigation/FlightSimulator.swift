@@ -22,7 +22,7 @@ struct SimFlight: Identifiable, Equatable {
 
     static func == (a: SimFlight, b: SimFlight) -> Bool { a.id == b.id }
 
-    var statusText: String {
+    @MainActor var statusText: String {
         let lang = GameLanguage.current
         switch phase {
         case .enroute: return lang.t("En ruta", "En route")
