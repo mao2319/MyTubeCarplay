@@ -10,6 +10,8 @@ enum LaunchTarget: Equatable, Hashable {
     case map
     /// Radioteléfono / Walkie-Talkie.
     case radioPhone
+    /// Oraciones (Religión). `id` opcional abre y reza una oración concreta.
+    case prayers(id: String?)
     /// Buscar un servicio cerca en el mapa ("busca un montallantas").
     case service(ServiceKind)
     /// Calculadora, calendario, tiempo o brújula.
@@ -24,6 +26,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .game(let kind): kind.title
         case .map: String(localized: "Lets Go Maps")
         case .radioPhone: String(localized: "Radio de conductores")
+        case .prayers: String(localized: "Oraciones")
         case .service(let service): service.title
         case .utility(let kind): kind.title
         }
@@ -38,6 +41,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .game(let kind): "game:\(kind.rawValue)"
         case .map: "map"
         case .radioPhone: "radiophone"
+        case .prayers(let id): id.map { "prayers:\($0)" } ?? "prayers"
         case .service(let service): "service:\(service.rawValue)"
         case .utility(let kind): "utility:\(kind.rawValue)"
         }
@@ -48,6 +52,8 @@ enum LaunchTarget: Equatable, Hashable {
         if identifier == "karaoke" { self = .karaoke; return }
         if identifier == "map" { self = .map; return }
         if identifier == "radiophone" { self = .radioPhone; return }
+        if identifier == "prayers" { self = .prayers(id: nil); return }
+        if identifier.hasPrefix("prayers:") { self = .prayers(id: String(identifier.dropFirst(8))); return }
         if identifier.hasPrefix("service:"), let service = ServiceKind(rawValue: String(identifier.dropFirst(8))) { self = .service(service); return }
         if identifier.hasPrefix("utility:"), let kind = UtilityKind(rawValue: String(identifier.dropFirst(8))) { self = .utility(kind); return }
         if identifier.hasPrefix("app:"), let id = UUID(uuidString: String(identifier.dropFirst(4))) { self = .app(id); return }
@@ -58,7 +64,7 @@ enum LaunchTarget: Equatable, Hashable {
     /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
     @MainActor
     static var all: [LaunchTarget] {
-        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
+        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .prayers(id: nil), .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
     }
 }
 
@@ -87,6 +93,7 @@ enum LaunchCommand {
         "lets go", "let s go", "hey go", "go", "lets", "oye", "hey", "por favor", "please",
         "abre el juego", "abrir el juego", "abre la app", "abrir la app", "abreme", "abre", "abrir", "pon", "poner", "ponme",
         "quiero jugar", "quiero escuchar", "quiero ver", "quiero", "jugar al", "jugar a", "jugar", "juega", "juego de", "juego",
+        "reza conmigo", "recemos", "rezemos", "oremos", "reza", "rezar", "orar", "pray with me", "let s pray", "pray",
         "open the game", "open the app", "open", "play the game", "play", "start", "launch", "i want to", "game", "the", "el", "la", "al", "a",
     ]
 
@@ -102,10 +109,20 @@ enum LaunchCommand {
     }
 
     static func parse(_ raw: String, apps: [LinkedApp]) -> LaunchTarget? {
+        let normalized = GameText.normalize(raw)
+        let paddedNorm = " \(normalized) "
+
+        // Oraciones: "reza el padre nuestro" abre y reza esa oración; "abre/quiero oraciones" abre la sección.
+        if let prayer = PrayerLibrary.match(normalized) {
+            return .prayers(id: prayer.key)
+        }
+        if PrayerLibrary.sectionAliases.contains(where: { normalized == $0 || paddedNorm.contains(" \($0) ") || ($0.count >= 5 && normalized.contains($0)) }) {
+            return .prayers(id: nil)
+        }
+
         let query = strip(raw)
         guard !query.isEmpty else { return nil }
         // "busca un montallantas", "hotel cerca", "find a mechanic"
-        let normalized = GameText.normalize(raw)
         if ["busca", "buscar", "buscame", "cerca", "find", "search", "nearest", "donde hay"].contains(where: { normalized.contains($0) }),
            let service = ServiceKind.match(normalized) {
             return .service(service)

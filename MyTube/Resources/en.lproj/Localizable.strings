@@ -956,3 +956,12 @@
 "Grabando… suelta" = "Recording… release";
 "Reporte de voz" = "Voice report";
 "Mantén presionado" = "Press and hold";
+
+/* Oraciones (Religión) */
+"Oraciones" = "Prayers";
+"Lista" = "List";
+"Desde el inicio" = "From the start";
+"Reza en voz alta mientras conduces" = "Pray aloud while you drive";
+"Reza mientras conduces. Toca una oración y escúchala en voz alta." = "Pray while you drive. Tap a prayer and hear it aloud.";
+"También por voz: «Lets Go, reza el Padre Nuestro»." = "By voice too: “Lets Go, pray the Our Father.”";
+"Toca una para rezar en voz alta" = "Tap one to pray it aloud";

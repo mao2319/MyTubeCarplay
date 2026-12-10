@@ -253,6 +253,12 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             openMap()
         case .radioPhone:
             LaunchRouter.shared.pendingPhone = target
+        case .prayers(let id):
+            if let id, let prayer = PrayerLibrary.prayer(key: id) {
+                PrayerSpeaker.shared.play(prayer)
+            } else {
+                showPrayers()
+            }
         case .service(let service):
             openMap()
             Task { await self.goToNearest(service) }
@@ -427,6 +433,30 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         }
         let list = CPListTemplate(title: String(localized: "Juegos"),
                                   sections: [CPListSection(items: items, header: String(localized: "Se juegan con la voz"),
+                                                           sectionIndexTitle: nil)])
+        interfaceController.pushTemplate(list, animated: true, completion: nil)
+    }
+
+    /// Lista de oraciones en el auto: al tocar una, se reza por los parlantes (solo audio, sin mirar).
+    private func showPrayers() {
+        guard let interfaceController else {
+            LaunchRouter.shared.pendingPhone = .prayers(id: nil)
+            return
+        }
+        let items: [CPListItem] = PrayerLibrary.all.map { prayer in
+            let item = CPListItem(text: "\(prayer.letter).  \(prayer.title)", detailText: prayer.subtitle,
+                                  image: UIImage(systemName: prayer.symbol))
+            item.handler = { _, completion in
+                Task { @MainActor in
+                    PrayerSpeaker.shared.play(prayer)
+                    completion()
+                }
+            }
+            return item
+        }
+        let list = CPListTemplate(title: String(localized: "Oraciones"),
+                                  sections: [CPListSection(items: items,
+                                                           header: String(localized: "Toca una para rezar en voz alta"),
                                                            sectionIndexTitle: nil)])
         interfaceController.pushTemplate(list, animated: true, completion: nil)
     }

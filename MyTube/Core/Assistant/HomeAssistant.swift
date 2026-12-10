@@ -291,7 +291,8 @@ final class HomeAssistant: ObservableObject {
             return .weather(day: day, city: weatherCity(from: raw))
         }
 
-        let launchVerbs = ["abre", "abrir", "abreme", "pon", "ponme", "poner", "juega", "jugar", "juguemos", "open", "play", "launch"]
+        let launchVerbs = ["abre", "abrir", "abreme", "pon", "ponme", "poner", "juega", "jugar", "juguemos", "open", "play", "launch",
+                           "reza", "rezar", "rezemos", "recemos", "oremos", "orar", "pray"]
         if let first = text.split(separator: " ").first, launchVerbs.contains(String(first)) { return .launch }
 
         let navWords = ["llevame", "lleveme", "vamos a", "vamos al", "navega", "ruta a", "ruta al", "como llego", "quiero ir",

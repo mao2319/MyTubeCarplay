@@ -17,8 +17,35 @@ final class LaunchCommandTests: XCTestCase {
     }
 
     func testTargetIdentifiersRoundTrip() {
-        for target in [LaunchTarget.radio, .karaoke, .game(.boom), .app(youtube.id)] {
+        for target in [LaunchTarget.radio, .karaoke, .game(.boom), .app(youtube.id), .prayers(id: nil), .prayers(id: "padre-nuestro")] {
             XCTAssertEqual(LaunchTarget(identifier: target.identifier), target)
+        }
+    }
+
+    func testOpensPrayers() {
+        // La sección completa.
+        XCTAssertEqual(LaunchCommand.parse("Lets Go, abre oraciones", apps: []), .prayers(id: nil))
+        XCTAssertEqual(LaunchCommand.parse("quiero rezar", apps: []), .prayers(id: nil))
+        XCTAssertEqual(LaunchCommand.parse("let's pray", apps: []), .prayers(id: nil))
+        // Una oración concreta: abre y la reza.
+        XCTAssertEqual(LaunchCommand.parse("reza el padre nuestro", apps: []), .prayers(id: "padre-nuestro"))
+        XCTAssertEqual(LaunchCommand.parse("pon el ave maria", apps: []), .prayers(id: "ave-maria"))
+        XCTAssertEqual(LaunchCommand.parse("reza la oración del conductor", apps: []), .prayers(id: "conductor"))
+        XCTAssertEqual(LaunchCommand.parse("pray the rosary", apps: []), .prayers(id: "rosario"))
+        // No debe secuestrar comandos parecidos: "conductores" contiene "conductor".
+        XCTAssertEqual(LaunchCommand.parse("abre radio de conductores", apps: []), .radioPhone)
+        XCTAssertEqual(LaunchCommand.parse("pon radio en vivo", apps: []), .radio)
+    }
+
+    func testPrayerLibraryIsConsistent() {
+        let keys = PrayerLibrary.all.map(\.key)
+        XCTAssertEqual(Set(keys).count, keys.count, "Claves de oración repetidas")
+        let letters = PrayerLibrary.all.map(\.letter)
+        XCTAssertEqual(Set(letters).count, letters.count, "Letras repetidas")
+        for prayer in PrayerLibrary.all {
+            XCTAssertFalse(prayer.linesES.isEmpty, "\(prayer.key) sin texto en español")
+            XCTAssertEqual(prayer.linesES.count, prayer.linesEN.count, "\(prayer.key): líneas es/en no coinciden")
+            XCTAssertEqual(PrayerLibrary.prayer(key: prayer.key), prayer)
         }
     }
 }

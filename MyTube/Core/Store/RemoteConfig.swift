@@ -11,6 +11,7 @@ struct LetsGoConfig: Codable, Equatable {
         var karaoke = true
         var utilities = true
         var games = true
+        var prayers = true
 
         init() {}
 
@@ -22,6 +23,7 @@ struct LetsGoConfig: Codable, Equatable {
             karaoke = (try? c.decode(Bool.self, forKey: .karaoke)) ?? true
             utilities = (try? c.decode(Bool.self, forKey: .utilities)) ?? true
             games = (try? c.decode(Bool.self, forKey: .games)) ?? true
+            prayers = (try? c.decode(Bool.self, forKey: .prayers)) ?? true
         }
     }
 
