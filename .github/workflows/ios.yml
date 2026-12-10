@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     name: Compilar, probar y generar IPA
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -85,7 +85,7 @@ jobs:
     # Solo a mano (Actions › iOS Build › Run workflow): en cada envío duplicaba el tiempo y GitHub
     # a veces no conseguía una Mac libre para ella.
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 40
     continue-on-error: true
     steps:
