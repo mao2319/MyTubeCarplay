@@ -536,6 +536,9 @@ struct CalendarView: View {
     @State private var events: [EKEvent] = []
     @State private var access = EKEventStore.authorizationStatus(for: .event)
     @State private var eventStore = EKEventStore()
+    /// Conteo de eventos por día de la semana actual y total, para ver la carga.
+    @State private var weekCounts: [(day: Date, count: Int)] = []
+    @State private var weekTotal = 0
 
     private var locale: Locale { GameLanguage.current.locale }
     private var calendar: Calendar {
@@ -554,6 +557,29 @@ struct CalendarView: View {
                 }
                 .padding(.vertical, 8)
             }
+            if access == .fullAccess {
+                Section {
+                    ForEach(weekCounts, id: \.day) { item in
+                        Button { selected = item.day } label: {
+                            HStack {
+                                Text(item.day.formatted(.dateTime.weekday(.wide).day().locale(locale)).capitalizedFirst)
+                                    .foregroundStyle(calendar.isDateInToday(item.day) ? Color(hex: "#FF3B30") : Color.primary)
+                                Spacer()
+                                if item.count > 0 {
+                                    Text("\(item.count)").font(.caption.weight(.bold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 8).padding(.vertical, 2)
+                                        .background(Color.accentColor, in: Capsule())
+                                } else {
+                                    Text("—").foregroundStyle(Color.secondary)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("Esta semana · \(weekTotal) \(weekTotal == 1 ? String(localized: "evento") : String(localized: "eventos"))")
+                }
+            }
             Section {
                 if access == .fullAccess {
                     if events.isEmpty { Text("Sin eventos").foregroundStyle(Color.secondary) }
@@ -567,7 +593,7 @@ struct CalendarView: View {
                 Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)).capitalizedFirst)
             }
         }
-        .onAppear(perform: loadEvents)
+        .onAppear { loadEvents(); loadWeek() }
         .onChange(of: selected) { _, _ in loadEvents() }
     }
 
@@ -639,7 +665,23 @@ struct CalendarView: View {
             _ = try? await eventStore.requestFullAccessToEvents()
             access = EKEventStore.authorizationStatus(for: .event)
             loadEvents()
+            loadWeek()
         }
+    }
+
+    /// Carga el conteo de eventos por día de la semana actual (hoy y toda la semana).
+    private func loadWeek() {
+        guard access == .fullAccess, let week = calendar.dateInterval(of: .weekOfYear, for: Date()) else { return }
+        let all = eventStore.events(matching: eventStore.predicateForEvents(withStart: week.start, end: week.end, calendars: nil))
+        var counts: [(day: Date, count: Int)] = []
+        var day = week.start
+        while day < week.end {
+            counts.append((day, all.filter { calendar.isDate($0.startDate, inSameDayAs: day) }.count))
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        weekCounts = counts
+        weekTotal = all.count
     }
 
     private func loadEvents() {

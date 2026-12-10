@@ -11,6 +11,7 @@ struct RaceView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var timer = RaceTimer()
     @ObservedObject private var cloud = LetsGoCloud.shared
+    @ObservedObject private var store = MapStore.shared
     @State private var tab = 0
     @State private var challenge: NearbyDriver?
 
@@ -151,10 +152,26 @@ struct RaceView: View {
 
     private var challengeTab: some View {
         VStack(spacing: 12) {
-            if cloud.nearbyDrivers.isEmpty {
-                Text("No hay conductores cerca para retar ahora.\nActiva «Mostrarme a otros conductores» en el mapa.")
+            // Mostrarse a otros conductores desde aquí, sin ir al mapa.
+            Toggle(isOn: $store.shareLocation) {
+                Label("Mostrarme a otros conductores", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            }
+            .tint(RacePalette.accent)
+            .padding(12)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+            .onChange(of: store.shareLocation) { _, on in
+                if on { cloud.start(); NavigationEngine.shared.start() }
+            }
+
+            if !store.shareLocation {
+                Text("Actívalo para ver y retar a los conductores cerca de ti.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.7))
-                    .multilineTextAlignment(.center).padding(.top, 30)
+                    .multilineTextAlignment(.center).padding(.top, 20)
+            } else if cloud.nearbyDrivers.isEmpty {
+                Text("Buscando conductores cerca…")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(.center).padding(.top, 20)
             } else {
                 ScrollView {
                     VStack(spacing: 10) {

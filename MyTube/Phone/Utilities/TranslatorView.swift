@@ -14,6 +14,8 @@ final class TranslatorModel: ObservableObject {
     @Published private(set) var active: GameLanguage?
     @Published var showTranslation = false
     @Published var message = ""
+    /// Leer la traducción en voz alta (si está apagado, solo subtítulos).
+    @Published var voiceEnabled = true
     /// Traducción lista para mostrar.
     @Published var translated = ""
     @Published private(set) var translatedLang: GameLanguage?
@@ -57,7 +59,7 @@ final class TranslatorModel: ObservableObject {
         pending = nil
         translated = text
         translatedLang = lang
-        speak(text, lang)
+        if voiceEnabled { speak(text, lang) }
     }
 
     /// La traducción falló: limpia el pendiente y avisa.
@@ -85,58 +87,144 @@ final class TranslatorModel: ObservableObject {
     }
 }
 
+enum TranslatorMode: String, CaseIterable, Identifiable {
+    case turns, conversation
+    var id: String { rawValue }
+    var title: LocalizedStringKey { self == .turns ? "Por turnos" : "Conversación" }
+}
+
 struct TranslatorView: View {
     @StateObject private var model = TranslatorModel()
+    @StateObject private var live = LiveSubtitleEngine()
+    @State private var mode: TranslatorMode = .turns
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text("Habla y toca el idioma; la app traduce y lee la traducción.")
-                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .padding(.top, 10)
-
-            // Texto reconocido.
-            VStack(spacing: 6) {
-                Image(systemName: "waveform").font(.title).foregroundStyle(model.active != nil ? Color.accentColor : .secondary)
-                Text(model.recognized.isEmpty ? "…" : model.recognized)
-                    .font(.title3).multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 70)
-            }
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-
-            // Traducción (iOS 18+): se muestra y se reproduce al terminar.
-            if !model.translated.isEmpty, let lang = model.translatedLang {
-                VStack(spacing: 6) {
-                    Image(systemName: "character.bubble.fill").font(.title2).foregroundStyle(Color.accentColor)
-                    Text(model.translated)
-                        .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: 70)
-                    Button { model.speak(model.translated, lang) } label: {
-                        Label("Repetir", systemImage: "speaker.wave.2.fill").font(.subheadline.weight(.semibold))
-                    }
+        VStack(spacing: 18) {
+            HStack(spacing: 12) {
+                Picker("Modo", selection: $mode) {
+                    ForEach(TranslatorMode.allCases) { Text($0.title).tag($0) }
                 }
-                .padding()
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 18))
+                .pickerStyle(.segmented)
+
+                // Sonido on/off: con sonido lee la traducción; sin sonido, solo subtítulos.
+                Button {
+                    let on = !model.voiceEnabled
+                    model.voiceEnabled = on
+                    live.voiceEnabled = on
+                } label: {
+                    Image(systemName: model.voiceEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 40, height: 32)
+                        .background(model.voiceEnabled ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)),
+                                    in: RoundedRectangle(cornerRadius: 9))
+                        .foregroundStyle(model.voiceEnabled ? Color.accentColor : .secondary)
+                }
+                .accessibilityLabel(Text(model.voiceEnabled ? "Sonido activado, toca para solo subtítulos" : "Solo subtítulos, toca para activar sonido"))
+            }
+            .padding(.top, 8)
+
+            switch mode {
+            case .turns: turnsMode
+            case .conversation: conversationMode
+            }
+        }
+        .padding()
+        .modifier(AutoTranslateModifier(model: model))
+        .modifier(TranslateModifier(isPresented: $model.showTranslation, text: model.recognized))
+        .modifier(ConversationTranslateModifier(engine: live))
+        .onChange(of: mode) { _, newMode in
+            if newMode == .turns { live.stop() } else { model.stop() }
+        }
+        .onAppear { HomeAssistant.shared.suspend(); live.voiceEnabled = model.voiceEnabled }
+        .onDisappear { model.stop(); live.stop(); HomeAssistant.shared.resume() }
+    }
+
+    // MARK: - Modo por turnos (toca el idioma que vas a hablar)
+
+    private var turnsMode: some View {
+        VStack(spacing: 18) {
+            Text("Toca el idioma, habla, y la app traduce y lee la traducción.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+
+            subtitleCard(icon: "waveform", active: model.active != nil,
+                         text: model.recognized.isEmpty ? "…" : model.recognized, highlighted: false)
+
+            if !model.translated.isEmpty, let lang = model.translatedLang {
+                subtitleCard(icon: "character.bubble.fill", active: false, text: model.translated, highlighted: true)
+                    .overlay(alignment: .bottomTrailing) {
+                        Button { model.speak(model.translated, lang) } label: {
+                            Image(systemName: "speaker.wave.2.fill").padding(10)
+                        }.accessibilityLabel(Text("Repetir"))
+                    }
             }
 
-            if !model.message.isEmpty {
-                Text(model.message).font(.footnote).foregroundStyle(.secondary)
-            }
+            if !model.message.isEmpty { Text(model.message).font(.footnote).foregroundStyle(.secondary) }
 
             HStack(spacing: 14) {
                 langButton(.es, flag: "🇨🇴", label: "Hablar español")
                 langButton(.en, flag: "🇺🇸", label: "Speak English")
             }
-
             Spacer()
             Text("Usa la traducción de Apple. La primera vez puede descargar el idioma.")
                 .font(.caption).foregroundStyle(.tertiary).multilineTextAlignment(.center).padding(.horizontal)
         }
+    }
+
+    // MARK: - Modo conversación (detecta el idioma automáticamente, por turnos)
+
+    private var conversationMode: some View {
+        VStack(spacing: 18) {
+            Text("Hablen por turnos: detecta el idioma, subtitula y lee la traducción en el idioma del otro.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+
+            // Subtítulo del que habla.
+            subtitleCard(icon: live.running ? "waveform" : "mic.slash",
+                         active: live.running,
+                         text: live.source.isEmpty ? (live.running ? "Escuchando…" : "Toca «Iniciar»") : live.source,
+                         highlighted: false,
+                         flag: live.sourceLang.map(flag))
+
+            // Subtítulo traducido.
+            if !live.translated.isEmpty {
+                subtitleCard(icon: "character.bubble.fill", active: false, text: live.translated, highlighted: true,
+                             flag: live.translatedLang.map(flag))
+            }
+
+            if !live.message.isEmpty { Text(live.message).font(.footnote).foregroundStyle(.secondary) }
+
+            Button {
+                if live.running { live.stop() } else { Task { await live.start() } }
+            } label: {
+                Label(live.running ? "Detener" : "Iniciar conversación",
+                      systemImage: live.running ? "stop.fill" : "waveform.badge.mic")
+                    .font(.headline).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    .background(live.running ? Color(hex: "#FF3B30") : Color.accentColor, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(PressableStyle())
+
+            Spacer()
+            Text("Detección y traducción con los recursos de Apple (iOS 18+). La primera vez puede descargar el idioma.")
+                .font(.caption).foregroundStyle(.tertiary).multilineTextAlignment(.center).padding(.horizontal)
+        }
+    }
+
+    private func flag(_ lang: GameLanguage) -> String { lang == .es ? "🇨🇴" : "🇺🇸" }
+
+    private func subtitleCard(icon: String, active: Bool, text: String, highlighted: Bool, flag: String? = nil) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.title2).foregroundStyle(highlighted ? Color.accentColor : (active ? Color.accentColor : .secondary))
+                if let flag { Text(flag).font(.title2) }
+            }
+            Text(text)
+                .font(highlighted ? .title3.weight(.semibold) : .title3)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 64)
+        }
         .padding()
-        .modifier(AutoTranslateModifier(model: model))
-        .modifier(TranslateModifier(isPresented: $model.showTranslation, text: model.recognized))
-        .onAppear { HomeAssistant.shared.suspend() }
-        .onDisappear { model.stop(); HomeAssistant.shared.resume() }
+        .background(highlighted ? AnyShapeStyle(Color.accentColor.opacity(0.12)) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)),
+                    in: RoundedRectangle(cornerRadius: 18))
     }
 
     private func langButton(_ lang: GameLanguage, flag: String, label: LocalizedStringKey) -> some View {
@@ -196,6 +284,58 @@ private struct AutoTranslateInner<Content: View>: View {
                     await MainActor.run { model.didTranslate(response.targetText, to: target) }
                 } else {
                     await MainActor.run { model.failTranslation(target) }
+                }
+            }
+    }
+}
+
+/// Traducción bidireccional del modo conversación (iOS 18+): dos sesiones (es→en y en→es)
+/// que traducen cada turno completo y lo entregan al motor para mostrarlo y leerlo.
+private struct ConversationTranslateModifier: ViewModifier {
+    @ObservedObject var engine: LiveSubtitleEngine
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            ConversationInner(engine: engine) { content }
+        } else {
+            content
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct ConversationInner<Content: View>: View {
+    @ObservedObject var engine: LiveSubtitleEngine
+    @ViewBuilder var content: () -> Content
+    @State private var esConfig: TranslationSession.Configuration?
+    @State private var enConfig: TranslationSession.Configuration?
+
+    var body: some View {
+        content()
+            .onChange(of: engine.running) { _, run in
+                if run {
+                    esConfig = TranslationSession.Configuration(source: Locale.Language(identifier: "es"),
+                                                                target: Locale.Language(identifier: "en"))
+                    enConfig = TranslationSession.Configuration(source: Locale.Language(identifier: "en"),
+                                                                target: Locale.Language(identifier: "es"))
+                } else {
+                    esConfig = nil; enConfig = nil
+                }
+            }
+            .translationTask(esConfig) { session in
+                guard let stream = await MainActor.run(body: { engine.esSegments }) else { return }
+                for await text in stream {
+                    if let response = try? await session.translate(text) {
+                        await MainActor.run { engine.didTranslateSegment(response.targetText, to: .en) }
+                    }
+                }
+            }
+            .translationTask(enConfig) { session in
+                guard let stream = await MainActor.run(body: { engine.enSegments }) else { return }
+                for await text in stream {
+                    if let response = try? await session.translate(text) {
+                        await MainActor.run { engine.didTranslateSegment(response.targetText, to: .es) }
+                    }
                 }
             }
     }
