@@ -16,6 +16,16 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertEqual(DistanceUnit.imperial.speed(26.82), 60)
     }
 
+    func testFlightGeometry() {
+        let origin = CLLocationCoordinate2D(latitude: 4.70, longitude: -74.14)
+        // Rumbo hacia un punto al norte ≈ 0°, al este ≈ 90°.
+        XCTAssertEqual(FlightSimulator.bearing(from: origin, to: CLLocationCoordinate2D(latitude: 5.70, longitude: -74.14)), 0, accuracy: 1)
+        XCTAssertEqual(FlightSimulator.bearing(from: origin, to: CLLocationCoordinate2D(latitude: 4.70, longitude: -73.14)), 90, accuracy: 1)
+        // Moverse al norte sube la latitud; al este sube la longitud.
+        XCTAssertGreaterThan(FlightSimulator.move(origin, headingDegrees: 0, speedKt: 400, seconds: 10).latitude, origin.latitude)
+        XCTAssertGreaterThan(FlightSimulator.move(origin, headingDegrees: 90, speedKt: 400, seconds: 10).longitude, origin.longitude)
+    }
+
     func testServiceMatching() {
         XCTAssertEqual(ServiceKind.match("busca un montallantas"), .tireRepair)
         XCTAssertEqual(ServiceKind.match("taller mecánico cerca"), .mechanic)

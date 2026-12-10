@@ -912,6 +912,7 @@ struct MapMoreSheet: View {
                     .pickerStyle(.segmented)
                     Toggle("Mapa en 3D", isOn: $store.map3D)
                     Toggle("Tráfico en vivo", isOn: $store.showTraffic)
+                    Toggle("Aviones en el mapa", isOn: $store.showFlights)
                 }
                 LazyVGrid(columns: columns, spacing: 12) {
                     Button { switchTo(.chat) } label: { tile("Mensaje", "text.bubble.fill", Color(hex: "#5E5CE6")) }

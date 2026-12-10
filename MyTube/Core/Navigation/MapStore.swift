@@ -37,6 +37,8 @@ final class MapStore: ObservableObject {
     @Published var rainEffect: Bool { didSet { save(rainEffect, "rainEffect") } }
     /// Tráfico en vivo de Apple Maps sobre las vías.
     @Published var showTraffic: Bool { didSet { save(showTraffic, "showTraffic") } }
+    /// Capa de aviones sobre el mapa (por ahora con datos simulados).
+    @Published var showFlights: Bool { didSet { save(showFlights, "showFlights") } }
     /// Ya se le avisó que otros conductores lo ven (compartir viene activado).
     @Published var sharingNoticeShown: Bool { didSet { save(sharingNoticeShown, "sharingNoticeShown") } }
 
@@ -78,6 +80,7 @@ final class MapStore: ObservableObject {
         rainEffect = Self.read(Bool.self, "rainEffect", in: base) ?? true
         map3D = Self.read(Bool.self, "map3D", in: base) ?? true
         showTraffic = Self.read(Bool.self, "showTraffic", in: base) ?? true
+        showFlights = Self.read(Bool.self, "showFlights", in: base) ?? false
         home = Self.read(SavedPlace.self, "home", in: base)
         favorites = Self.read([SavedPlace].self, "favorites", in: base) ?? []
         trips = Self.read([TripRecord].self, "trips", in: base) ?? []

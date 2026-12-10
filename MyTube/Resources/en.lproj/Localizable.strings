@@ -979,3 +979,10 @@
 "El cumpleaños de cada país y villancicos" = "Each country's birthday song and carols";
 "También por voz: «Lets Go, pon villancicos»." = "By voice too: “Lets Go, play carols.”";
 "También por voz: «Lets Go, pon Las Mañanitas»." = "By voice too: “Lets Go, play Las Mañanitas.”";
+
+/* Aviones en el mapa (datos simulados) */
+"Aviones en el mapa" = "Planes on the map";
+"Origen" = "From";
+"Altitud" = "Altitude";
+"Velocidad" = "Speed";
+"Datos simulados · pronto con vuelos reales" = "Simulated data · real flights coming soon";
