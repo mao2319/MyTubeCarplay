@@ -465,7 +465,8 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
     case gasStation, evCharger, restroom, tireRepair, mechanic, carWash, parking, tow,
          restaurant, fastFood, pizza, cafe, bakery, bar, supermarket, mall, hotel, motel,
          bank, atm, airport, busStation, cinema, hospital, pharmacy, police,
-         amusementPark, university, school
+         amusementPark, university, school, stadium, hardwareStore, butcher, produce,
+         empanadas, gym, sports, iceCream, donuts, cakes
 
     var id: String { rawValue }
 
@@ -505,6 +506,16 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .amusementPark: String(localized: "Parque de diversiones")
         case .university: String(localized: "Universidad")
         case .school: String(localized: "Colegio")
+        case .stadium: String(localized: "Estadio")
+        case .hardwareStore: String(localized: "Ferretería")
+        case .butcher: String(localized: "Carnicería")
+        case .produce: String(localized: "Frutas y verduras")
+        case .empanadas: String(localized: "Empanadas")
+        case .gym: String(localized: "Gimnasio")
+        case .sports: String(localized: "Deportes")
+        case .iceCream: String(localized: "Heladería")
+        case .donuts: String(localized: "Donas")
+        case .cakes: String(localized: "Tortas")
         }
     }
 
@@ -539,6 +550,16 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .amusementPark: "ferriswheel"
         case .university: "graduationcap.fill"
         case .school: "building.2.fill"
+        case .stadium: "sportscourt.fill"
+        case .hardwareStore: "hammer.fill"
+        case .butcher: "fork.knife"
+        case .produce: "leaf.fill"
+        case .empanadas: "takeoutbag.and.cup.and.straw.fill"
+        case .gym: "figure.strengthtraining.traditional"
+        case .sports: "soccerball"
+        case .iceCream: "cup.and.saucer.fill"
+        case .donuts: "cup.and.saucer.fill"
+        case .cakes: "birthday.cake.fill"
         }
     }
 
@@ -574,6 +595,16 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .amusementPark: language.t("parque de diversiones", "amusement park")
         case .university: language.t("universidad", "university")
         case .school: language.t("colegio", "school")
+        case .stadium: language.t("estadio", "stadium")
+        case .hardwareStore: language.t("ferretería", "hardware store")
+        case .butcher: language.t("carnicería", "butcher shop")
+        case .produce: language.t("frutería frutas y verduras", "fruit and vegetable market")
+        case .empanadas: language.t("empanadas", "empanadas")
+        case .gym: language.t("gimnasio", "gym")
+        case .sports: language.t("cancha de fútbol polideportivo", "sports field")
+        case .iceCream: language.t("heladería", "ice cream shop")
+        case .donuts: language.t("donas donuts", "donut shop")
+        case .cakes: language.t("pastelería tortas", "cake shop")
         }
     }
 
@@ -613,6 +644,8 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
         case .amusementPark: .amusementPark
         case .university: .university
         case .school: .school
+        case .stadium: .stadium
+        case .gym: .fitnessCenter
         default: nil
         }
     }
@@ -635,6 +668,16 @@ enum ServiceKind: String, CaseIterable, Identifiable, Sendable {
             (.amusementPark, ["parque de diversiones", "parque de atracciones", "atracciones", "amusement park", "theme park", "mundo aventura", "salitre magico"]),
             (.university, ["universidad", "university", "campus", "college"]),
             (.school, ["colegio", "escuela", "school"]),
+            (.stadium, ["estadio", "stadium", "coliseo"]),
+            (.hardwareStore, ["ferreteria", "hardware"]),
+            (.butcher, ["carniceria", "carnes", "butcher"]),
+            (.produce, ["frutas y verduras", "fruteria", "verduras", "verduleria", "greengrocer", "produce"]),
+            (.empanadas, ["empanada"]),
+            (.gym, ["gimnasio", "gym", "crossfit", "fitness"]),
+            (.sports, ["cancha", "canchas", "futbol", "tenis", "polideportivo", "deporte", "sports field", "soccer field", "tennis court"]),
+            (.iceCream, ["heladeria", "helado", "ice cream"]),
+            (.donuts, ["dona", "donas", "donut", "dunkin"]),
+            (.cakes, ["torta", "pasteleria", "pastel", "cake"]),
             (.bank, ["banco", " bank"]),
             (.restroom, ["baño", "bano", "sanitario", "restroom", "toilet", "bathroom"]),
             (.tireRepair, ["montallanta", "vulcaniz", "llanta", "tire"]),

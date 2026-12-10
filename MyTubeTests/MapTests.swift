@@ -54,6 +54,12 @@ final class LetsGoMapTests: XCTestCase {
         XCTAssertEqual(ServiceKind.match("universidad cerca"), .university)
         XCTAssertEqual(ServiceKind.match("un colegio"), .school)
         XCTAssertEqual(ServiceKind.match("una farmacia"), .pharmacy)
+        XCTAssertEqual(ServiceKind.match("un estadio"), .stadium)
+        XCTAssertEqual(ServiceKind.match("busca una ferretería"), .hardwareStore)
+        XCTAssertEqual(ServiceKind.match("una heladería"), .iceCream)
+        XCTAssertEqual(ServiceKind.match("cancha de futbol"), .sports)
+        XCTAssertEqual(ServiceKind.match("empanadas cerca"), .empanadas)
+        XCTAssertEqual(ServiceKind.match("un gimnasio"), .gym)
         // Aeropuerto busca con un radio amplio (en Bogotá El Dorado queda lejos).
         XCTAssertGreaterThan(ServiceKind.airport.searchRadiusMeters, 100_000)
         XCTAssertEqual(ServiceKind.gasStation.searchRadiusMeters, 15_000)

@@ -132,6 +132,16 @@ extension ServiceKind: AppEnum {
             .amusementPark: DisplayRepresentation(title: "Parques de diversiones"),
             .university: DisplayRepresentation(title: "Universidades"),
             .school: DisplayRepresentation(title: "Colegios"),
+            .stadium: DisplayRepresentation(title: "Estadios"),
+            .hardwareStore: DisplayRepresentation(title: "Ferreterías"),
+            .butcher: DisplayRepresentation(title: "Carnicerías"),
+            .produce: DisplayRepresentation(title: "Frutas y verduras"),
+            .empanadas: DisplayRepresentation(title: "Empanadas"),
+            .gym: DisplayRepresentation(title: "Gimnasios"),
+            .sports: DisplayRepresentation(title: "Deportes"),
+            .iceCream: DisplayRepresentation(title: "Heladerías"),
+            .donuts: DisplayRepresentation(title: "Donas"),
+            .cakes: DisplayRepresentation(title: "Tortas"),
         ]
     }
 }

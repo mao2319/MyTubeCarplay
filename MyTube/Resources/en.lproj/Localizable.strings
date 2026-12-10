@@ -992,3 +992,15 @@
 "Parque de diversiones" = "Amusement park";
 "Universidad" = "University";
 "Colegio" = "School";
+
+/* Más servicios */
+"Estadio" = "Stadium";
+"Ferretería" = "Hardware store";
+"Carnicería" = "Butcher";
+"Frutas y verduras" = "Fruit & vegetables";
+"Empanadas" = "Empanadas";
+"Gimnasio" = "Gym";
+"Deportes" = "Sports";
+"Heladería" = "Ice cream";
+"Donas" = "Donuts";
+"Tortas" = "Cakes";
