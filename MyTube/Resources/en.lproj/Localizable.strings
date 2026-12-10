@@ -1022,3 +1022,21 @@
 "Eventos y celebraciones del día" = "Today's events and celebrations";
 "%lld efeméride(s) hoy" = "%lld event(s) today";
 "También por voz: «Lets Go, ¿qué pasó un día como hoy?»." = "By voice too: “Lets Go, what happened on this day?”";
+
+/* Utilidades: recordatorios, reloj mundial, velocidad */
+"Reloj mundial" = "World clock";
+"Velocidad de internet" = "Internet speed";
+"Nuevo recordatorio" = "New reminder";
+"Agregar con la voz" = "Add by voice";
+"Escuchando… di qué recordar" = "Listening… say what to remember";
+"Sin recordatorios" = "No reminders";
+"Agrega con el botón o con la voz." = "Add with the button or by voice.";
+"Agregar ciudad" = "Add city";
+"Buscar ciudad" = "Search city";
+"Mbps bajada" = "Mbps download";
+"Bajada" = "Download";
+"Subida" = "Upload";
+"Latencia" = "Latency";
+"Medir velocidad" = "Test speed";
+"Midiendo…" = "Testing…";
+"Mide bajada, subida y latencia con el servicio público de Cloudflare." = "Measures download, upload and latency using Cloudflare's public service.";

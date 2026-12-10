@@ -2,7 +2,7 @@ import Foundation
 
 /// Utilidades del inicio.
 enum UtilityKind: String, CaseIterable, Identifiable, Sendable {
-    case calculator, calendar, weather, compass, expenses, stopwatch
+    case calculator, calendar, weather, compass, expenses, stopwatch, reminders, worldClock, speedTest
 
     var id: String { rawValue }
 
@@ -14,6 +14,9 @@ enum UtilityKind: String, CaseIterable, Identifiable, Sendable {
         case .compass: String(localized: "Brújula")
         case .expenses: String(localized: "Gastos")
         case .stopwatch: String(localized: "Cronómetro")
+        case .reminders: String(localized: "Recordatorios")
+        case .worldClock: String(localized: "Reloj mundial")
+        case .speedTest: String(localized: "Velocidad de internet")
         }
     }
 
@@ -25,6 +28,9 @@ enum UtilityKind: String, CaseIterable, Identifiable, Sendable {
         case .compass: ["brujula", "compass"]
         case .expenses: ["gastos", "expenses"]
         case .stopwatch: ["cronometro", "cronometra", "stopwatch", "cronometrar"]
+        case .reminders: ["recordatorio", "recordatorios", "recuerdame", "reminder", "reminders", "remind me"]
+        case .worldClock: ["reloj", "reloj mundial", "hora mundial", "world clock", "clock", "que hora es en"]
+        case .speedTest: ["velocidad de internet", "test de velocidad", "prueba de velocidad", "velocidad de conexion", "speed test", "internet speed"]
         }
     }
 }

@@ -135,6 +135,30 @@ struct UtilityIcon: View {
         case .compass: compass
         case .expenses: expenses
         case .stopwatch: stopwatch
+        case .reminders: reminders
+        case .worldClock: worldClock
+        case .speedTest: speedTest
+        }
+    }
+
+    private var reminders: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#FF9F0A"), Color(hex: "#FF6A00")], startPoint: .top, endPoint: .bottom)
+            Image(systemName: "checklist").font(.system(size: size * 0.44, weight: .bold)).foregroundStyle(.white)
+        }
+    }
+
+    private var worldClock: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#0A84FF"), Color(hex: "#0346A5")], startPoint: .top, endPoint: .bottom)
+            Image(systemName: "globe.americas.fill").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white)
+        }
+    }
+
+    private var speedTest: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#30D158"), Color(hex: "#0B8A3E")], startPoint: .top, endPoint: .bottom)
+            Image(systemName: "speedometer").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white)
         }
     }
 
@@ -298,6 +322,9 @@ struct UtilityScreen: View {
         case .compass: CompassView()
         case .expenses: ExpensesView()
         case .stopwatch: StopwatchView()
+        case .reminders: RemindersView()
+        case .worldClock: WorldClockView()
+        case .speedTest: SpeedTestView()
         }
     }
 }
