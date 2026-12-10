@@ -21,6 +21,10 @@ struct HomeView: View {
     @State private var pendingCelebrationID: String?
     @State private var showOnThisDay = false
     @State private var showRace = false
+    /// Ventana flotante de Juegos (agrupa todos los juegos fuera del scroll principal).
+    @State private var showGames = false
+    /// Juego elegido en la ventana: se arranca al cerrarla.
+    @State private var pendingGamePick: GameKind?
     @State private var passengerGame: GameKind?
     @State private var showOnboarding = false
     @State private var pendingService: ServiceKind?
@@ -51,7 +55,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    // Primero lo que se usa manejando; karaoke y juegos (para pasajeros) al final.
+                    // Primero lo que se usa manejando; karaoke al final. Los juegos van en el botón flotante.
                     if remote.config.sections.map { mapSection }
                     if remote.config.sections.radio { radioSection }
                     if remote.config.sections.prayers { prayersSection }
@@ -61,13 +65,18 @@ struct HomeView: View {
                     if remote.config.sections.apps { appsSection }
                     if remote.config.sections.utilities { utilitiesSection }
                     if remote.config.sections.karaoke { karaokeSection }
-                    if remote.config.sections.games { gamesSection }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            // Botón flotante de Juegos: abre la ventana dedicada por encima del contenido.
+            .overlay(alignment: .bottomTrailing) {
+                if remote.config.sections.games {
+                    GamesFloatingButton { showGames = true }
+                }
+            }
             // Soltar fuera de la cuadrícula también termina el arrastre.
             .onDrop(of: [.text], isTargeted: nil) { _ in commitDrag(); return true }
             .navigationTitle("Lets Go MyCar")
@@ -116,7 +125,7 @@ struct HomeView: View {
                 // Pedido por el asistente o Siri: si hay un juego abierto, primero se cierra.
                 guard target != nil else { return }
                 // Si el mapa o el Radioteléfono están abiertos, se cierran primero (el destino se abre al cerrarse).
-                if playingGame != nil { playingGame = nil } else if !showMap && !showRadioPhone && !showPrayers && !showCelebrations && !showOnThisDay && !showRace { openPending() }
+                if playingGame != nil { playingGame = nil } else if !showMap && !showRadioPhone && !showPrayers && !showCelebrations && !showOnThisDay && !showRace && !showGames { openPending() }
             }
             .onAppear {
                 openPending()
@@ -160,6 +169,15 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showRace, onDismiss: openPendingSoon) {
             RaceView()
+        }
+        // Ventana de Juegos: hoja que sube desde abajo, arrastrable (medio → completo) y con scroll.
+        .sheet(isPresented: $showGames, onDismiss: {
+            if let kind = pendingGamePick { pendingGamePick = nil; start(kind) } else { openPendingSoon() }
+        }) {
+            GamesView { kind in pendingGamePick = kind; showGames = false }
+                .presentationDetents([.large, .medium])
+                .presentationDragIndicator(.visible)
+                .presentationContentInteraction(.scrolls)
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .fullScreenCover(isPresented: $showOnboarding) {
@@ -433,23 +451,6 @@ struct HomeView: View {
         }
         openedApp = nil
         playingGame = games.start(kind)
-    }
-
-    private let gameColumns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
-
-    private var gamesSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Juegos", systemImage: "gamecontroller.fill")
-            LazyVGrid(columns: gameColumns, spacing: 14) {
-                ForEach(GameKind.games) { kind in
-                    Button { start(kind) } label: { GameCard(kind: kind, locked: !store.canPlay(kind)) }
-                        .buttonStyle(PressableStyle())
-                }
-            }
-            Text("Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, Lets Go abre ahorcado».")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
     }
 
     private var utilitiesSection: some View {

@@ -24,15 +24,15 @@ struct Prayer: Identifiable, Equatable, Sendable {
 
     var id: String { key }
 
-    var title: String { GameLanguage.current == .en ? titleEN : titleES }
-    var subtitle: String { GameLanguage.current == .en ? subtitleEN : subtitleES }
-    var lines: [String] {
+    @MainActor var title: String { GameLanguage.current == .en ? titleEN : titleES }
+    @MainActor var subtitle: String { GameLanguage.current == .en ? subtitleEN : subtitleES }
+    @MainActor var lines: [String] {
         let l = GameLanguage.current == .en ? linesEN : linesES
         return l.isEmpty ? linesES : l
     }
 
     /// El texto completo que se lee en voz alta (una sola emisión, con pausas entre líneas).
-    var spokenText: String { lines.joined(separator: "\n") }
+    @MainActor var spokenText: String { lines.joined(separator: "\n") }
 }
 
 /// Catálogo de oraciones. Orden = letra en la lista.
