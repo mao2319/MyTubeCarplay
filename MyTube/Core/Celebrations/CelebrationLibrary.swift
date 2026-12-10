@@ -35,8 +35,11 @@ enum CelebrationLibrary {
     /// Abre directo los villancicos / los cumpleaños.
     static let villancicoAliases: [String] = ["villancico", "villancicos", "navidad", "cancion de navidad",
                                               "canciones de navidad", "christmas", "christmas carols", "carols"]
-    static let birthdayAliases: [String] = ["cumpleanos", "feliz cumpleanos", "happy birthday",
-                                            "cancion de cumpleanos", "cumpleanos feliz"]
+    // GameText.normalize conserva la ñ, así que se incluyen variantes con ñ y sin ñ
+    // (el dictado puede devolver cualquiera de las dos).
+    static let birthdayAliases: [String] = ["cumpleaños", "feliz cumpleaños", "cancion de cumpleaños",
+                                            "cumpleaños feliz", "cumpleanos", "feliz cumpleanos",
+                                            "cancion de cumpleanos", "cumpleanos feliz", "happy birthday"]
 
     // MARK: - Contenido por defecto (funciona sin tocar el portal)
 
