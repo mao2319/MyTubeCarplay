@@ -48,6 +48,17 @@ final class LaunchCommandTests: XCTestCase {
         XCTAssertEqual(LaunchCommand.parse("abre radio de conductores", apps: []), .radioPhone)
     }
 
+    func testOpensRace() {
+        XCTAssertEqual(LaunchCommand.parse("abre carreras", apps: []), .race)
+        XCTAssertEqual(LaunchCommand.parse("modo carrera", apps: []), .race)
+        XCTAssertEqual(LaunchTarget(identifier: LaunchTarget.race.identifier), .race)
+    }
+
+    func testRaceDistances() {
+        XCTAssertEqual(RaceDistance.quarterMile.meters, 402.336, accuracy: 0.01)
+        XCTAssertEqual(RaceDistance.eighthMile.meters, 201.168, accuracy: 0.01)
+    }
+
     func testOpensOnThisDay() {
         XCTAssertEqual(LaunchCommand.parse("abre un día como hoy", apps: []), .onThisDay)
         XCTAssertEqual(LaunchCommand.parse("qué pasó un día como hoy", apps: []), .onThisDay)

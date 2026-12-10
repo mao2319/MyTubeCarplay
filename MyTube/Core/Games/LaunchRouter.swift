@@ -16,6 +16,8 @@ enum LaunchTarget: Equatable, Hashable {
     case celebrations(id: String?)
     /// "Un día como hoy" (efemérides).
     case onThisDay
+    /// Carreras (cronómetro de ¼ de milla por GPS y retos).
+    case race
     /// Buscar un servicio cerca en el mapa ("busca un montallantas").
     case service(ServiceKind)
     /// Calculadora, calendario, tiempo o brújula.
@@ -33,6 +35,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .prayers: String(localized: "Oraciones")
         case .celebrations: String(localized: "Celebraciones")
         case .onThisDay: String(localized: "Un día como hoy")
+        case .race: String(localized: "Carreras")
         case .service(let service): service.title
         case .utility(let kind): kind.title
         }
@@ -50,6 +53,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .prayers(let id): id.map { "prayers:\($0)" } ?? "prayers"
         case .celebrations(let id): id.map { "celebrations:\($0)" } ?? "celebrations"
         case .onThisDay: "onthisday"
+        case .race: "race"
         case .service(let service): "service:\(service.rawValue)"
         case .utility(let kind): "utility:\(kind.rawValue)"
         }
@@ -65,6 +69,7 @@ enum LaunchTarget: Equatable, Hashable {
         if identifier == "celebrations" { self = .celebrations(id: nil); return }
         if identifier.hasPrefix("celebrations:") { self = .celebrations(id: String(identifier.dropFirst(13))); return }
         if identifier == "onthisday" { self = .onThisDay; return }
+        if identifier == "race" { self = .race; return }
         if identifier.hasPrefix("service:"), let service = ServiceKind(rawValue: String(identifier.dropFirst(8))) { self = .service(service); return }
         if identifier.hasPrefix("utility:"), let kind = UtilityKind(rawValue: String(identifier.dropFirst(8))) { self = .utility(kind); return }
         if identifier.hasPrefix("app:"), let id = UUID(uuidString: String(identifier.dropFirst(4))) { self = .app(id); return }
@@ -75,7 +80,7 @@ enum LaunchTarget: Equatable, Hashable {
     /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
     @MainActor
     static var all: [LaunchTarget] {
-        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .prayers(id: nil), .celebrations(id: nil), .onThisDay, .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
+        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .prayers(id: nil), .celebrations(id: nil), .onThisDay, .race, .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
     }
 }
 
@@ -144,6 +149,13 @@ enum LaunchCommand {
         // "Un día como hoy" (efemérides).
         if EphemeridesLibrary.sectionAliases.contains(where: { normalized == $0 || paddedNorm.contains(" \($0) ") || ($0.count >= 6 && normalized.contains($0)) }) {
             return .onThisDay
+        }
+
+        // Carreras.
+        if ["carreras", "carrera", "modo carrera", "cuarto de milla", "drag race", "piques", "pique"].contains(where: {
+            normalized == $0 || paddedNorm.contains(" \($0) ")
+        }) {
+            return .race
         }
 
         let query = strip(raw)

@@ -1040,3 +1040,17 @@
 "Medir velocidad" = "Test speed";
 "Midiendo…" = "Testing…";
 "Mide bajada, subida y latencia con el servicio público de Cloudflare." = "Measures download, upload and latency using Cloudflare's public service.";
+
+/* Carreras */
+"Carreras" = "Racing";
+"Reto" = "Challenge";
+"Distancia" = "Distance";
+"Armar carrera" = "Arm race";
+"Historial" = "History";
+"Sala de reto" = "Race lobby";
+"¡Listos!" = "Ready!";
+"¼ milla" = "¼ mile";
+"⅛ milla" = "⅛ mile";
+"Retar" = "Challenge";
+"Cronómetro de ¼ de milla por GPS y retos" = "GPS ¼-mile timer and challenges";
+"Solo para pista cerrada. No corras en vía pública." = "Closed track only. Do not race on public roads.";

@@ -14,6 +14,7 @@ struct LetsGoConfig: Codable, Equatable {
         var prayers = true
         var celebrations = true
         var onThisDay = true
+        var race = true
 
         init() {}
 
@@ -28,6 +29,7 @@ struct LetsGoConfig: Codable, Equatable {
             prayers = (try? c.decode(Bool.self, forKey: .prayers)) ?? true
             celebrations = (try? c.decode(Bool.self, forKey: .celebrations)) ?? true
             onThisDay = (try? c.decode(Bool.self, forKey: .onThisDay)) ?? true
+            race = (try? c.decode(Bool.self, forKey: .race)) ?? true
         }
     }
 

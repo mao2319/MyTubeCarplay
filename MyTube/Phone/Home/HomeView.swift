@@ -20,6 +20,7 @@ struct HomeView: View {
     /// Celebración pedida por voz ("pon villancicos", "las mañanitas").
     @State private var pendingCelebrationID: String?
     @State private var showOnThisDay = false
+    @State private var showRace = false
     @State private var passengerGame: GameKind?
     @State private var showOnboarding = false
     @State private var pendingService: ServiceKind?
@@ -56,6 +57,7 @@ struct HomeView: View {
                     if remote.config.sections.prayers { prayersSection }
                     if remote.config.sections.celebrations { celebrationsSection }
                     if remote.config.sections.onThisDay { onThisDaySection }
+                    if remote.config.sections.race { raceSection }
                     if remote.config.sections.apps { appsSection }
                     if remote.config.sections.utilities { utilitiesSection }
                     if remote.config.sections.karaoke { karaokeSection }
@@ -114,7 +116,7 @@ struct HomeView: View {
                 // Pedido por el asistente o Siri: si hay un juego abierto, primero se cierra.
                 guard target != nil else { return }
                 // Si el mapa o el Radioteléfono están abiertos, se cierran primero (el destino se abre al cerrarse).
-                if playingGame != nil { playingGame = nil } else if !showMap && !showRadioPhone && !showPrayers && !showCelebrations && !showOnThisDay { openPending() }
+                if playingGame != nil { playingGame = nil } else if !showMap && !showRadioPhone && !showPrayers && !showCelebrations && !showOnThisDay && !showRace { openPending() }
             }
             .onAppear {
                 openPending()
@@ -156,6 +158,9 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showOnThisDay, onDismiss: openPendingSoon) {
             OnThisDayView()
         }
+        .fullScreenCover(isPresented: $showRace, onDismiss: openPendingSoon) {
+            RaceView()
+        }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingView { UserDefaults.standard.set(true, forKey: "onboarding.done") }
@@ -190,7 +195,7 @@ struct HomeView: View {
 
     /// Algo ocupa la pantalla completa encima del inicio.
     private var isCovered: Bool {
-        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil || showPrayers || showCelebrations || showOnThisDay
+        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil || showPrayers || showCelebrations || showOnThisDay || showRace
     }
 
     private var appsSection: some View {
@@ -264,6 +269,10 @@ struct HomeView: View {
                 }
             }
             Divider()
+            ShareLink(item: Self.shareURL, subject: Text("Lets Go MyCar"),
+                      message: Text("Te comparto Lets Go MyCar, la app para el carro con mapas, radio y más.")) {
+                Label("Compartir app", systemImage: "square.and.arrow.up")
+            }
             Button { showAdmin = true } label: {
                 Label("Administrar apps", systemImage: "square.grid.2x2")
             }
@@ -272,6 +281,9 @@ struct HomeView: View {
         }
         .accessibilityLabel(Text("Administrar apps"))
     }
+
+    /// Enlace que se comparte desde el inicio (la web de la app).
+    static let shareURL = URL(string: "https://capitalgamescolombia.com")!
 
     /// Menú contextual (mantener presionado) de cada app del Home.
     @ViewBuilder
@@ -373,6 +385,8 @@ struct HomeView: View {
             showCelebrations = true
         case .onThisDay:
             showOnThisDay = true
+        case .race:
+            showRace = true
         case .service(let service):
             pendingService = service
             showMap = true
@@ -476,6 +490,14 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Celebraciones", systemImage: "party.popper.fill")
             Button { pendingCelebrationID = nil; showCelebrations = true } label: { CelebrationsCard() }
+                .buttonStyle(PressableStyle())
+        }
+    }
+
+    private var raceSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Carreras", systemImage: "flag.checkered")
+            Button { showRace = true } label: { RaceCard() }
                 .buttonStyle(PressableStyle())
         }
     }

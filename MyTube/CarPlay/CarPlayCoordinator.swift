@@ -268,6 +268,9 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             }
         case .onThisDay:
             showOnThisDay()
+        case .race:
+            // Las carreras se corren en el iPhone (no en la pantalla del auto).
+            LaunchRouter.shared.pendingPhone = .race
         case .service(let service):
             openMap()
             Task { await self.goToNearest(service) }
