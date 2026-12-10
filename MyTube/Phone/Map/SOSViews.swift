@@ -23,6 +23,26 @@ struct SOSMarker: View {
     }
 }
 
+/// Halo rojo pulsante que rodea mi propio vehículo mientras mi SOS está activo,
+/// para que vea en el mapa que mi reporte está publicado.
+struct SOSSelfHalo: View {
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(hex: "#FF3B30").opacity(0.25))
+                .frame(width: 120, height: 120)
+                .scaleEffect(pulse ? 1.25 : 0.7)
+                .opacity(pulse ? 0 : 0.8)
+            Circle().strokeBorder(Color(hex: "#FF3B30"), lineWidth: 3)
+                .frame(width: 92, height: 92)
+        }
+        .allowsHitTesting(false)
+        .onAppear { withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { pulse = true } }
+        .accessibilityHidden(true)
+    }
+}
+
 /// Pedir o cancelar ayuda SOS en vivo.
 struct SOSSheet: View {
     let show: (String) -> Void

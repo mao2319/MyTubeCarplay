@@ -80,7 +80,7 @@ final class MapStore: ObservableObject {
         rainEffect = Self.read(Bool.self, "rainEffect", in: base) ?? true
         map3D = Self.read(Bool.self, "map3D", in: base) ?? true
         showTraffic = Self.read(Bool.self, "showTraffic", in: base) ?? true
-        showFlights = Self.read(Bool.self, "showFlights", in: base) ?? false
+        showFlights = Self.read(Bool.self, "showFlights", in: base) ?? true
         home = Self.read(SavedPlace.self, "home", in: base)
         favorites = Self.read([SavedPlace].self, "favorites", in: base) ?? []
         trips = Self.read([TripRecord].self, "trips", in: base) ?? []

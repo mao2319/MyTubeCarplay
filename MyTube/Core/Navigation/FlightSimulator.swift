@@ -127,6 +127,27 @@ final class FlightSimulator: ObservableObject {
                          altitudeFt: Double(Int.random(in: 24...40) * 1_000), phase: .enroute, targetAirport: nil)
     }
 
+    /// Un vuelo nuevo que entra desde el borde a aterrizar en un aeropuerto cercano.
+    /// Si aún no hay aeropuertos cargados, cae en un vuelo normal.
+    private func makeArrival() -> SimFlight {
+        guard let airport = airports.randomElement() else { return makeFlight() }
+        let (airline, code) = Self.airlines.randomElement()!
+        let coordinate = edgeCoordinate()
+        return SimFlight(callsign: "\(code)\(Int.random(in: 100...1999))", airline: airline,
+                         origin: Self.cities.randomElement()!, destination: airport.city,
+                         aircraft: Self.aircraftTypes.randomElement()!, coordinate: coordinate,
+                         heading: Self.bearing(from: coordinate, to: airport.coordinate),
+                         speedKt: Double.random(in: 200...280), altitudeFt: Double.random(in: 7_000...13_000),
+                         phase: .approaching, targetAirport: airport)
+    }
+
+    /// Una coordenada en el borde de la región visible (para que el avión "entre" a escena).
+    private func edgeCoordinate() -> CLLocationCoordinate2D {
+        let angle = Double.random(in: 0..<(2 * .pi))
+        return CLLocationCoordinate2D(latitude: center.latitude + sin(angle) * spanDegrees * 1.4,
+                                      longitude: center.longitude + cos(angle) * spanDegrees * 1.4)
+    }
+
     private func randomCoordinate() -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: center.latitude + Double.random(in: -spanDegrees...spanDegrees),
                                longitude: center.longitude + Double.random(in: -spanDegrees...spanDegrees))
@@ -134,8 +155,18 @@ final class FlightSimulator: ObservableObject {
 
     // MARK: - Movimiento (cada segundo)
 
+    /// Cada cuánto aparece un vuelo nuevo que llega a aterrizar, y cuántos como máximo a la vez.
+    private static let spawnInterval: TimeInterval = 120
+    private static let maxFlights = 12
+    private var lastSpawn = Date()
+
     private func tick() {
         guard !flights.isEmpty else { seed(); return }
+        // Un avión nuevo entra a escena cada ciertos minutos (hasta el tope).
+        if flights.count < Self.maxFlights, Date().timeIntervalSince(lastSpawn) >= Self.spawnInterval {
+            lastSpawn = Date()
+            flights.append(makeArrival())
+        }
         var next: [SimFlight] = []
         for var flight in flights {
             if let airport = flight.targetAirport {

@@ -357,8 +357,12 @@ struct LetsGoMapView: View {
     private var selfContent: some MapContent {
         if let location = engine.location {
             Annotation("", coordinate: location.coordinate, anchor: .center) {
-                VehicleMarker(kind: store.profile.vehicle, colorHex: store.profile.colorHex, avatar: store.profile.avatar,
-                              heading: engine.heading - cameraHeading, size: isCar ? 70 : 78, tilted: cameraPitch > 25)
+                ZStack {
+                    // Cuando pido ayuda, veo mi propio SOS en el mapa (halo rojo pulsante).
+                    if cloud.sosActive { SOSSelfHalo() }
+                    VehicleMarker(kind: store.profile.vehicle, colorHex: store.profile.colorHex, avatar: store.profile.avatar,
+                                  heading: engine.heading - cameraHeading, size: isCar ? 70 : 78, tilted: cameraPitch > 25)
+                }
             }
         }
     }
@@ -417,6 +421,7 @@ struct LetsGoMapView: View {
             Spacer()
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
+                    mapControls
                     speedometer
                 }
                 .animation(.spring(duration: 0.3), value: following)
@@ -484,7 +489,24 @@ struct LetsGoMapView: View {
             if !isCar {
                 // Mensajes y estrellas recibidas (con contador).
                 InboxButton { sheet = .inbox }
-                // Brújula y «Centrar» dentro de la cabecera (los ajustes están en «Más»).
+            }
+        }
+        .animation(.spring(duration: 0.3), value: following)
+        .padding(.horizontal, 6)
+        .frame(minHeight: 52)
+        .liquidGlass(in: Capsule())
+        .padding(.top, 6)
+    }
+
+    private var speedometer: some View {
+        Speedometer(speed: store.unit.speed(engine.speed), unit: store.unit.speedLabel)
+    }
+
+    /// Brújula y «Centrar» apilados encima del velocímetro (esquina inferior izquierda).
+    @ViewBuilder
+    private var mapControls: some View {
+        if !isCar {
+            VStack(alignment: .leading, spacing: 8) {
                 MapCompass(scope: mapScope)
                     .mapControlVisibility(.visible)
                     .frame(width: 44, height: 44)
@@ -509,15 +531,6 @@ struct LetsGoMapView: View {
                 }
             }
         }
-        .animation(.spring(duration: 0.3), value: following)
-        .padding(.horizontal, 6)
-        .frame(minHeight: 52)
-        .liquidGlass(in: Capsule())
-        .padding(.top, 6)
-    }
-
-    private var speedometer: some View {
-        Speedometer(speed: store.unit.speed(engine.speed), unit: store.unit.speedLabel)
     }
 
     private func headerInfo(time: Bool, weather showsWeather: Bool) -> some View {

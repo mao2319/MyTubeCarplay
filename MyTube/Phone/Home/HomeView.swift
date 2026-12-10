@@ -21,6 +21,8 @@ struct HomeView: View {
     @State private var pendingCelebrationID: String?
     @State private var showOnThisDay = false
     @State private var showRace = false
+    /// Hoja de SOS desde el Home (pedir ayuda sin abrir el mapa).
+    @State private var showSOS = false
     /// Ventana flotante de Juegos (agrupa todos los juegos fuera del scroll principal).
     @State private var showGames = false
     /// Juego elegido en la ventana: se arranca al cerrarla.
@@ -55,16 +57,16 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    // Primero lo que se usa manejando; karaoke al final. Los juegos van en el botón flotante.
+                    // Primero lo que se usa manejando; karaoke, «un día como hoy» y carreras al final.
+                    // Los juegos van en el botón flotante.
                     if remote.config.sections.map { mapSection }
                     if remote.config.sections.radio { radioSection }
-                    if remote.config.sections.prayers { prayersSection }
-                    if remote.config.sections.celebrations { celebrationsSection }
-                    if remote.config.sections.onThisDay { onThisDaySection }
-                    if remote.config.sections.race { raceSection }
+                    if remote.config.sections.prayers || remote.config.sections.celebrations { faithAndCelebrationsSection }
                     if remote.config.sections.apps { appsSection }
                     if remote.config.sections.utilities { utilitiesSection }
                     if remote.config.sections.karaoke { karaokeSection }
+                    if remote.config.sections.onThisDay { onThisDaySection }
+                    if remote.config.sections.race { raceSection }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -479,23 +481,35 @@ struct HomeView: View {
                 .buttonStyle(PressableStyle())
             Button { showRadioPhone = true } label: { WalkieTalkieCard() }
                 .buttonStyle(PressableStyle())
+            Button { showSOS = true } label: { SOSCard() }
+                .buttonStyle(PressableStyle())
         }
         .fullScreenCover(isPresented: $showRadioPhone, onDismiss: openPendingSoon) { WalkieTalkieView() }
-    }
-
-    private var prayersSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Oraciones", systemImage: "hands.and.sparkles.fill")
-            Button { pendingPrayerKey = nil; showPrayers = true } label: { PrayersCard() }
-                .buttonStyle(PressableStyle())
+        .sheet(isPresented: $showSOS) {
+            SOSSheet { _ in }
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
         }
     }
 
-    private var celebrationsSection: some View {
+    /// Oraciones y Celebraciones en una sola sección: se desliza de lado para cambiar de opción.
+    private var faithAndCelebrationsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Celebraciones", systemImage: "party.popper.fill")
-            Button { pendingCelebrationID = nil; showCelebrations = true } label: { CelebrationsCard() }
-                .buttonStyle(PressableStyle())
+            SectionHeader(title: "Fe y celebraciones", systemImage: "sparkles")
+            TabView {
+                if remote.config.sections.prayers {
+                    Button { pendingPrayerKey = nil; showPrayers = true } label: { PrayersCard() }
+                        .buttonStyle(PressableStyle())
+                        .padding(.bottom, 30)
+                }
+                if remote.config.sections.celebrations {
+                    Button { pendingCelebrationID = nil; showCelebrations = true } label: { CelebrationsCard() }
+                        .buttonStyle(PressableStyle())
+                        .padding(.bottom, 30)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .always))
+            .frame(height: 150)
         }
     }
 

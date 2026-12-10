@@ -502,6 +502,34 @@ struct ExpandedRadioMap: View {
 
 // MARK: - Tarjeta en el inicio
 
+/// Tarjeta de SOS en el inicio: pedir ayuda a la comunidad sin abrir el mapa.
+struct SOSCard: View {
+    @ObservedObject private var cloud = LetsGoCloud.shared
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: HomeIcon.size * 0.225, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(hex: "#FF6B5E"), Color(hex: "#FF3B30"), Color(hex: "#C1271D")],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: "sos").font(.system(size: HomeIcon.size * 0.34, weight: .black)).foregroundStyle(.white)
+            }
+            .frame(width: HomeIcon.size, height: HomeIcon.size)
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(cloud.sosActive ? "SOS activo" : "Ayuda SOS").font(.headline).foregroundStyle(.primary)
+                Text(cloud.sosActive ? "La comunidad te ve en el mapa · toca para administrar"
+                                     : "Pide ayuda a los conductores cercanos en tiempo real")
+                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
 struct WalkieTalkieCard: View {
     var body: some View {
         HStack(spacing: 14) {

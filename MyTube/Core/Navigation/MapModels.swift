@@ -331,8 +331,10 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
                         ("hail", String(localized: "Granizo")), ("ice", String(localized: "Hielo"))]
         case .camera: [("speed", String(localized: "De velocidad")), ("redLight", String(localized: "De semáforo")), ("fotomulta", String(localized: "Fotomulta"))]
         case .closure: [("works", String(localized: "Por obras")), ("accident", String(localized: "Por accidente")), ("event", String(localized: "Por evento"))]
-        case .roadside: [("flatTire", String(localized: "Llanta pinchada")), ("noFuel", String(localized: "Sin gasolina")), ("battery", String(localized: "Batería")),
-                         ("medical", String(localized: "Emergencia médica"))]
+        case .roadside: [("flatTire", String(localized: "Llanta pinchada")), ("noStart", String(localized: "No prende")),
+                         ("stranded", String(localized: "Vehículo varado")), ("battery", String(localized: "Batería descargada")),
+                         ("overheated", String(localized: "Se recalentó")), ("noFuel", String(localized: "Sin gasolina")),
+                         ("medical", String(localized: "Emergencia médica")), ("other", String(localized: "Otra ayuda"))]
         case .help: [("flatTire", String(localized: "Estoy pinchado")), ("stranded", String(localized: "Estoy varado")), ("battery", String(localized: "Sin batería")),
                      ("noStart", String(localized: "No prende")), ("noFuel", String(localized: "Sin gasolina")), ("overheated", String(localized: "Recalentado")),
                      ("medical", String(localized: "Emergencia médica")), ("other", String(localized: "Otra ayuda"))]
