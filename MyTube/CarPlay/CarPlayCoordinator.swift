@@ -266,6 +266,8 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             } else {
                 showCelebrations(tab: id)
             }
+        case .onThisDay:
+            showOnThisDay()
         case .service(let service):
             openMap()
             Task { await self.goToNearest(service) }
@@ -507,6 +509,23 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             }
             self.open(app, url: url, karaoke: true)
         }
+    }
+
+    /// "Un día como hoy" en el auto: lista de efemérides del día.
+    private func showOnThisDay() {
+        guard let interfaceController else {
+            LaunchRouter.shared.pendingPhone = .onThisDay
+            return
+        }
+        let items = EphemeridesLibrary.items(config: RemoteConfigStore.shared.config)
+        let listItems: [CPListItem] = items.map { item in
+            CPListItem(text: item.title, detailText: [item.year.map(String.init), item.country].compactMap { $0 }.joined(separator: " · "))
+        }
+        let section = CPListSection(items: listItems.isEmpty
+                                    ? [CPListItem(text: String(localized: "Sin efemérides para hoy"), detailText: nil)]
+                                    : listItems)
+        let list = CPListTemplate(title: String(localized: "Un día como hoy"), sections: [section])
+        interfaceController.pushTemplate(list, animated: true, completion: nil)
     }
 
     /// Abre un juego en la pantalla del auto (también lo usa Siri).

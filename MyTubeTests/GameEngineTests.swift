@@ -48,6 +48,23 @@ final class LaunchCommandTests: XCTestCase {
         XCTAssertEqual(LaunchCommand.parse("abre radio de conductores", apps: []), .radioPhone)
     }
 
+    func testOpensOnThisDay() {
+        XCTAssertEqual(LaunchCommand.parse("abre un día como hoy", apps: []), .onThisDay)
+        XCTAssertEqual(LaunchCommand.parse("qué pasó un día como hoy", apps: []), .onThisDay)
+        XCTAssertEqual(LaunchCommand.parse("efemérides", apps: []), .onThisDay)
+        XCTAssertEqual(LaunchTarget(identifier: LaunchTarget.onThisDay.identifier), .onThisDay)
+    }
+
+    func testEphemeridesForDate() {
+        var config = LetsGoConfig()
+        // 10 de diciembre: Derechos Humanos (en la semilla).
+        let dec10 = DateComponents(calendar: .current, year: 2025, month: 12, day: 10).date!
+        XCTAssertTrue(EphemeridesLibrary.items(on: dec10, config: config).contains { $0.title.contains("Derechos Humanos") })
+        // Con datos del portal se usan esos.
+        config.ephemerides = [.init(month: 12, day: 10, year: 2000, title: "Prueba portal", kind: "evento", country: nil)]
+        XCTAssertEqual(EphemeridesLibrary.items(on: dec10, config: config).map(\.title), ["Prueba portal"])
+    }
+
     func testCelebrationLibraryIsConsistent() {
         let config = LetsGoConfig()
         let items = CelebrationLibrary.items(from: config)

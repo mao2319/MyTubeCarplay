@@ -1013,3 +1013,12 @@
 "Controlar con la voz" = "Control by voice";
 "Escuchando… toca para apagar" = "Listening… tap to turn off";
 "Vuelta %lld" = "Lap %lld";
+
+/* Un día como hoy (efemérides) */
+"Un día como hoy" = "On this day";
+"Escuchar" = "Listen";
+"Sin efemérides para hoy" = "No events for today";
+"Se administran desde el portal." = "Managed from the portal.";
+"Eventos y celebraciones del día" = "Today's events and celebrations";
+"%lld efeméride(s) hoy" = "%lld event(s) today";
+"También por voz: «Lets Go, ¿qué pasó un día como hoy?»." = "By voice too: “Lets Go, what happened on this day?”";

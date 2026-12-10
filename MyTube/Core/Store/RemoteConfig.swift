@@ -13,6 +13,7 @@ struct LetsGoConfig: Codable, Equatable {
         var games = true
         var prayers = true
         var celebrations = true
+        var onThisDay = true
 
         init() {}
 
@@ -26,6 +27,7 @@ struct LetsGoConfig: Codable, Equatable {
             games = (try? c.decode(Bool.self, forKey: .games)) ?? true
             prayers = (try? c.decode(Bool.self, forKey: .prayers)) ?? true
             celebrations = (try? c.decode(Bool.self, forKey: .celebrations)) ?? true
+            onThisDay = (try? c.decode(Bool.self, forKey: .onThisDay)) ?? true
         }
     }
 
@@ -87,6 +89,17 @@ struct LetsGoConfig: Codable, Equatable {
         var url: String?
     }
 
+    /// Una efeméride administrable ("un día como hoy"): se muestra el día que coincide (mes/día).
+    struct EphemerisItem: Codable, Equatable {
+        var month: Int
+        var day: Int
+        var year: Int?
+        var title: String
+        /// "evento", "celebracion" o "efemeride".
+        var kind: String?
+        var country: String?
+    }
+
     var version = 0
     var rewards = Rewards()
     var radio = Radio()
@@ -97,6 +110,8 @@ struct LetsGoConfig: Codable, Equatable {
     var games: [String: String] = [:]
     /// Lista administrable de villancicos y cumpleaños. Vacía = se usan las de la app.
     var celebrations: [CelebrationItem] = []
+    /// Efemérides administrables. Vacía = se usan las de la app.
+    var ephemerides: [EphemerisItem] = []
 
     init() {}
 
@@ -110,6 +125,7 @@ struct LetsGoConfig: Codable, Equatable {
         rewards = (try? c.decode(Rewards.self, forKey: .rewards)) ?? Rewards()
         radio = (try? c.decode(Radio.self, forKey: .radio)) ?? Radio()
         celebrations = (try? c.decode([CelebrationItem].self, forKey: .celebrations)) ?? []
+        ephemerides = (try? c.decode([EphemerisItem].self, forKey: .ephemerides)) ?? []
     }
 }
 
