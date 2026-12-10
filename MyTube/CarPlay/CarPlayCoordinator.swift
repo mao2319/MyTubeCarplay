@@ -505,10 +505,10 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             let url: URL
             if let direct = celebration.url {
                 url = direct
-            } else if let id = await KaraokeGame.firstVideoID(query: celebration.searchQuery) {
+            } else if let id = await KaraokeVideoFinder.firstVideoID(query: celebration.searchQuery) {
                 url = URL(string: "https://m.youtube.com/watch?v=\(id)")!
             } else {
-                url = KaraokeGame.resultsURL(query: celebration.searchQuery)
+                url = KaraokeVideoFinder.resultsURL(query: celebration.searchQuery)
             }
             self.open(app, url: url, karaoke: true)
         }

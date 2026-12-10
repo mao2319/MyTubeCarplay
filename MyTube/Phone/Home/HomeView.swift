@@ -158,8 +158,12 @@ struct HomeView: View {
             WebPlayerView(app: item.app, startURL: item.startURL, appleMusicURL: item.appleMusicURL)
         }
         .fullScreenCover(item: $openedApp) { app in WebPlayerView(app: app) }
-        .fullScreenCover(isPresented: $showPrayers, onDismiss: { pendingPrayerKey = nil; openPendingSoon() }) {
+        // Oraciones: ventana deslizante (hoja) igual que Juegos.
+        .sheet(isPresented: $showPrayers, onDismiss: { pendingPrayerKey = nil; openPendingSoon() }) {
             PrayersView(startKey: pendingPrayerKey)
+                .presentationDetents([.large, .medium])
+                .presentationDragIndicator(.visible)
+                .presentationContentInteraction(.scrolls)
         }
         .fullScreenCover(isPresented: $showCelebrations, onDismiss: { pendingCelebrationID = nil; openPendingSoon() }) {
             CelebrationsView(startID: pendingCelebrationID)

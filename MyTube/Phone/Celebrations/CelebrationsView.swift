@@ -185,10 +185,10 @@ struct CelebrationsView: View {
             let url: URL
             if let direct {
                 url = direct
-            } else if let id = await KaraokeGame.firstVideoID(query: query) {
+            } else if let id = await KaraokeVideoFinder.firstVideoID(query: query) {
                 url = URL(string: "https://m.youtube.com/watch?v=\(id)")!
             } else {
-                url = KaraokeGame.resultsURL(query: query)
+                url = KaraokeVideoFinder.resultsURL(query: query)
             }
             resolving = nil
             play = CelebrationPlay(app: CatalogYouTube.app, url: url)
