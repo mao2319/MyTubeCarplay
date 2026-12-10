@@ -41,13 +41,14 @@ struct LetsGoMapView: View {
     @Namespace private var mapScope
 
     enum MapSheet: Identifiable {
-        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history, more, shareConsent, inbox
-        case pin(MapPin), driver(NearbyDriver), helpChat(MapPin)
+        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history, more, shareConsent, inbox, sos
+        case pin(MapPin), driver(NearbyDriver), helpChat(MapPin), sosDriver(NearbyDriver)
         var id: String {
             switch self {
             case .pin(let pin): "pin-\(pin.id)"
             case .driver(let driver): "driver-\(driver.id)"
             case .helpChat(let pin): "help-\(pin.id)"
+            case .sosDriver(let driver): "sos-\(driver.id)"
             default: "\(self)"
             }
         }
@@ -330,7 +331,11 @@ struct LetsGoMapView: View {
     private var driversContent: some MapContent {
         ForEach(cloud.nearbyDrivers) { driver in
             Annotation("", coordinate: driver.coordinate, anchor: .center) {
-                DriverAnnotation(driver: driver, cameraHeading: cameraHeading).onTapGesture { openDriver(driver) }
+                if driver.sos {
+                    SOSMarker(driver: driver).onTapGesture { sheet = .sosDriver(driver) }
+                } else {
+                    DriverAnnotation(driver: driver, cameraHeading: cameraHeading).onTapGesture { openDriver(driver) }
+                }
             }
         }
     }
@@ -555,7 +560,9 @@ struct LetsGoMapView: View {
     /// mensaje, mis reportes y ajustes). Un solo estilo de icono; si no cabe, se desplaza.
     private var sideContent: some View {
         VStack(spacing: 4) {
-            MapLabeledButton(title: "SOS") { openHelp() } icon: { railIcon("sos", Color(hex: "#FF3B30")) }
+            MapLabeledButton(title: cloud.sosActive ? "SOS activo" : "SOS") { sheet = .sos } icon: {
+                railIcon("sos", cloud.sosActive ? Color(hex: "#FF9F0A") : Color(hex: "#FF3B30"))
+            }
             MapLabeledButton(title: "Reportar") { requireRules(.report) } icon: { railIcon("plus", Color(hex: "#FF9F0A")) }
             ShareMenu(engine: engine, place: engine.destination) {
                 MapButtonLabel(title: engine.liveShareID == nil ? "Compartir" : "En vivo") {

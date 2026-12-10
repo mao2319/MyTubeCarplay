@@ -54,6 +54,8 @@ struct MapSheetContent: View {
         case .more: MapMoreSheet(recorder: recorder, show: show, switchTo: switchTo)
         case .shareConsent: ShareConsentSheet()
         case .inbox: InboxView()
+        case .sos: SOSSheet(show: show)
+        case .sosDriver(let driver): SOSDriverSheet(driver: driver, show: show)
         }
     }
 }

@@ -15,6 +15,10 @@ final class LetsGoCloud: ObservableObject {
 
     @Published private(set) var userId: UUID?
     @Published private(set) var nearbyDrivers: [NearbyDriver] = []
+    /// Mi SOS en vivo está activo.
+    @Published private(set) var sosActive = false
+    /// Conductores cercanos que pidieron ayuda SOS en vivo.
+    var sosDrivers: [NearbyDriver] { nearbyDrivers.filter { $0.sos } }
     @Published private(set) var pins: [MapPin] = []
     @Published private(set) var greetings: [Greeting] = []
     @Published private(set) var isLive = false
@@ -299,6 +303,30 @@ final class LetsGoCloud: ObservableObject {
         lastPublished = nil
         _ = try? await rest("rest/v1/letsgo_drivers", method: "PATCH", query: [URLQueryItem(name: "id", value: "eq.\(userId?.uuidString ?? "")")],
                             body: try? JSONSerialization.data(withJSONObject: ["sharing": false]), prefer: "return=minimal")
+    }
+
+    // MARK: - SOS en vivo
+
+    /// Activa o cancela el SOS propio. Al activarlo, fuerza compartir la ubicación para que
+    /// la comunidad vea el vehículo moverse en tiempo real.
+    func setSOS(on: Bool, message: String? = nil, plate: String? = nil) async {
+        if on, !MapStore.shared.shareLocation { MapStore.shared.shareLocation = true }
+        var args: [String: Any] = ["p_on": on]
+        if let message, !message.isEmpty { args["p_message"] = message }
+        if let plate, !plate.isEmpty { args["p_plate"] = plate }
+        let body = try? JSONSerialization.data(withJSONObject: args)
+        _ = try? await rest("rest/v1/rpc/letsgo_sos_set", method: "POST", body: body, prefer: "return=minimal")
+        sosActive = on
+        lastPublished = nil // forzar que la próxima posición se publique ya
+    }
+
+    /// "Voy a ayudar": suma un ayudante al SOS de otro conductor. Devuelve el total.
+    @discardableResult
+    func helpSOS(_ id: UUID) async -> Int {
+        let body = try? JSONSerialization.data(withJSONObject: ["p_id": id.uuidString])
+        guard let data = try? await rest("rest/v1/rpc/letsgo_sos_help", method: "POST", body: body),
+              let count = try? JSONDecoder().decode(Int.self, from: data) else { return 0 }
+        return count
     }
 
     func refresh(around center: CLLocationCoordinate2D) async throws {

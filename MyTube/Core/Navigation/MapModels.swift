@@ -418,12 +418,18 @@ struct NearbyDriver: Codable, Identifiable, Equatable {
     let longitude: Double
     let heading: Double
     let speed: Double
+    /// SOS en vivo: este conductor pidió ayuda (datos opcionales que decidió compartir).
+    var sos: Bool = false
+    var sosMessage: String?
+    var sosPlate: String?
+    var sosHelpers: Int = 0
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 
     enum CodingKeys: String, CodingKey {
-        case id, nickname, avatar, vehicle, latitude, longitude, heading, speed
+        case id, nickname, avatar, vehicle, latitude, longitude, heading, speed, sos
         case colorHex = "color"
+        case sosMessage = "sos_message", sosPlate = "sos_plate", sosHelpers = "sos_helpers"
     }
 
     init(from decoder: Decoder) throws {
@@ -437,6 +443,10 @@ struct NearbyDriver: Codable, Identifiable, Equatable {
         longitude = try c.decode(Double.self, forKey: .longitude)
         heading = (try? c.decode(Double.self, forKey: .heading)) ?? 0
         speed = (try? c.decode(Double.self, forKey: .speed)) ?? 0
+        sos = (try? c.decode(Bool.self, forKey: .sos)) ?? false
+        sosMessage = try? c.decodeIfPresent(String.self, forKey: .sosMessage)
+        sosPlate = try? c.decodeIfPresent(String.self, forKey: .sosPlate)
+        sosHelpers = (try? c.decode(Int.self, forKey: .sosHelpers)) ?? 0
     }
 }
 

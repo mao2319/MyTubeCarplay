@@ -1061,3 +1061,21 @@
 "Hablar español" = "Speak Spanish";
 "Traducir" = "Translate";
 "Usa la traducción de Apple. La primera vez puede descargar el idioma." = "Uses Apple's translation. It may download the language the first time.";
+
+/* SOS en vivo */
+"SOS activo" = "SOS active";
+"Ayuda SOS" = "SOS help";
+"Pedir ayuda SOS" = "Request SOS help";
+"Cancelar SOS" = "Cancel SOS";
+"Voy a ayudar" = "I'll help";
+"Cómo llegar" = "Directions";
+"Compartir mi placa" = "Share my plate";
+"Mensaje (opcional)" = "Message (optional)";
+"Ej: Me quedé varado, necesito ayuda" = "E.g. I'm stranded, I need help";
+"Pide ayuda a los conductores cercanos. Verán tu vehículo moverse en tiempo real en el mapa." = "Ask nearby drivers for help. They'll see your vehicle move in real time on the map.";
+"La placa solo se comparte mientras el SOS esté activo." = "Your plate is only shared while SOS is active.";
+"No tienes placa guardada" = "No saved plate";
+"La comunidad te ve moverte en el mapa en tiempo real." = "The community sees you move on the map in real time.";
+"SOS activado. La comunidad te ve en el mapa." = "SOS activated. The community can see you on the map.";
+"SOS cancelado." = "SOS canceled.";
+"Vas en camino. Te llevo al vehículo." = "You're on your way. Taking you to the vehicle.";
