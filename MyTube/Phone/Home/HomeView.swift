@@ -16,6 +16,9 @@ struct HomeView: View {
     @State private var showPrayers = false
     /// Oración pedida por voz para abrir de una vez ("reza el padre nuestro").
     @State private var pendingPrayerKey: String?
+    @State private var showCelebrations = false
+    /// Celebración pedida por voz ("pon villancicos", "las mañanitas").
+    @State private var pendingCelebrationID: String?
     @State private var passengerGame: GameKind?
     @State private var showOnboarding = false
     @State private var pendingService: ServiceKind?
@@ -50,6 +53,7 @@ struct HomeView: View {
                     if remote.config.sections.map { mapSection }
                     if remote.config.sections.radio { radioSection }
                     if remote.config.sections.prayers { prayersSection }
+                    if remote.config.sections.celebrations { celebrationsSection }
                     if remote.config.sections.apps { appsSection }
                     if remote.config.sections.utilities { utilitiesSection }
                     if remote.config.sections.karaoke { karaokeSection }
@@ -108,7 +112,7 @@ struct HomeView: View {
                 // Pedido por el asistente o Siri: si hay un juego abierto, primero se cierra.
                 guard target != nil else { return }
                 // Si el mapa o el Radioteléfono están abiertos, se cierran primero (el destino se abre al cerrarse).
-                if playingGame != nil { playingGame = nil } else if !showMap && !showRadioPhone && !showPrayers { openPending() }
+                if playingGame != nil { playingGame = nil } else if !showMap && !showRadioPhone && !showPrayers && !showCelebrations { openPending() }
             }
             .onAppear {
                 openPending()
@@ -144,6 +148,9 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showPrayers, onDismiss: { pendingPrayerKey = nil; openPendingSoon() }) {
             PrayersView(startKey: pendingPrayerKey)
         }
+        .fullScreenCover(isPresented: $showCelebrations, onDismiss: { pendingCelebrationID = nil; openPendingSoon() }) {
+            CelebrationsView(startID: pendingCelebrationID)
+        }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingView { UserDefaults.standard.set(true, forKey: "onboarding.done") }
@@ -178,7 +185,7 @@ struct HomeView: View {
 
     /// Algo ocupa la pantalla completa encima del inicio.
     private var isCovered: Bool {
-        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil || showPrayers
+        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil || showPrayers || showCelebrations
     }
 
     private var appsSection: some View {
@@ -356,6 +363,9 @@ struct HomeView: View {
         case .prayers(let id):
             pendingPrayerKey = id
             showPrayers = true
+        case .celebrations(let id):
+            pendingCelebrationID = id
+            showCelebrations = true
         case .service(let service):
             pendingService = service
             showMap = true
@@ -451,6 +461,14 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Oraciones", systemImage: "hands.and.sparkles.fill")
             Button { pendingPrayerKey = nil; showPrayers = true } label: { PrayersCard() }
+                .buttonStyle(PressableStyle())
+        }
+    }
+
+    private var celebrationsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Celebraciones", systemImage: "party.popper.fill")
+            Button { pendingCelebrationID = nil; showCelebrations = true } label: { CelebrationsCard() }
                 .buttonStyle(PressableStyle())
         }
     }

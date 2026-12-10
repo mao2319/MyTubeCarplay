@@ -12,6 +12,8 @@ enum LaunchTarget: Equatable, Hashable {
     case radioPhone
     /// Oraciones (Religión). `id` opcional abre y reza una oración concreta.
     case prayers(id: String?)
+    /// Celebraciones (villancicos y cumpleaños). `id`: "villancicos"/"cumpleanos" (pestaña) o una canción.
+    case celebrations(id: String?)
     /// Buscar un servicio cerca en el mapa ("busca un montallantas").
     case service(ServiceKind)
     /// Calculadora, calendario, tiempo o brújula.
@@ -27,6 +29,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .map: String(localized: "Lets Go Maps")
         case .radioPhone: String(localized: "Radio de conductores")
         case .prayers: String(localized: "Oraciones")
+        case .celebrations: String(localized: "Celebraciones")
         case .service(let service): service.title
         case .utility(let kind): kind.title
         }
@@ -42,6 +45,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .map: "map"
         case .radioPhone: "radiophone"
         case .prayers(let id): id.map { "prayers:\($0)" } ?? "prayers"
+        case .celebrations(let id): id.map { "celebrations:\($0)" } ?? "celebrations"
         case .service(let service): "service:\(service.rawValue)"
         case .utility(let kind): "utility:\(kind.rawValue)"
         }
@@ -54,6 +58,8 @@ enum LaunchTarget: Equatable, Hashable {
         if identifier == "radiophone" { self = .radioPhone; return }
         if identifier == "prayers" { self = .prayers(id: nil); return }
         if identifier.hasPrefix("prayers:") { self = .prayers(id: String(identifier.dropFirst(8))); return }
+        if identifier == "celebrations" { self = .celebrations(id: nil); return }
+        if identifier.hasPrefix("celebrations:") { self = .celebrations(id: String(identifier.dropFirst(13))); return }
         if identifier.hasPrefix("service:"), let service = ServiceKind(rawValue: String(identifier.dropFirst(8))) { self = .service(service); return }
         if identifier.hasPrefix("utility:"), let kind = UtilityKind(rawValue: String(identifier.dropFirst(8))) { self = .utility(kind); return }
         if identifier.hasPrefix("app:"), let id = UUID(uuidString: String(identifier.dropFirst(4))) { self = .app(id); return }
@@ -64,7 +70,7 @@ enum LaunchTarget: Equatable, Hashable {
     /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
     @MainActor
     static var all: [LaunchTarget] {
-        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .prayers(id: nil), .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
+        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .prayers(id: nil), .celebrations(id: nil), .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
     }
 }
 
@@ -119,6 +125,16 @@ enum LaunchCommand {
         if PrayerLibrary.sectionAliases.contains(where: { normalized == $0 || paddedNorm.contains(" \($0) ") || ($0.count >= 5 && normalized.contains($0)) }) {
             return .prayers(id: nil)
         }
+
+        // Celebraciones: villancicos y cumpleaños. Las frases genéricas abren la pestaña;
+        // un título concreto ("las mañanitas", "noche de paz") abre y lo pone.
+        func hasCelebAlias(_ aliases: [String]) -> Bool {
+            aliases.contains { normalized == $0 || paddedNorm.contains(" \($0) ") || ($0.count >= 5 && normalized.contains($0)) }
+        }
+        if hasCelebAlias(CelebrationLibrary.villancicoAliases) { return .celebrations(id: "villancicos") }
+        if hasCelebAlias(CelebrationLibrary.birthdayAliases) { return .celebrations(id: "cumpleanos") }
+        if let celebration = CelebrationLibrary.match(normalized) { return .celebrations(id: celebration.id) }
+        if hasCelebAlias(CelebrationLibrary.sectionAliases) { return .celebrations(id: nil) }
 
         let query = strip(raw)
         guard !query.isEmpty else { return nil }

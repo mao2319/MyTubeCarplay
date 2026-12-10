@@ -537,7 +537,8 @@ struct LetsGoMapView: View {
                              engine.liveShareID == nil ? Color(hex: "#1A5CFF") : Color(hex: "#FF3B30"))
                 }
             }
-            MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { railIcon("wallet.pass.fill", Color(hex: "#34C759")) }
+            // Mismo icono que «Gastos» en el inicio (tarjetas), para que sea idéntico en toda la app.
+            MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 34) }
             MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { railIcon("car.side.fill", Color(hex: "#F23D5C")) }
             // Radio de conductores: desconectada, «Radio» la abre; conectada, botón para hablar y «Ver sala».
             if radio.isLive {

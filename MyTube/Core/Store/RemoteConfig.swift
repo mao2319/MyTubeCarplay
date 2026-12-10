@@ -12,6 +12,7 @@ struct LetsGoConfig: Codable, Equatable {
         var utilities = true
         var games = true
         var prayers = true
+        var celebrations = true
 
         init() {}
 
@@ -24,6 +25,7 @@ struct LetsGoConfig: Codable, Equatable {
             utilities = (try? c.decode(Bool.self, forKey: .utilities)) ?? true
             games = (try? c.decode(Bool.self, forKey: .games)) ?? true
             prayers = (try? c.decode(Bool.self, forKey: .prayers)) ?? true
+            celebrations = (try? c.decode(Bool.self, forKey: .celebrations)) ?? true
         }
     }
 
@@ -70,6 +72,21 @@ struct LetsGoConfig: Codable, Equatable {
         }
     }
 
+    /// Una canción festiva administrable (villancico o cumpleaños por país).
+    /// Si `url` falta, la app abre una búsqueda por el título (como el karaoke). Así no se
+    /// guarda ningún audio ni letra con derechos: el conductor la escucha desde el reproductor.
+    struct CelebrationItem: Codable, Equatable {
+        /// "villancico" o "cumpleanos".
+        var kind: String
+        var title: String
+        /// País (para filtrar cumpleaños): nombre y, opcional, bandera emoji y código.
+        var country: String?
+        var flag: String?
+        var countryCode: String?
+        /// Enlace directo (opcional) que el admin puede configurar.
+        var url: String?
+    }
+
     var version = 0
     var rewards = Rewards()
     var radio = Radio()
@@ -78,6 +95,8 @@ struct LetsGoConfig: Codable, Equatable {
     var icons = Icons()
     /// Iconos por juego ("trivia" → URL).
     var games: [String: String] = [:]
+    /// Lista administrable de villancicos y cumpleaños. Vacía = se usan las de la app.
+    var celebrations: [CelebrationItem] = []
 
     init() {}
 
@@ -90,6 +109,7 @@ struct LetsGoConfig: Codable, Equatable {
         games = (try? c.decode([String: String].self, forKey: .games)) ?? [:]
         rewards = (try? c.decode(Rewards.self, forKey: .rewards)) ?? Rewards()
         radio = (try? c.decode(Radio.self, forKey: .radio)) ?? Radio()
+        celebrations = (try? c.decode([CelebrationItem].self, forKey: .celebrations)) ?? []
     }
 }
 

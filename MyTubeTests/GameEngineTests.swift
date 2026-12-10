@@ -17,7 +17,7 @@ final class LaunchCommandTests: XCTestCase {
     }
 
     func testTargetIdentifiersRoundTrip() {
-        for target in [LaunchTarget.radio, .karaoke, .game(.boom), .app(youtube.id), .prayers(id: nil), .prayers(id: "padre-nuestro")] {
+        for target in [LaunchTarget.radio, .karaoke, .game(.boom), .app(youtube.id), .prayers(id: nil), .prayers(id: "padre-nuestro"), .celebrations(id: nil), .celebrations(id: "cumpleanos")] {
             XCTAssertEqual(LaunchTarget(identifier: target.identifier), target)
         }
     }
@@ -35,6 +35,28 @@ final class LaunchCommandTests: XCTestCase {
         // No debe secuestrar comandos parecidos: "conductores" contiene "conductor".
         XCTAssertEqual(LaunchCommand.parse("abre radio de conductores", apps: []), .radioPhone)
         XCTAssertEqual(LaunchCommand.parse("pon radio en vivo", apps: []), .radio)
+    }
+
+    func testOpensCelebrations() {
+        XCTAssertEqual(LaunchCommand.parse("abre celebraciones", apps: []), .celebrations(id: nil))
+        XCTAssertEqual(LaunchCommand.parse("Lets Go, pon villancicos", apps: []), .celebrations(id: "villancicos"))
+        XCTAssertEqual(LaunchCommand.parse("feliz cumpleaños", apps: []), .celebrations(id: "cumpleanos"))
+        // Un título concreto abre y lo pone.
+        XCTAssertEqual(LaunchCommand.parse("pon las mañanitas", apps: []), .celebrations(id: "cum-mx"))
+        XCTAssertEqual(LaunchCommand.parse("pon noche de paz", apps: []), .celebrations(id: "vil-noche-de-paz"))
+        // No debe chocar con la radio de conductores.
+        XCTAssertEqual(LaunchCommand.parse("abre radio de conductores", apps: []), .radioPhone)
+    }
+
+    func testCelebrationLibraryIsConsistent() {
+        let config = LetsGoConfig()
+        let items = CelebrationLibrary.items(from: config)
+        XCTAssertFalse(items.isEmpty)
+        let ids = items.map(\.id)
+        XCTAssertEqual(Set(ids).count, ids.count, "Ids de celebración repetidos")
+        XCTAssertTrue(CelebrationLibrary.birthdays(from: config).allSatisfy { $0.country != nil }, "Cumpleaños sin país")
+        XCTAssertTrue(CelebrationLibrary.countries(from: config).contains("Venezuela"))
+        for item in items { XCTAssertFalse(item.searchQuery.isEmpty) }
     }
 
     func testPrayerLibraryIsConsistent() {

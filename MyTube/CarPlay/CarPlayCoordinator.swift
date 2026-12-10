@@ -259,6 +259,13 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             } else {
                 showPrayers()
             }
+        case .celebrations(let id):
+            let items = CelebrationLibrary.items(from: RemoteConfigStore.shared.config)
+            if let id, let item = items.first(where: { $0.id == id }) {
+                playCelebration(item)
+            } else {
+                showCelebrations(tab: id)
+            }
         case .service(let service):
             openMap()
             Task { await self.goToNearest(service) }
@@ -459,6 +466,47 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
                                                            header: String(localized: "Toca una para rezar en voz alta"),
                                                            sectionIndexTitle: nil)])
         interfaceController.pushTemplate(list, animated: true, completion: nil)
+    }
+
+    /// Lista de celebraciones en el auto (villancicos y cumpleaños). Al tocar una, suena por los parlantes.
+    private func showCelebrations(tab: String?) {
+        guard let interfaceController else {
+            LaunchRouter.shared.pendingPhone = .celebrations(id: tab)
+            return
+        }
+        let config = RemoteConfigStore.shared.config
+        let villancicos = CelebrationLibrary.villancicos(from: config)
+        let birthdays = CelebrationLibrary.birthdays(from: config)
+        func item(_ c: Celebration) -> CPListItem {
+            let detail = c.kind == .villancico ? String(localized: "Villancico") : [c.flag, c.country].compactMap { $0 }.joined(separator: " ")
+            let listItem = CPListItem(text: c.title, detailText: detail, image: UIImage(systemName: c.kind == .villancico ? "music.note" : "birthday.cake.fill"))
+            listItem.handler = { [weak self] _, completion in
+                Task { @MainActor in self?.playCelebration(c); completion() }
+            }
+            return listItem
+        }
+        let list = CPListTemplate(title: String(localized: "Celebraciones"), sections: [
+            CPListSection(items: villancicos.map(item), header: String(localized: "Villancicos"), sectionIndexTitle: nil),
+            CPListSection(items: birthdays.map(item), header: String(localized: "Cumpleaños del mundo"), sectionIndexTitle: nil),
+        ])
+        interfaceController.pushTemplate(list, animated: true, completion: nil)
+    }
+
+    private func playCelebration(_ celebration: Celebration) {
+        let app = catalog.visibleApps.first(where: { $0.host.contains("youtube") })
+            ?? LinkedApp(url: URL(string: "https://m.youtube.com")!, names: ["es": "YouTube", "en": "YouTube"],
+                         symbolName: "play.rectangle.fill", tintHex: "#F23D5C")
+        Task { @MainActor in
+            let url: URL
+            if let direct = celebration.url {
+                url = direct
+            } else if let id = await KaraokeGame.firstVideoID(query: celebration.searchQuery) {
+                url = URL(string: "https://m.youtube.com/watch?v=\(id)")!
+            } else {
+                url = KaraokeGame.resultsURL(query: celebration.searchQuery)
+            }
+            self.open(app, url: url, karaoke: true)
+        }
     }
 
     /// Abre un juego en la pantalla del auto (también lo usa Siri).
