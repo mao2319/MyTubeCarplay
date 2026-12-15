@@ -34,8 +34,6 @@ struct LetsGoMapView: View {
     @State private var sheet: MapSheet?
     @ObservedObject private var radio = WalkieTalkieStore.shared
     @State private var radioReport: VoiceReport?
-    @StateObject private var flights = FlightSimulator()
-    @State private var selectedFlight: SimFlight?
     @State private var showRadio = false
     @State private var toast: String?
     @Namespace private var mapScope
@@ -63,11 +61,6 @@ struct LetsGoMapView: View {
                         guard let coordinate = target.coordinate else { return }
                         Task { await engine.navigate(to: SavedPlace(name: target.category.title, address: target.city, coordinate: coordinate)) }
                     }
-                }
-                .sheet(item: $selectedFlight) { flight in
-                    FlightDetailSheet(flight: flight)
-                        .presentationDetents([.medium])
-                        .presentationDragIndicator(.visible)
                 }
             if let rain = rainIntensity {
                 RainOverlay(intensity: rain).transition(.opacity)
@@ -149,7 +142,6 @@ struct LetsGoMapView: View {
             pinsContent
             radioContent
             driversContent
-            flightsContent
             selfContent
         }
         .mapStyle(mapStyle)
@@ -163,12 +155,7 @@ struct LetsGoMapView: View {
             mapHeight = context.camera.distance
             mapRegion = context.region
             updateRoadItems()
-            if store.showFlights { flights.update(region: context.region) }
         }
-        .onChange(of: store.showFlights, initial: true) { _, show in
-            if show, !isCar { flights.start(region: mapRegion) } else { flights.stop() }
-        }
-        .onDisappear { flights.stop() }
         .onChange(of: road.features, initial: true) { _, _ in updateRoadItems() }
         .onChange(of: engine.legs.map(\.id)) { _, _ in updateRoadItems() }
         .onChange(of: store.cameraAlerts) { _, _ in updateRoadItems() }
@@ -335,19 +322,6 @@ struct LetsGoMapView: View {
                     SOSMarker(driver: driver).onTapGesture { sheet = .sosDriver(driver) }
                 } else {
                     DriverAnnotation(driver: driver, cameraHeading: cameraHeading).onTapGesture { openDriver(driver) }
-                }
-            }
-        }
-    }
-
-    /// Aviones sobre el mapa (datos simulados por ahora). No se muestran en CarPlay.
-    @MapContentBuilder
-    private var flightsContent: some MapContent {
-        if store.showFlights, !isCar {
-            ForEach(flights.flights) { flight in
-                Annotation("", coordinate: flight.coordinate, anchor: .center) {
-                    FlightMarker(flight: flight, cameraHeading: cameraHeading)
-                        .onTapGesture { selectedFlight = flight }
                 }
             }
         }
