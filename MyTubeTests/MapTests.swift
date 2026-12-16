@@ -591,6 +591,38 @@ final class RouteOptionsTests: XCTestCase {
         XCTAssertNil(RouteOptions.choice(in: "ruta dos", options: []))
     }
 
+    func testRouteCrossesUnsafeZone() {
+        // Ruta recta de oeste a este por la latitud 4.65 (Bogotá), ~2,2 km.
+        var coordinates = [CLLocationCoordinate2D(latitude: 4.65, longitude: -74.10), CLLocationCoordinate2D(latitude: 4.65, longitude: -74.08)]
+        let line = MKPolyline(coordinates: &coordinates, count: 2)
+        let onRoute = UnsafeArea(latitude: 4.6505, longitude: -74.09, radius: 150)      // ~55 m de la vía
+        let farAway = UnsafeArea(latitude: 4.67, longitude: -74.09, radius: 300)       // ~2,2 km al norte
+        XCTAssertTrue(RouteOptions.crosses(line, areas: [onRoute]))
+        XCTAssertFalse(RouteOptions.crosses(line, areas: [farAway]))
+        XCTAssertFalse(RouteOptions.crosses(line, areas: []))
+    }
+
+    func testChooseSafestRouteByVoice() {
+        var risky = RouteOption(route: MKRoute(), avoidsTolls: false, tolls: [], hasUnknownTolls: false)
+        risky.crossesUnsafeZone = true
+        let safe = RouteOption(route: MKRoute(), avoidsTolls: false, tolls: [], hasUnknownTolls: false)
+        XCTAssertEqual(RouteOptions.choice(in: "la más segura", options: [risky, safe]), 1)
+    }
+
+    func testUnsafeZoneRadius() throws {
+        XCTAssertEqual(MapPin.zoneRadius(for: "trafficLightRobbery"), 150)
+        XCTAssertEqual(MapPin.zoneRadius(for: "person"), 400)
+        let json = Data("""
+        [{"id":"7f1c2a8e-0000-4000-8000-000000000001","author_id":"7f1c2a8e-0000-4000-8000-000000000002",
+          "author_name":"Puma","author_avatar":"🙂","kind":"incident","incident":"suspicious","subtype":"robbery",
+          "latitude":4.6,"longitude":-74.1,"created_at":"2026-12-15T10:00:00Z","expires_at":"2026-12-16T10:00:00Z",
+          "confirmations":0,"dismissals":0,"radius_m":250}]
+        """.utf8)
+        let pin = try XCTUnwrap(LetsGoCloud.decodePins(json).first)
+        XCTAssertTrue(pin.isUnsafeZone)
+        XCTAssertEqual(pin.zoneRadius, 250)
+    }
+
     func testSimilarRoutesCountOnce() {
         XCTAssertTrue(RouteOptions.isSame(time: 600, distance: 5_000, as: 620, distance: 5_100))
         XCTAssertFalse(RouteOptions.isSame(time: 600, distance: 5_000, as: 900, distance: 5_100))

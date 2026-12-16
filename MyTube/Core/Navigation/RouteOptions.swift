@@ -9,6 +9,8 @@ struct RouteOption: Identifiable {
     let avoidsTolls: Bool
     let tolls: [RouteToll]
     let hasUnknownTolls: Bool
+    /// Pasa por una zona reportada como poco segura.
+    var crossesUnsafeZone = false
 
     var time: TimeInterval { route.expectedTravelTime }
     var distance: CLLocationDistance { route.distance }
@@ -16,16 +18,42 @@ struct RouteOption: Identifiable {
     var isTollFree: Bool { tolls.isEmpty && !hasUnknownTolls }
 }
 
+/// Zona poco segura que las rutas deben evitar.
+struct UnsafeArea: Sendable, Equatable {
+    let latitude: Double
+    let longitude: Double
+    let radius: CLLocationDistance
+
+    var mapPoint: MKMapPoint { MKMapPoint(CLLocationCoordinate2D(latitude: latitude, longitude: longitude)) }
+}
+
 enum RouteOptions {
     static let limit = 4
+
+    /// La ruta pasa por alguna zona (a menos de su radio más 20 m de margen).
+    static func crosses(_ polyline: MKPolyline, areas: [UnsafeArea]) -> Bool {
+        guard !areas.isEmpty, polyline.pointCount > 1 else { return false }
+        let points = polyline.points()
+        for area in areas {
+            let center = area.mapPoint
+            let reach = area.radius + 20
+            for i in 1..<polyline.pointCount
+            where NavigationEngine.distance(from: center, toSegment: points[i - 1], points[i]) < reach {
+                return true
+            }
+        }
+        return false
+    }
 
     /// Rutas casi iguales (menos de 1 minuto y 300 m de diferencia) cuentan como una.
     static func isSame(time a: TimeInterval, distance d1: CLLocationDistance, as b: TimeInterval, distance d2: CLLocationDistance) -> Bool {
         abs(a - b) < 60 && abs(d1 - d2) < 300
     }
 
-    /// Principal, alternativas y sin peajes, de la más rápida a la más lenta.
-    static func load(from origin: CLLocationCoordinate2D, to place: SavedPlace, vehicle: VehicleKind, mode: TravelMode = .car) async -> [RouteOption] {
+    /// Principal, alternativas y sin peajes, de la más rápida a la más lenta; las que evitan
+    /// zonas poco seguras van primero.
+    static func load(from origin: CLLocationCoordinate2D, to place: SavedPlace, vehicle: VehicleKind, mode: TravelMode = .car,
+                     areas: [UnsafeArea] = []) async -> [RouteOption] {
         async let usual = directions(from: origin, to: place, avoidTolls: false, mode: mode)
         async let tollFree = mode == .walk ? [] : directions(from: origin, to: place, avoidTolls: true, mode: mode)
         let candidates: [(MKRoute, Bool)] = await usual.map { ($0, false) } + tollFree.map { ($0, true) }
@@ -40,9 +68,14 @@ enum RouteOptions {
                 .map { RouteToll(toll: $0, price: $0.price(for: vehicle)) }
             // "Sin peajes" solo sirve si de verdad los evita.
             if avoids, !tolls.isEmpty || route.hasTolls { continue }
-            result.append(RouteOption(route: route, avoidsTolls: avoids, tolls: tolls, hasUnknownTolls: tolls.isEmpty && route.hasTolls))
+            var option = RouteOption(route: route, avoidsTolls: avoids, tolls: tolls, hasUnknownTolls: tolls.isEmpty && route.hasTolls)
+            option.crossesUnsafeZone = crosses(route.polyline, areas: areas)
+            result.append(option)
         }
-        return Array(result.sorted { $0.time < $1.time }.prefix(limit))
+        let sorted = result.sorted {
+            $0.crossesUnsafeZone == $1.crossesUnsafeZone ? $0.time < $1.time : !$0.crossesUnsafeZone
+        }
+        return Array(sorted.prefix(limit))
     }
 
     private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool, mode: TravelMode) async -> [MKRoute] {
@@ -93,7 +126,10 @@ enum RouteOptions {
     static func choice(in spoken: String, options: [RouteOption]) -> Int? {
         let text = GameText.normalize(spoken)
         if text.contains("sin peaje") || text.contains("no toll") || text.contains("without toll") { return options.firstIndex { $0.isTollFree } }
-        if text.contains("mas rapida") || text.contains("fastest") { return options.isEmpty ? nil : 0 }
+        if text.contains("mas rapida") || text.contains("fastest") {
+            return options.indices.min { options[$0].time < options[$1].time }
+        }
+        if text.contains("mas segura") || text.contains("safest") { return options.firstIndex { !$0.crossesUnsafeZone } }
         guard text.contains("ruta") || text.contains("route") else { return nil }
         return VoiceChoice.index(in: spoken, names: options.map { _ in "" })
     }

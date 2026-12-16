@@ -338,6 +338,12 @@ struct LetsGoMapView: View {
 
     @MapContentBuilder
     private var pinsContent: some MapContent {
+        // Zonas poco seguras: círculo rojo translúcido bajo el marcador.
+        ForEach(cloud.unsafeZones) { zone in
+            MapCircle(center: zone.coordinate, radius: zone.zoneRadius)
+                .foregroundStyle(Color(hex: "#FF3B30").opacity(0.16))
+                .stroke(Color(hex: "#FF3B30").opacity(0.7), lineWidth: 2)
+        }
         ForEach(cloud.pins) { pin in
             Annotation("", coordinate: pin.coordinate, anchor: .bottom) {
                 if pin.incident == .help {

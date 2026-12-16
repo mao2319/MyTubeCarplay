@@ -67,6 +67,12 @@ struct RouteOptionsCard: View {
                 .font(.caption).monospacedDigit().lineLimit(1)
             Text(tolls(option)).font(.caption.weight(.semibold)).lineLimit(1)
                 .foregroundStyle(option.isTollFree ? Color(hex: "#1E9E4A") : Color.primary)
+            // Siempre ocupa su línea, para que todas las tarjetas midan lo mismo.
+            Label("Zona poco segura", systemImage: "exclamationmark.shield.fill")
+                .font(.caption.weight(.semibold)).lineLimit(1)
+                .foregroundStyle(Color(hex: "#FF3B30"))
+                .opacity(option.crossesUnsafeZone ? 1 : 0)
+                .accessibilityHidden(!option.crossesUnsafeZone)
         }
         .padding(12)
         .frame(width: 168, alignment: .leading)
@@ -77,7 +83,9 @@ struct RouteOptionsCard: View {
     }
 
     private func label(_ index: Int, _ option: RouteOption) -> String {
-        if index == 0 { return String(localized: "Más rápida") }
+        if option.id == engine.routeOptions.min(by: { $0.time < $1.time })?.id { return String(localized: "Más rápida") }
+        // Primera, sin ser la más rápida: es la que evita las zonas poco seguras.
+        if index == 0, !option.crossesUnsafeZone { return String(localized: "Más segura") }
         if option.isTollFree { return String(localized: "Sin peajes") }
         return option.route.name.isEmpty ? String(localized: "Alternativa") : option.route.name
     }

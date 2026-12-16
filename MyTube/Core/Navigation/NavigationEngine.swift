@@ -247,11 +247,17 @@ final class NavigationEngine: NSObject, ObservableObject {
         showsOptions = false
     }
 
+    /// Zonas poco seguras vigentes que reportó la comunidad.
+    private var unsafeAreas: [UnsafeArea] {
+        LetsGoCloud.shared.unsafeZones.map { UnsafeArea(latitude: $0.latitude, longitude: $0.longitude, radius: $0.zoneRadius) }
+    }
+
     /// Busca otras rutas hacia el próximo punto; se sigue navegando por la actual hasta que se elija otra.
     func loadOptions() async {
         guard let target = routeTarget, let origin = location, let current = route else { return }
         let request = routeRequest
-        let options = await RouteOptions.load(from: origin.coordinate, to: target, vehicle: vehicleForTolls, mode: store.travelMode)
+        let options = await RouteOptions.load(from: origin.coordinate, to: target, vehicle: vehicleForTolls, mode: store.travelMode,
+                                              areas: unsafeAreas)
         guard request == routeRequest, options.count > 1 else { return }
         routeOptions = options
         selectedOption = options.first {
@@ -402,20 +408,22 @@ final class NavigationEngine: NSObject, ObservableObject {
         let places = stops + [finalPlace]
         var from = origin.coordinate
         var fresh: [RouteLeg] = []
+        var crossesZone = false
         let reuseLater = onlyCurrentLeg && legs.count == places.count
         for (index, place) in places.enumerated() {
             if reuseLater, index > 0 {
                 fresh.append(legs[index])
                 continue
             }
-            let best = await Self.directions(from: from, to: place, avoidTolls: avoidsTolls, mode: store.travelMode)
+            let found = await Self.directions(from: from, to: place, avoidTolls: avoidsTolls, mode: store.travelMode, areas: unsafeAreas)
             guard request == routeRequest else { return }
-            guard let best else {
+            guard let found else {
                 say(language.t("No encontré una ruta hacia \(place.name).", "I couldn't find a route to \(place.name)."), .navigation)
                 if index == 0 { return }
                 break
             }
-            fresh.append(RouteLeg(place: place, route: best, colorHex: color(for: place)))
+            fresh.append(RouteLeg(place: place, route: found.route, colorHex: color(for: place)))
+            if found.crossesUnsafeZone { crossesZone = true }
             from = place.coordinate
         }
         guard let current = fresh.first?.route else { return }
@@ -431,15 +439,31 @@ final class NavigationEngine: NSObject, ObservableObject {
             if !tolls.isEmpty || hasUnknownTolls { text += " " + TollBook.spoken(tolls, unknown: hasUnknownTolls, language) }
             say(text, .navigation)
         }
+        // No hubo ruta que evitara todas las zonas reportadas: se avisa al iniciar (no en cada recálculo).
+        if crossesZone, announce {
+            say(language.t("Atención: no encontré una ruta que evite todas las zonas reportadas como poco seguras.",
+                           "Heads up: I couldn't find a route that avoids every area reported as unsafe."), .navigation)
+        }
     }
 
-    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool, mode: TravelMode) async -> MKRoute? {
+    /// Ruta hacia el lugar. Si hay zonas poco seguras, pide alternativas a Apple y elige la más rápida
+    /// que no pase por ninguna; si todas pasan, devuelve la más rápida y lo indica.
+    private static func directions(from origin: CLLocationCoordinate2D, to place: SavedPlace, avoidTolls: Bool, mode: TravelMode,
+                                   areas: [UnsafeArea]) async -> (route: MKRoute, crossesUnsafeZone: Bool)? {
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: origin))
         request.destination = place.mapItem
         request.transportType = mode == .walk ? .walking : .automobile
         if avoidTolls { request.tollPreference = .avoid }
-        return try? await MKDirections(request: request).calculate().routes.first
+        // Solo se piden alternativas cuando hay zonas que evitar: así el recálculo normal sigue siendo rápido.
+        request.requestsAlternateRoutes = !areas.isEmpty
+        guard let routes = try? await MKDirections(request: request).calculate().routes, let fastest = routes.first else { return nil }
+        guard !areas.isEmpty else { return (fastest, false) }
+        if let safe = routes.sorted(by: { $0.expectedTravelTime < $1.expectedTravelTime })
+            .first(where: { !RouteOptions.crosses($0.polyline, areas: areas) }) {
+            return (safe, false)
+        }
+        return (fastest, true)
     }
 
     /// A pie no hay peajes; en moto se paga la tarifa de moto (exenta en Colombia).
@@ -522,6 +546,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             }
         }
         collectNearby(newLocation)
+        warnUnsafeZones(newLocation)
         pushLiveShare()
         if isNavigating {
             updateProgress()
@@ -542,6 +567,22 @@ final class NavigationEngine: NSObject, ObservableObject {
             distanceSinceReward = 0
             rewardCount += 1
             award(rewardCount % rewards.diamondEvery == 0 ? .diamond : .coin)
+        }
+    }
+
+    /// Zonas poco seguras ya avisadas (una vez por zona).
+    private var warnedZones: Set<UUID> = []
+
+    /// Aviso de voz al acercarse a una zona reportada como poco segura (a 300 m de su borde).
+    private func warnUnsafeZones(_ location: CLLocation) {
+        guard speed > 3 else { return }
+        for zone in LetsGoCloud.shared.unsafeZones where !warnedZones.contains(zone.id) {
+            let distance = CLLocation(latitude: zone.latitude, longitude: zone.longitude).distance(from: location)
+            guard distance < zone.zoneRadius + 300 else { continue }
+            warnedZones.insert(zone.id)
+            say(language.t("Atención: te acercas a una zona reportada como poco segura.",
+                           "Heads up: you're approaching an area reported as unsafe."), .navigation)
+            return
         }
     }
 

@@ -377,11 +377,27 @@ struct MapPin: Codable, Identifiable, Equatable {
     var dismissals: Int
     /// Solicitud de ayuda urgente.
     var urgent: Bool?
+    /// Radio de una zona poco segura (metros).
+    var radiusMeters: Int?
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 
+    /// Reporte de zona poco segura: se dibuja como círculo y las rutas la evitan.
+    var isUnsafeZone: Bool { kind == .incident && incident == .suspicious }
+    var zoneRadius: CLLocationDistance { CLLocationDistance(radiusMeters ?? 300) }
+
+    /// Radio sugerido según el tipo de zona insegura.
+    static func zoneRadius(for subtype: String?) -> Int {
+        switch subtype {
+        case "trafficLightRobbery": 150   // un semáforo
+        case "robbery": 250
+        default: 400                      // zona insegura en general
+        }
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, kind, incident, subtype, body, latitude, longitude, confirmations, dismissals, urgent
+        case radiusMeters = "radius_m"
         case authorId = "author_id", authorName = "author_name", authorAvatar = "author_avatar"
         case audioPath = "audio_path", createdAt = "created_at", expiresAt = "expires_at"
     }

@@ -411,8 +411,17 @@ final class LetsGoCloud: ObservableObject {
         var fields: [String: Any] = ["kind": "incident", "incident": kind.rawValue,
                                      "latitude": coordinate.latitude, "longitude": coordinate.longitude]
         if let subtype { fields["subtype"] = subtype }
-        try await publish(fields)
+        guard kind == .suspicious else { return try await publish(fields) }
+        do {
+            try await publish(fields.merging(["radius_m": MapPin.zoneRadius(for: subtype)]) { $1 })
+        } catch {
+            // Base de datos sin la columna del radio (migración 0029 pendiente): se publica igual, con el radio por defecto.
+            try await publish(fields)
+        }
     }
+
+    /// Zonas poco seguras vigentes (las que las rutas deben evitar).
+    var unsafeZones: [MapPin] { pins.filter { $0.isUnsafeZone && $0.expiresAt > Date() } }
 
     func publishChat(_ text: String, at coordinate: CLLocationCoordinate2D) async throws {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
