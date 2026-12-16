@@ -20,7 +20,7 @@ struct WalkieTalkieView: View {
     @State private var toast: String?
 
     enum Sheet: String, Identifiable {
-        case drivers, city, privacy
+        case drivers, city, privacy, chat
         var id: String { rawValue }
     }
 
@@ -39,7 +39,10 @@ struct WalkieTalkieView: View {
                             .foregroundStyle(RadioPalette.red)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    participants
+                    HStack(spacing: 8) {
+                        participants
+                        chatButton
+                    }
                     compactMap(height: max(190, height * 0.32))
                     RecentReportsList(radio: radio) { selectedReport = $0 }
                         .frame(maxHeight: .infinity)
@@ -91,6 +94,13 @@ struct WalkieTalkieView: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
+        // Chat de la sala: lo nuevo llega al instante por la radio; esta recarga cubre lo que pasó sin conexión.
+        .task(id: radio.chatChannel) {
+            while !Task.isCancelled {
+                await radio.loadChat()
+                try? await Task.sleep(for: .seconds(20))
+            }
+        }
         .sheet(isPresented: $showMembers) {
             if let room = radio.room {
                 RoomMembersList(room: room) { member in
@@ -115,6 +125,7 @@ struct WalkieTalkieView: View {
             case .drivers: RadioDriversList(radio: radio)
             case .city: RadioRoomsHome(radio: radio)
             case .privacy: RadioPrivacySheet(radio: radio)
+            case .chat: RadioChatSheet(radio: radio)
             }
         }
         // La sesión de radio sigue viva: Lets Go Maps se abre encima sin cerrarla.
@@ -147,6 +158,13 @@ struct WalkieTalkieView: View {
                     Text("\(list.count) miembros · \(list.filter(\.isLive).count) en línea").font(.subheadline.weight(.bold))
                     if let first = helping.first {
                         Text("\(first.name) pidió ayuda").font(.caption.weight(.bold)).foregroundStyle(RadioPalette.red)
+                    } else if room.isExpiringSoon {
+                        // Que el equipo no pierda el canal: el administrador la renueva desde Salas.
+                        Text(room.daysLeft == 0 ? String(localized: "Vence hoy · renuévala en Salas")
+                                                : String(localized: "Vence en \(room.daysLeft) días · renuévala en Salas"))
+                            .font(.caption.weight(.bold)).foregroundStyle(RadioPalette.orange)
+                    } else if list.count <= 1 {
+                        Text("Solo estás tú · invita a tu equipo").font(.caption.weight(.semibold)).foregroundStyle(RadioPalette.orange)
                     } else {
                         Text("Sala privada · \(room.code)").font(.caption).foregroundStyle(RadioPalette.muted)
                     }
@@ -186,6 +204,28 @@ struct WalkieTalkieView: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityHint(Text("Abre la lista de conductores"))
+    }
+
+    /// Chat de texto de la sala, con lo que hay sin leer.
+    private var chatButton: some View {
+        Button { sheet = .chat } label: {
+            Image(systemName: "bubble.left.and.bubble.right.fill")
+                .font(.system(size: 20, weight: .bold))
+                .frame(width: 56, height: 56)
+                .background(RadioPalette.slate, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(alignment: .topTrailing) {
+                    if radio.unreadChat > 0 {
+                        Text(radio.unreadChat > 9 ? "9+" : "\(radio.unreadChat)")
+                            .font(.caption2.weight(.heavy))
+                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
+                            .background(RadioPalette.red, in: Capsule())
+                            .offset(x: 6, y: -6)
+                    }
+                }
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(Text("Chat de la sala"))
+        .accessibilityValue(Text(radio.unreadChat > 0 ? String(localized: "\(radio.unreadChat) sin leer") : ""))
     }
 
     // MARK: - Mapa compacto

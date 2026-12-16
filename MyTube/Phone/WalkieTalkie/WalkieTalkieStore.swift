@@ -39,6 +39,14 @@ final class WalkieTalkieStore: ObservableObject {
     /// El iPhone no dio permiso de micrófono.
     @Published private(set) var micDenied = false
 
+    // Chat de texto de la sala (migración 0033)
+    @Published private(set) var chat: [LetsGoCloud.ChannelMessage] = []
+    @Published private(set) var unreadChat = 0
+    /// La hoja del chat está abierta: lo nuevo no cuenta como sin leer.
+    var chatOpen = false { didSet { if chatOpen { unreadChat = 0 } } }
+    /// Canal del chat en la base: 'city-bogota' o 'room-<uuid en minúsculas>'.
+    var chatChannel: String { room.map { "room-\($0.id.uuidString.lowercased())" } ?? "city-\(city.id)" }
+
     // Privacidad (local)
     @Published var sharesLocation = false {
         didSet { UserDefaults.standard.set(sharesLocation, forKey: "radio.sharesLocation"); refreshMe() }
@@ -99,7 +107,63 @@ final class WalkieTalkieStore: ObservableObject {
         drivers = []
         reports = []
         pendingCategoryReport = nil
+        chat = []
+        unreadChat = 0
+        Task { await loadChat() }
         if started { connect() } else { start() }
+    }
+
+    // MARK: - Chat de texto
+
+    /// Recarga los mensajes de las últimas 24 h del canal. Sin la migración 0033 queda vacío.
+    func loadChat() async {
+        let channel = chatChannel
+        guard let list = try? await LetsGoCloud.shared.channelMessages(channel), channel == chatChannel else { return }
+        let blocked = MapStore.shared.blockedDrivers
+        let fresh = list.filter { !blocked.contains($0.author_id) }
+        let known = Set(chat.map(\.id))
+        if !chatOpen, !chat.isEmpty {
+            unreadChat += fresh.filter { !known.contains($0.id) && $0.author_id != myId }.count
+        }
+        chat = fresh
+    }
+
+    /// Publica en el chat de la sala: se guarda y llega al instante a quien tiene la radio encendida.
+    func sendChat(_ text: String) async throws {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let message = try await LetsGoCloud.shared.sendChannelMessage(chatChannel, body: clean)
+        if !chat.contains(where: { $0.id == message.id }) { chat.append(message) }
+        if let voice, !isDemo, connection == .connected {
+            let signal = RadioSignal(t: "chat", ts: message.created_at.timeIntervalSince1970, id: message.id.uuidString,
+                                     alias: message.author_name, avatar: message.author_avatar, text: message.body)
+            Task { await voice.send(signal, topic: "chat") }
+        }
+    }
+
+    func markChatRead() { unreadChat = 0 }
+
+    func reportChat(_ message: LetsGoCloud.ChannelMessage) async {
+        chat.removeAll { $0.id == message.id }
+        try? await LetsGoCloud.shared.flagChannelMessage(message.id)
+    }
+
+    private func receiveChat(_ signal: RadioSignal, from id: UUID) {
+        guard let messageId = signal.id.flatMap(UUID.init(uuidString:)), let body = signal.text, !body.isEmpty,
+              !chat.contains(where: { $0.id == messageId }), !MapStore.shared.blockedDrivers.contains(id) else { return }
+        let alias = signal.alias ?? String(localized: "Conductor")
+        // El mensaje en vivo se muestra ya; la base lo confirma (moderación) en la siguiente recarga.
+        if let data = try? JSONSerialization.data(withJSONObject: [
+            "id": messageId.uuidString, "author_id": id.uuidString, "author_name": alias, "author_avatar": signal.avatar ?? "",
+            "body": String(body.prefix(280)), "created_at": ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: signal.ts)),
+        ]), let message = try? LetsGoCloud.jsonDecoder.decode(LetsGoCloud.ChannelMessage.self, from: data) {
+            chat.append(message)
+        }
+        if !chatOpen { unreadChat += 1 }
+        // En el carro se escucha: «Carlos en la sala: voy llegando».
+        if notifyReports {
+            NavigationEngine.shared.say(String(localized: "\(alias) en \(channelName): \(body)"), .social)
+        }
     }
 
     // MARK: - Ciclo de vida
@@ -548,6 +612,8 @@ final class WalkieTalkieStore: ObservableObject {
             } else {
                 reports[index].verification = .confirmed(1)
             }
+        case ("chat", _):
+            receiveChat(signal, from: id)
         case ("loc", _):
             guard let index = drivers.firstIndex(where: { $0.id == id }) else { return }
             if let lat = signal.lat, let lng = signal.lng {

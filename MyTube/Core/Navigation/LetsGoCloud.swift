@@ -747,9 +747,26 @@ final class LetsGoCloud: ObservableObject {
         let id: UUID
         let from_id: UUID
         let to_id: UUID
+        /// Vacío cuando el mensaje es solo una nota de voz (migración 0032).
         let body: String
+        let audio_path: String?
         let read_at: Date?
         let created_at: Date
+
+        var isAudio: Bool { audio_path != nil }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(UUID.self, forKey: .id)
+            from_id = try c.decode(UUID.self, forKey: .from_id)
+            to_id = try c.decode(UUID.self, forKey: .to_id)
+            body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
+            audio_path = try c.decodeIfPresent(String.self, forKey: .audio_path)
+            read_at = try c.decodeIfPresent(Date.self, forKey: .read_at)
+            created_at = try c.decode(Date.self, forKey: .created_at)
+        }
+
+        private enum CodingKeys: String, CodingKey { case id, from_id, to_id, body, audio_path, read_at, created_at }
     }
 
     struct Thread: Decodable, Identifiable, Sendable, Equatable {
@@ -810,20 +827,50 @@ final class LetsGoCloud: ObservableObject {
         inboxVersion += 1
         let after = threads.reduce(0) { $0 + $1.unread }
         if announce, after > before, let latest = threads.first(where: { $0.unread > 0 }) {
-            NavigationEngine.shared.say(String(localized: "Mensaje de \(latest.other_name): \(latest.last_body)"), .social)
+            if latest.last_body.isEmpty {
+                NavigationEngine.shared.say(String(localized: "\(latest.other_name) te envió una nota de voz."), .social)
+            } else {
+                NavigationEngine.shared.say(String(localized: "Mensaje de \(latest.other_name): \(latest.last_body)"), .social)
+            }
         }
     }
 
     func messages(with other: UUID) async throws -> [DirectMessage] {
         guard let me = userId?.uuidString.lowercased() else { return [] }
         let them = other.uuidString.lowercased()
-        let data = try await rest("rest/v1/letsgo_direct_messages", query: [
-            URLQueryItem(name: "select", value: "id,from_id,to_id,body,read_at,created_at"),
-            URLQueryItem(name: "or", value: "(and(from_id.eq.\(me),to_id.eq.\(them)),and(from_id.eq.\(them),to_id.eq.\(me)))"),
-            URLQueryItem(name: "order", value: "created_at.asc"),
-            URLQueryItem(name: "limit", value: "300"),
-        ])
-        return try Self.decoder.decode([DirectMessage].self, from: data)
+        func load(_ columns: String) async throws -> [DirectMessage] {
+            let data = try await rest("rest/v1/letsgo_direct_messages", query: [
+                URLQueryItem(name: "select", value: columns),
+                URLQueryItem(name: "or", value: "(and(from_id.eq.\(me),to_id.eq.\(them)),and(from_id.eq.\(them),to_id.eq.\(me)))"),
+                URLQueryItem(name: "order", value: "created_at.asc"),
+                URLQueryItem(name: "limit", value: "300"),
+            ])
+            return try Self.decoder.decode([DirectMessage].self, from: data)
+        }
+        // Sin la migración 0032 no existe audio_path: se lee el chat de texto como antes.
+        if let list = try? await load("id,from_id,to_id,body,audio_path,read_at,created_at") { return list }
+        return try await load("id,from_id,to_id,body,read_at,created_at")
+    }
+
+    /// Nota de voz privada (máx. 20 s). Requiere la migración 0032.
+    func sendAudioMessage(to other: UUID, file: URL) async throws {
+        try await syncProfile()
+        let path = try await uploadAudio(file)
+        do {
+            try await rest("rest/v1/letsgo_direct_messages", method: "POST",
+                           body: try JSONSerialization.data(withJSONObject: ["to_id": other.uuidString, "audio_path": path]),
+                           prefer: "return=minimal")
+        } catch {
+            // Sin la fila el audio queda huérfano: se borra.
+            _ = try? await rest("storage/v1/object/letsgo-audio", method: "DELETE",
+                                body: try? JSONSerialization.data(withJSONObject: ["prefixes": [path]]))
+            throw error
+        }
+    }
+
+    func downloadAudio(_ message: DirectMessage) async throws -> URL {
+        guard let path = message.audio_path else { throw CloudError.server("") }
+        return try await downloadAudio(path: path, id: message.id)
     }
 
     func sendMessage(to other: UUID, body: String) async throws {
@@ -854,6 +901,42 @@ final class LetsGoCloud: ObservableObject {
         guard let body = try? JSONSerialization.data(withJSONObject: ["p_id": id.uuidString]),
               let data = try? await rest("rest/v1/rpc/letsgo_driver_card", method: "POST", body: body) else { return nil }
         return (try? JSONDecoder().decode([DriverCard].self, from: data))?.first
+    }
+
+    // MARK: - Chat de las salas de la Radio (migración 0033)
+
+    struct ChannelMessage: Decodable, Identifiable, Equatable, Sendable {
+        let id: UUID
+        let author_id: UUID
+        let author_name: String
+        let author_avatar: String
+        let body: String
+        let created_at: Date
+    }
+
+    /// Mensajes de las últimas 24 h del canal ('city-bogota' o 'room-<uuid>').
+    func channelMessages(_ channel: String) async throws -> [ChannelMessage] {
+        let data = try await rest("rest/v1/letsgo_channel_messages", query: [
+            URLQueryItem(name: "select", value: "id,author_id,author_name,author_avatar,body,created_at"),
+            URLQueryItem(name: "channel", value: "eq.\(channel)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "100"),
+        ])
+        return try Self.decoder.decode([ChannelMessage].self, from: data).reversed()
+    }
+
+    func sendChannelMessage(_ channel: String, body: String) async throws -> ChannelMessage {
+        try await syncProfile()
+        let data = try await rest("rest/v1/letsgo_channel_messages", method: "POST",
+                                  body: try JSONSerialization.data(withJSONObject: ["channel": channel, "body": String(body.prefix(280))]),
+                                  prefer: "return=representation")
+        guard let message = try Self.decoder.decode([ChannelMessage].self, from: data).first else { throw CloudError.server("") }
+        return message
+    }
+
+    func flagChannelMessage(_ id: UUID) async throws {
+        try await rest("rest/v1/letsgo_channel_message_flags", method: "POST",
+                       body: try JSONSerialization.data(withJSONObject: ["message_id": id.uuidString]), prefer: "return=minimal")
     }
 
     // MARK: - Radioteléfono

@@ -1025,6 +1025,59 @@ final class RadioRoomsTests: XCTestCase {
         XCTAssertNil(intent("llévame a casa"))
     }
 
+    func testVoiceMessageToMember() {
+        func intent(_ phrase: String) -> RadioRoomsStore.VoiceIntent? { RadioRoomsStore.voiceIntent(in: GameText.normalize(phrase)) }
+        XCTAssertEqual(intent("Dile a Carlos que ya llegué"), .message("carlos", "ya llegue"))
+        XCTAssertEqual(intent("escríbele a Ana María que voy en camino"), .message("ana maria", "voy en camino"))
+        XCTAssertEqual(intent("tell Carlos that I am on my way"), .message("carlos", "i am on my way"))
+        // Comandos de otras funciones no son mensajes.
+        XCTAssertNil(intent("dile a la radio que hay un accidente"))
+        XCTAssertNil(intent("tell me a joke"))
+        XCTAssertNil(intent("dile a Carlos"))
+    }
+
+    func testRoomChatByVoice() {
+        func intent(_ phrase: String) -> RadioRoomsStore.VoiceIntent? { RadioRoomsStore.voiceIntent(in: GameText.normalize(phrase)) }
+        XCTAssertEqual(intent("Dile a todos que hay un trancón en la 80"), .roomChat("hay un trancon en la 80"))
+        XCTAssertEqual(intent("escribe en la sala que voy llegando"), .roomChat("voy llegando"))
+        XCTAssertEqual(intent("tell everyone that the road is clear"), .roomChat("the road is clear"))
+        XCTAssertEqual(intent("¿Qué dicen en la sala?"), .readChat)
+        XCTAssertEqual(intent("lee el chat"), .readChat)
+        // «dile a todos» no es un mensaje privado a alguien llamado «todos».
+        XCTAssertNotEqual(intent("dile a todos que ya llegué"), .message("todos", "ya llegue"))
+    }
+
+    func testChatChannelKeys() {
+        let room = try? LetsGoCloud.jsonDecoder.decode(RadioRoom.self, from: Data("""
+        {"id":"7F1C2A8E-0000-4000-8000-0000000000AA","code":"LGM-7K4P","name":"Flota","expires_at":"2027-01-14T10:00:00Z"}
+        """.utf8))
+        XCTAssertNotNil(room)
+        // La base exige el uuid en minúsculas (canal 'room-<uuid>').
+        XCTAssertEqual(room.map { "room-\($0.id.uuidString.lowercased())" }, "room-7f1c2a8e-0000-4000-8000-0000000000aa")
+    }
+
+    func testMessageToUnknownNameIsNotClaimed() async {
+        // Sin un miembro que se llame así, el asistente sigue con sus otros comandos.
+        let reply = await RadioRoomsStore.shared.handleVoice(GameText.normalize("dile a Zacarías que ya llegué"))
+        XCTAssertNil(reply)
+    }
+
+    func testDirectMessageDecodingWithAndWithoutAudio() throws {
+        let list = try LetsGoCloud.jsonDecoder.decode([LetsGoCloud.DirectMessage].self, from: Data("""
+        [{"id":"7f1c2a8e-0000-4000-8000-000000000020","from_id":"7f1c2a8e-0000-4000-8000-000000000021",
+          "to_id":"7f1c2a8e-0000-4000-8000-000000000022","body":"Hola","read_at":null,"created_at":"2026-12-16T10:00:00Z"},
+         {"id":"7f1c2a8e-0000-4000-8000-000000000023","from_id":"7f1c2a8e-0000-4000-8000-000000000021",
+          "to_id":"7f1c2a8e-0000-4000-8000-000000000022","body":null,
+          "audio_path":"7f1c2a8e-0000-4000-8000-000000000021/7f1c2a8e-0000-4000-8000-000000000024.m4a",
+          "read_at":null,"created_at":"2026-12-16T10:01:00.5+00:00"}]
+        """.utf8))
+        XCTAssertEqual(list.count, 2)
+        XCTAssertFalse(list[0].isAudio)
+        XCTAssertEqual(list[0].body, "Hola")
+        XCTAssertTrue(list[1].isAudio)
+        XCTAssertEqual(list[1].body, "")
+    }
+
     func testWhereIsOnlyClaimsRoomMembers() async {
         // Sin miembros que coincidan, «¿dónde está la gasolinera?» no es de las salas.
         let reply = await RadioRoomsStore.shared.handleVoice(GameText.normalize("¿dónde está la gasolinera?"))

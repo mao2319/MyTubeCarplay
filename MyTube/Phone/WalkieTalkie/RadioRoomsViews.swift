@@ -278,9 +278,17 @@ struct RoomMembersList: View {
     @Environment(\.dismiss) private var dismiss
 
     private var members: [RoomMember] {
-        (store.members[room.id] ?? []).sorted {
+        let here = NavigationEngine.shared.location
+        func distance(_ m: RoomMember) -> Double {
+            guard let here, let at = m.coordinate else { return .greatestFiniteMagnitude }
+            return CLLocation(latitude: at.latitude, longitude: at.longitude).distance(from: here)
+        }
+        // Primero quien pidió ayuda, luego los que están en línea del más cercano al más lejano.
+        return (store.members[room.id] ?? []).sorted {
             if $0.needsHelp != $1.needsHelp { return $0.needsHelp }
             if $0.isLive != $1.isLive { return $0.isLive }
+            let a = distance($0), b = distance($1)
+            if a != b { return a < b }
             return $0.name < $1.name
         }
     }
@@ -288,6 +296,21 @@ struct RoomMembersList: View {
     var body: some View {
         NavigationStack {
             List {
+                if members.count <= 1 {
+                    Section {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("Solo estás tú en la sala", systemImage: "person.badge.plus").font(.headline)
+                            Text("Comparte la invitación con tu equipo. Con el código \(room.code) entran desde Radio › Salas.")
+                                .font(.subheadline).foregroundStyle(RadioPalette.muted)
+                            ShareLink(item: room.inviteURL, message: Text(room.inviteText)) {
+                                Label("Invitar a mi equipo", systemImage: "square.and.arrow.up")
+                                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                            }
+                            .buttonStyle(.borderedProminent).tint(RadioPalette.green)
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
                 Section {
                     ForEach(members) { member in
                         Button {
@@ -304,7 +327,13 @@ struct RoomMembersList: View {
             .background(RadioPalette.slate)
             .navigationTitle(room.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    ShareLink(item: room.inviteURL, message: Text(room.inviteText)) { Image(systemName: "person.badge.plus") }
+                        .accessibilityLabel(Text("Invitar a la sala"))
+                }
+            }
             .refreshable { await store.refreshMembers(of: room) }
         }
         .preferredColorScheme(.dark)

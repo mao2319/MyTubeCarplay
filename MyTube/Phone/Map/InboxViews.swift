@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 // MARK: - Bandeja: mensajes y estrellas recibidas
@@ -53,7 +54,7 @@ struct InboxView: View {
                                 Spacer()
                                 Text(thread.last_at.radioAgo).font(.caption).foregroundStyle(.secondary)
                             }
-                            Text((thread.last_from_me ? String(localized: "Tú: ") : "") + thread.last_body)
+                            Text((thread.last_from_me ? String(localized: "Tú: ") : "") + (thread.last_body.isEmpty ? "🎤 " + String(localized: "Nota de voz") : thread.last_body))
                                 .font(.subheadline)
                                 .foregroundStyle(thread.unread > 0 ? Color.primary : Color.secondary)
                                 .fontWeight(thread.unread > 0 ? .semibold : .regular)
@@ -114,6 +115,8 @@ struct ChatThreadView: View {
     @State private var sending = false
     @State private var error: String?
     @State private var reported: Set<UUID> = []
+    @StateObject private var recorder = AudioNoteRecorder()
+    @StateObject private var player = DirectAudioPlayer()
     @FocusState private var focused: Bool
 
     private var quick: [String] {
@@ -159,15 +162,22 @@ struct ChatThreadView: View {
                     .focused($focused)
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                Button(action: send) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
+                if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    // Sin texto: mantener presionado para grabar una nota de voz (como en WhatsApp).
+                    VoiceNoteButton(recorder: recorder, size: 40) { file in sendAudio(file) }
                         .frame(width: 40, height: 40)
-                        .background(Color(hex: "#1A5CFF"), in: Circle())
+                        .disabled(sending)
+                } else {
+                    Button(action: send) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Color(hex: "#1A5CFF"), in: Circle())
+                    }
+                    .disabled(sending)
+                    .accessibilityLabel(Text("Enviar"))
                 }
-                .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityLabel(Text("Enviar"))
             }
             .padding(10)
             .background(.bar)
@@ -191,6 +201,7 @@ struct ChatThreadView: View {
             }
         }
         .task(id: cloud.inboxVersion) { await load() }
+        .onDisappear { player.stop(); if recorder.isRecording { recorder.cancel() } }
     }
 
     private func bubble(_ message: LetsGoCloud.DirectMessage) -> some View {
@@ -198,11 +209,26 @@ struct ChatThreadView: View {
         return HStack {
             if mine { Spacer(minLength: 50) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
-                Text(message.body)
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .foregroundStyle(mine ? .white : Color.primary)
-                    .background(mine ? Color(hex: "#1A5CFF") : Color.secondary.opacity(0.15),
-                                in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                if message.isAudio {
+                    Button { player.toggle(message) } label: {
+                        Label(player.playing == message.id ? String(localized: "Detener") : String(localized: "Nota de voz"),
+                              systemImage: player.playing == message.id ? "stop.fill" : (player.loading == message.id ? "hourglass" : "play.fill"))
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .foregroundStyle(mine ? .white : Color.primary)
+                            .background(mine ? Color(hex: "#1A5CFF") : Color.secondary.opacity(0.15),
+                                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Reproducir nota de voz"))
+                }
+                if !message.body.isEmpty {
+                    Text(message.body)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .foregroundStyle(mine ? .white : Color.primary)
+                        .background(mine ? Color(hex: "#1A5CFF") : Color.secondary.opacity(0.15),
+                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
                 Text(message.created_at.formatted(date: .omitted, time: .shortened) + (mine && message.read_at != nil ? " · " + String(localized: "Leído") : ""))
                     .font(.caption2).foregroundStyle(.secondary)
             }
@@ -213,7 +239,9 @@ struct ChatThreadView: View {
                         Task { try? await cloud.flagMessage(message.id); await load() }
                     } label: { Label("Denunciar mensaje", systemImage: "flag.fill") }
                 }
-                Button { UIPasteboard.general.string = message.body } label: { Label("Copiar", systemImage: "doc.on.doc") }
+                if !message.body.isEmpty {
+                    Button { UIPasteboard.general.string = message.body } label: { Label("Copiar", systemImage: "doc.on.doc") }
+                }
             }
             if !mine { Spacer(minLength: 50) }
         }
@@ -226,6 +254,23 @@ struct ChatThreadView: View {
         }
         if messages.contains(where: { $0.from_id == otherId && $0.read_at == nil }) {
             await cloud.markRead(from: otherId)
+        }
+    }
+
+    private func sendAudio(_ file: URL?) {
+        guard let file else { return }
+        sending = true
+        error = nil
+        Task {
+            do {
+                try await cloud.sendAudioMessage(to: otherId, file: file)
+                await load()
+                await cloud.refreshInbox()
+            } catch {
+                self.error = error.localizedDescription
+            }
+            try? FileManager.default.removeItem(at: file)
+            sending = false
         }
     }
 
@@ -274,5 +319,40 @@ struct InboxButton: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(Text(cloud.unseenCount > 0 ? "Bandeja, \(cloud.unseenCount) sin ver" : "Bandeja"))
+    }
+}
+
+/// Reproduce las notas de voz del chat privado (una a la vez).
+@MainActor
+final class DirectAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    @Published private(set) var playing: UUID?
+    @Published private(set) var loading: UUID?
+    private var player: AVAudioPlayer?
+
+    func toggle(_ message: LetsGoCloud.DirectMessage) {
+        if playing == message.id { stop(); return }
+        stop()
+        loading = message.id
+        Task {
+            defer { if loading == message.id { loading = nil } }
+            guard let file = try? await LetsGoCloud.shared.downloadAudio(message), loading == message.id else { return }
+            try? AVAudioSession.sharedInstance().setActive(true)
+            guard let player = try? AVAudioPlayer(contentsOf: file) else { return }
+            player.delegate = self
+            player.play()
+            self.player = player
+            playing = message.id
+        }
+    }
+
+    func stop() {
+        player?.stop()
+        player = nil
+        playing = nil
+        loading = nil
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in self.playing = nil }
     }
 }

@@ -1160,3 +1160,27 @@
 "Privada" = "Private";
 "Ver toda la flota" = "View whole fleet";
 "NUEVO" = "NEW";
+"Reproducir nota de voz" = "Play voice note";
+"%@ te envió una nota de voz." = "%@ sent you a voice note.";
+
+/* Chat de las salas de la Radio */
+"Ya llegué" = "I've arrived";
+"Entrega lista" = "Delivery done";
+"Tráfico pesado" = "Heavy traffic";
+"¿Alguien cerca?" = "Anyone nearby?";
+"Vía despejada" = "Road is clear";
+"Gracias por el aviso" = "Thanks for the heads-up";
+"Solo los miembros de la sala ven estos mensajes. Se borran a las 24 horas." = "Only room members see these messages. They are deleted after 24 hours.";
+"Los conductores de %@ ven estos mensajes. Se borran a las 24 horas. Nunca compartas datos personales." = "Drivers in %@ see these messages. They are deleted after 24 hours. Never share personal information.";
+"Aún no hay mensajes. Escribe el primero o toca una respuesta rápida." = "No messages yet. Write the first one or tap a quick reply.";
+"Escribe a la sala" = "Message the room";
+"Solo estás tú en la sala" = "You're the only one in the room";
+"Comparte la invitación con tu equipo. Con el código %@ entran desde Radio › Salas." = "Share the invite with your team. With code %@ they join from Radio › Rooms.";
+"Invitar a mi equipo" = "Invite my team";
+"Invitar a la sala" = "Invite to the room";
+"Vence hoy · renuévala en Salas" = "Expires today · renew it in Rooms";
+"Vence en %lld días · renuévala en Salas" = "Expires in %lld days · renew it in Rooms";
+"Solo estás tú · invita a tu equipo" = "Just you · invite your team";
+"Chat de la sala" = "Room chat";
+"%lld sin leer" = "%lld unread";
+"%@ en %@: %@" = "%1$@ in %2$@: %3$@";

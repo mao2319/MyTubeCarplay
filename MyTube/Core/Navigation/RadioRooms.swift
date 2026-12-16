@@ -312,6 +312,12 @@ final class RadioRoomsStore: ObservableObject {
 
     enum VoiceIntent: Equatable {
         case whereIs(String), enter(String), create(String), join(String)
+        /// «dile a Carlos que ya llegué»: mensaje privado a un miembro (nombre, texto).
+        case message(String, String)
+        /// «dile a todos que…»: chat de la sala abierta (pública o privada).
+        case roomChat(String)
+        /// «lee el chat»: los últimos mensajes de la sala en voz alta.
+        case readChat
     }
 
     /// Texto normalizado → intención de voz de las salas (nil si no es de las salas).
@@ -325,7 +331,26 @@ final class RadioRoomsStore: ObservableObject {
             }
             return nil
         }
+        if let body = after(["dile a todos que ", "diles a todos que ", "escribe en la sala que ", "escribe en la sala ",
+                             "escribe en el chat que ", "escribe en el chat ", "mensaje a la sala ", "tell everyone that ",
+                             "text the room ", "write in the chat "]) {
+            return .roomChat(body)
+        }
+        if ["lee el chat", "leer el chat", "que dicen en la sala", "que dicen en el chat", "mensajes de la sala", "read the chat",
+            "read the room chat"].contains(where: { text.contains($0) }) {
+            return .readChat
+        }
         if let name = after(["donde esta ", "donde va ", "where is "]) { return .whereIs(name) }
+        // «dile a <nombre> que <texto>»; «dile a la radio…» es de la radio, no un mensaje.
+        for (trigger, separator) in [("dile a ", " que "), ("escribele a ", " que "), ("mandale un mensaje a ", " que "),
+                                     ("envia un mensaje a ", " que "), ("tell ", " that "), ("text ", " that ")] {
+            guard text.hasPrefix(trigger) || text.contains(" " + trigger) else { continue }
+            guard let rest = after([trigger]), let split = rest.range(of: separator) else { continue }
+            let name = rest[..<split.lowerBound].trimmingCharacters(in: .whitespaces)
+            let body = rest[split.upperBound...].trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty, !body.isEmpty, !["la radio", "the radio", "todos", "everyone"].contains(name) else { continue }
+            return .message(name, body)
+        }
         if let code = after(["sala con codigo ", "sala con el codigo ", "codigo de sala ", "room with code ", "room code "]) {
             return .join(code)
         }
@@ -354,6 +379,39 @@ final class RadioRoomsStore: ObservableObject {
             var reply = RoomMemberRow.status(member)
             if let help = member.helpText { reply = "\(help). " + reply }
             return lang.t("\(member.name): \(reply).", "\(member.name): \(reply).")
+        case .roomChat(let text):
+            let radio = WalkieTalkieStore.shared
+            let body = text.prefix(1).uppercased() + text.dropFirst()
+            do {
+                try await radio.sendChat(String(body))
+                return lang.t("Listo, lo escribí en \(radio.channelName): \(body).", "Done, I posted in \(radio.channelName): \(body).")
+            } catch {
+                return error.localizedDescription
+            }
+        case .readChat:
+            let radio = WalkieTalkieStore.shared
+            await radio.loadChat()
+            let recent = radio.chat.suffix(3)
+            guard !recent.isEmpty else {
+                return lang.t("No hay mensajes recientes en \(radio.channelName).", "There are no recent messages in \(radio.channelName).")
+            }
+            radio.markChatRead()
+            let lines = recent.map { "\($0.author_name): \($0.body)" }.joined(separator: ". ")
+            return lang.t("Últimos mensajes en \(radio.channelName). \(lines).", "Latest messages in \(radio.channelName). \(lines).")
+        case .message(let name, let text):
+            if members.isEmpty { await refreshAllMembers() }
+            let me = LetsGoCloud.shared.userId
+            guard let member = members.values.flatMap({ $0 }).first(where: {
+                let known = GameText.normalize($0.name)
+                return $0.driverId != me && known.count >= 3 && (known.contains(name) || name.contains(known))
+            }) else { return nil }
+            let body = text.prefix(1).uppercased() + text.dropFirst()
+            do {
+                try await LetsGoCloud.shared.sendMessage(to: member.driverId, body: String(body))
+                return lang.t("Listo, le escribí a \(member.name): \(body).", "Done, I texted \(member.name): \(body).")
+            } catch {
+                return error.localizedDescription
+            }
         case .enter(let name):
             guard let room = rooms.first(where: { GameText.normalize($0.name).contains(name) || name.contains(GameText.normalize($0.name)) }) else {
                 return rooms.isEmpty ? nil : lang.t("No tienes una sala llamada \(name).", "You don't have a room called \(name).")
