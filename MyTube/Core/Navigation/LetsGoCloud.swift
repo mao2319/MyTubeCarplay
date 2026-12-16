@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import UserNotifications
 
 /// Parte social de Lets Go Maps sobre Supabase (proyecto de Capital Games), con el mismo patrón que
 /// el chat de domicilios de ventas365:
@@ -99,11 +100,26 @@ final class LetsGoCloud: ObservableObject {
             _ = try await token()
             await sendPendingClose()
             if email == nil, myStars == 0 { await refreshAccount(); await refreshMyStars() }
-            // Si falla publicar la posición, igual se cargan los reportes.
-            if MapStore.shared.shareLocation { try? await publishPosition(location) }
+            // Si falla publicar la posición, igual se cargan los reportes. Los miembros de una sala privada
+            // la publican para su sala aunque no se dejen ver por todos (sharing = false).
+            let rooms = RadioRoomsStore.shared
+            if MapStore.shared.shareLocation || rooms.isInPrivateRoom {
+                try? await publishPosition(location, publicly: MapStore.shared.shareLocation)
+            }
+            if !roomsChecked {
+                roomsChecked = true
+                await rooms.load()
+                await reportPlan(PurchaseStore.shared.planLabel)
+            }
+            if rooms.isInPrivateRoom, Date().timeIntervalSince(lastRoomsRefresh) > 30 {
+                lastRoomsRefresh = Date()
+                await rooms.refreshAllMembers()
+            }
             try await refresh(around: location.coordinate)
             try await checkGreetings()
             await refreshHelpChats()
+            if !providerChecked { providerChecked = true; await loadMyProvider() }
+            await refreshMyHelpProvider()
             if threads.isEmpty && receivedStars.isEmpty { await refreshInbox() }
             connectRealtime(around: location.coordinate)
             lastError = nil
@@ -247,6 +263,17 @@ final class LetsGoCloud: ObservableObject {
         if message.contains("letsgo_rate_limit") { return String(localized: "Publicaste muchos mensajes seguidos. Espera unos minutos.") }
         if message.contains("letsgo_stars_once") || message.contains("duplicate key") { return String(localized: "Ya le diste una estrella por esta ayuda.") }
         if message.contains("letsgo_help_active") { return String(localized: "Ya tienes una solicitud de ayuda activa en el mapa.") }
+        if message.contains("letsgo_room_limit") { return String(localized: "Ya tienes 3 salas privadas. Cierra una para crear otra.") }
+        if message.contains("letsgo_room_not_found") { return String(localized: "No encontramos una sala vigente con ese código. Revísalo o pide uno nuevo.") }
+        if message.contains("letsgo_room_full") { return String(localized: "Esa sala ya tiene 200 miembros.") }
+        if message.contains("letsgo_room_owner_leave") { return String(localized: "Eres el administrador: para salir, cierra la sala.") }
+        if message.contains("letsgo_room_not_owner") { return String(localized: "Solo el administrador de la sala puede hacer eso.") }
+        if message.contains("letsgo_banned") { return String(localized: "Tu cuenta está suspendida en la comunidad de Lets Go.") }
+        if message.contains("letsgo_not_provider") { return String(localized: "Activa «En servicio» en tu registro de proveedor para tomar solicitudes.") }
+        // Tabla o función que aún no existe en la base (migración sin aplicar).
+        if message.contains("Could not find the") || message.contains("does not exist") || message.contains("schema cache") {
+            return String(localized: "Esta función aún no está disponible. Inténtalo más tarde.")
+        }
         if message.contains("letsgo_banned") { return String(localized: "Tu cuenta no puede publicar en la comunidad.") }
         if message.contains("letsgo_unknown_driver") { return String(localized: "Ese conductor ya no está disponible.") }
         if message.contains("letsgo_own_report") { return String(localized: "No puedes confirmar tu propio reporte.") }
@@ -283,7 +310,8 @@ final class LetsGoCloud: ObservableObject {
         return location.distance(from: last.location) >= 40 || now.timeIntervalSince(last.at) >= 45
     }
 
-    private func publishPosition(_ location: CLLocation) async throws {
+    /// `publicly`: visible para todos los conductores cercanos; si no, solo para las salas privadas.
+    private func publishPosition(_ location: CLLocation, publicly: Bool = true) async throws {
         guard Self.shouldPublish(from: lastPublished, to: location) else { return }
         lastPublished = (location, Date())
         let profile = MapStore.shared.profile
@@ -292,7 +320,7 @@ final class LetsGoCloud: ObservableObject {
             "latitude": (location.coordinate.latitude * 10_000).rounded() / 10_000,
             "longitude": (location.coordinate.longitude * 10_000).rounded() / 10_000,
             "heading": NavigationEngine.shared.heading, "speed": max(0, location.speed),
-            "sharing": true, "updated_at": ISO8601DateFormatter().string(from: Date()),
+            "sharing": publicly || sosActive, "updated_at": ISO8601DateFormatter().string(from: Date()),
         ]
         try await rest("rest/v1/letsgo_drivers", method: "POST", query: [URLQueryItem(name: "on_conflict", value: "id")],
                        body: try JSONSerialization.data(withJSONObject: row), prefer: "resolution=merge-duplicates,return=minimal")
@@ -318,6 +346,8 @@ final class LetsGoCloud: ObservableObject {
         _ = try? await rest("rest/v1/rpc/letsgo_sos_set", method: "POST", body: body, prefer: "return=minimal")
         sosActive = on
         lastPublished = nil // forzar que la próxima posición se publique ya
+        // Con el SOS activo la ubicación sigue en segundo plano, para que la comunidad lo vea moverse.
+        NavigationEngine.shared.refreshBackgroundMode()
     }
 
     /// "Voy a ayudar": suma un ayudante al SOS de otro conductor. Devuelve el total.
@@ -353,7 +383,34 @@ final class LetsGoCloud: ObservableObject {
             pins = Self.withoutMyHelp(pins, userId: userId, before: date)
         }
         savePins()
-        if !firstLoad, !fresh.isEmpty { onNewPins?(fresh) }
+        if !firstLoad, !fresh.isEmpty {
+            onNewPins?(fresh)
+            announceServiceRequests(fresh)
+        }
+    }
+
+    private var providerChecked = false
+    private var roomsChecked = false
+    private var lastRoomsRefresh = Date.distantPast
+
+    /// Proveedor en servicio: aviso de voz y notificación por cada solicitud nueva de su tipo.
+    private func announceServiceRequests(_ fresh: [MapPin]) {
+        guard let here = NavigationEngine.shared.location else { return }
+        let lang = GameLanguage.current
+        for pin in fresh where attends(pin) && pin.providerId == nil {
+            let km = CLLocation(latitude: pin.latitude, longitude: pin.longitude).distance(from: here) / 1000
+            let distance = km < 1 ? lang.t("a menos de un kilómetro", "less than a kilometer away")
+                                  : lang.t("a \(Int(km.rounded())) kilómetros", "\(Int(km.rounded())) kilometers away")
+            let what = pin.service?.title.lowercased() ?? ""
+            NavigationEngine.shared.say(lang.t("Nueva solicitud de \(what) \(distance). Ábrela en el mapa para tomarla.",
+                                               "New \(what) request \(distance). Open it on the map to take it."), .alert)
+            let content = UNMutableNotificationContent()
+            content.title = lang.t("Solicitud de \(what)", "\(pin.service?.title ?? "") request")
+            content.body = lang.t("\(pin.authorName) necesita ayuda \(distance).", "\(pin.authorName) needs help \(distance).")
+            content.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "service-\(pin.id.uuidString)",
+                                                                         content: content, trigger: nil))
+        }
     }
 
     /// Reportes a ~25 km, solicitudes de ayuda a ~110 km y las mías donde sea (aunque ya me haya movido).
@@ -445,12 +502,152 @@ final class LetsGoCloud: ObservableObject {
 
     // MARK: - Solicitudes de ayuda
 
-    func publishHelp(subtype: String, urgent: Bool, note: String, at coordinate: CLLocationCoordinate2D) async throws {
+    func publishHelp(subtype: String, urgent: Bool, note: String, service: HelpService? = nil,
+                     at coordinate: CLLocationCoordinate2D) async throws {
         var fields: [String: Any] = ["kind": "incident", "incident": IncidentKind.help.rawValue, "subtype": subtype, "urgent": urgent,
                                      "latitude": coordinate.latitude, "longitude": coordinate.longitude]
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if !clean.isEmpty { fields["body"] = String(clean.prefix(140)) }
-        try await publish(fields)
+        guard let service else { return try await publish(fields) }
+        do {
+            try await publish(fields.merging(["service": service.rawValue]) { $1 })
+        } catch {
+            // Base de datos sin la columna del servicio (migración 0030 pendiente): la ayuda se publica igual.
+            try await publish(fields)
+        }
+    }
+
+    // MARK: - Proveedores de servicio (grúa, ambulancia, policía, talleres)
+
+    struct ServiceProvider: Codable, Equatable {
+        var service: HelpService
+        var name: String
+        var plate: String?
+        var phone: String
+        var onDuty: Bool
+        var revoked: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case service, name, plate, phone
+            case onDuty = "on_duty", revoked
+        }
+    }
+
+    /// Proveedor que tomó mi solicitud de ayuda (con su ubicación en vivo).
+    struct AssignedProvider: Codable, Equatable {
+        let providerId: UUID
+        let service: String
+        let name: String
+        let plate: String?
+        let phone: String
+        let latitude: Double?
+        let longitude: Double?
+
+        var coordinate: CLLocationCoordinate2D? {
+            guard let latitude, let longitude else { return nil }
+            return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case providerId = "provider_id", service, name, plate, phone, latitude, longitude
+        }
+    }
+
+    /// Mi registro como proveedor (nil = no soy proveedor).
+    @Published private(set) var myProvider: ServiceProvider?
+    /// Quién va en camino a atender mi solicitud de ayuda.
+    @Published private(set) var myHelpProvider: AssignedProvider?
+
+    /// Permiso para avisar con notificaciones (proveedor en servicio, o quien espera a su proveedor).
+    func requestServiceNotifications() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    /// Estoy en servicio y atiendo este tipo de solicitud.
+    func attends(_ pin: MapPin) -> Bool {
+        guard let mine = myProvider, mine.onDuty, !mine.revoked, pin.incident == .help, pin.authorId != userId else { return false }
+        return pin.service == mine.service
+    }
+
+    func loadMyProvider() async {
+        guard let userId else { return }
+        guard let data = try? await rest("rest/v1/letsgo_providers", query: [
+            URLQueryItem(name: "select", value: "service,name,plate,phone,on_duty,revoked"),
+            URLQueryItem(name: "id", value: "eq.\(userId.uuidString.lowercased())"),
+        ]) else { return }
+        myProvider = (try? JSONDecoder().decode([ServiceProvider].self, from: data))?.first
+    }
+
+    /// Registra o actualiza mi registro de proveedor.
+    func saveProvider(_ provider: ServiceProvider) async throws {
+        _ = try await token()
+        guard let userId else { throw CloudError.notConfigured }
+        let fields: [String: Any] = ["id": userId.uuidString.lowercased(), "service": provider.service.rawValue, "name": provider.name,
+                                     "plate": provider.plate.map { $0 as Any } ?? NSNull(), "phone": provider.phone, "on_duty": provider.onDuty]
+        try await rest("rest/v1/letsgo_providers", method: "POST", body: try JSONSerialization.data(withJSONObject: fields),
+                       prefer: "resolution=merge-duplicates,return=minimal")
+        await loadMyProvider()
+    }
+
+    func setOnDuty(_ on: Bool) async throws {
+        guard var provider = myProvider else { return }
+        provider.onDuty = on
+        try await saveProvider(provider)
+    }
+
+    func deleteProvider() async throws {
+        guard let userId else { return }
+        try await rest("rest/v1/letsgo_providers", method: "DELETE",
+                       query: [URLQueryItem(name: "id", value: "eq.\(userId.uuidString.lowercased())")])
+        myProvider = nil
+    }
+
+    /// Tomo una solicitud de ayuda. Devuelve false si otro proveedor ya la tomó.
+    func takeService(_ pin: MapPin) async throws -> Bool {
+        let body = try JSONSerialization.data(withJSONObject: ["p_pin": pin.id.uuidString])
+        let data = try await rest("rest/v1/rpc/letsgo_take_service", method: "POST", body: body)
+        let taken = (try? JSONDecoder().decode(Bool.self, from: data)) ?? false
+        if taken {
+            if !MapStore.shared.shareLocation { MapStore.shared.shareLocation = true }
+            updatePin(pin.id) { $0.providerId = self.userId }
+        }
+        return taken
+    }
+
+    /// El proveedor suelta el servicio, o quien pidió ayuda lo rechaza.
+    func releaseService(_ pin: MapPin) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["p_pin": pin.id.uuidString])
+        try await rest("rest/v1/rpc/letsgo_release_service", method: "POST", body: body, prefer: "return=minimal")
+        updatePin(pin.id) { $0.providerId = nil }
+        if pin.authorId == userId { myHelpProvider = nil }
+    }
+
+    /// Para mi solicitud de ayuda: quién la tomó y dónde va.
+    func refreshMyHelpProvider() async {
+        guard let help = myHelp, help.providerId != nil else { myHelpProvider = nil; return }
+        let body = try? JSONSerialization.data(withJSONObject: ["p_pin": help.id.uuidString])
+        guard let data = try? await rest("rest/v1/rpc/letsgo_service_provider", method: "POST", body: body) else { return }
+        let assigned = (try? JSONDecoder().decode([AssignedProvider].self, from: data))?.first
+        // Recién asignado: aviso de voz y notificación a quien pidió ayuda.
+        if let assigned, myHelpProvider?.providerId != assigned.providerId {
+            let lang = GameLanguage.current
+            let what = HelpService(rawValue: assigned.service)?.title ?? lang.t("Ayuda", "Help")
+            let plate = assigned.plate.map { lang.t(", placa \($0)", ", plate \($0)") } ?? ""
+            NavigationEngine.shared.say(lang.t("\(what) en camino: \(assigned.name)\(plate).",
+                                               "\(what) on the way: \(assigned.name)\(plate)."), .alert)
+            let content = UNMutableNotificationContent()
+            content.title = lang.t("\(what) en camino", "\(what) on the way")
+            content.body = assigned.name + plate
+            content.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "provider-\(help.id.uuidString)",
+                                                                         content: content, trigger: nil))
+        }
+        myHelpProvider = assigned
+    }
+
+    private func updatePin(_ id: UUID, _ change: (inout MapPin) -> Void) {
+        guard let index = pins.firstIndex(where: { $0.id == id }) else { return }
+        change(&pins[index])
     }
 
     /// Hora del viaje nuevo: las solicitudes de ayuda anteriores se cierran (se reintenta si no hay señal).
@@ -662,7 +859,25 @@ final class LetsGoCloud: ObservableObject {
     // MARK: - Radioteléfono
 
     /// Permiso para entrar a la sala de voz de una ciudad (función radio-token de Supabase, firma un token de LiveKit).
-    func radioToken(city: String) async throws -> (url: String, token: String) {
+    /// Llama a una función del servidor (RPC) con la sesión del conductor.
+    @discardableResult
+    func rpc(_ name: String, _ args: [String: Any] = [:]) async throws -> Data {
+        try await rest("rest/v1/rpc/\(name)", method: "POST", body: try JSONSerialization.data(withJSONObject: args))
+    }
+
+    /// Lector de respuestas del servidor (fechas ISO con o sin fracciones).
+    static var jsonDecoder: JSONDecoder { decoder }
+
+    /// Informa la licencia del conductor (gratis, prueba, premium…) para el portal. Si falla, no importa.
+    func reportPlan(_ plan: String) async {
+        guard let userId else { return }
+        _ = try? await rest("rest/v1/letsgo_drivers", method: "PATCH",
+                            query: [URLQueryItem(name: "id", value: "eq.\(userId.uuidString.lowercased())")],
+                            body: try? JSONSerialization.data(withJSONObject: ["plan": plan]), prefer: "return=minimal")
+    }
+
+    /// Permiso para entrar a la sala de una ciudad o a una sala privada (de la que se es miembro).
+    func radioToken(city: String? = nil, room: UUID? = nil) async throws -> (url: String, token: String) {
         guard let baseURL, let anonKey else { throw CloudError.notConfigured }
         try? await syncProfile()
         var request = URLRequest(url: URL(string: "functions/v1/radio-token", relativeTo: baseURL)!)
@@ -670,7 +885,8 @@ final class LetsGoCloud: ObservableObject {
         request.setValue(anonKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(try await token())", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["city": city])
+        let target: [String: String] = room.map { ["room": $0.uuidString.lowercased()] } ?? ["city": city ?? ""]
+        request.httpBody = try JSONSerialization.data(withJSONObject: target)
         request.timeoutInterval = 15
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) else {

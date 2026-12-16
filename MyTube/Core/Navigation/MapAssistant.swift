@@ -38,6 +38,8 @@ final class MapAssistant: ObservableObject {
     @Published var results: PlaceResults?
     /// El conductor pidió ayuda con la voz: el mapa abre la solicitud.
     @Published var wantsHelp = false
+    /// Servicio pedido con la voz ("pide una grúa"): la solicitud se abre con él elegido.
+    var requestedService: HelpService?
     /// Pidió abrir otra app ("abre YouTube"): el mapa se cierra y el inicio la abre.
     @Published var wantsToLeave = false
     private var greetedAt: Date?
@@ -229,6 +231,96 @@ final class MapAssistant: ObservableObject {
         }
     }
 
+    /// "marca zona insegura", "zona peligrosa", "atraco en semáforo", "robo reciente" → tipo de zona.
+    static func unsafeZoneSubtype(in text: String) -> String? {
+        if ["atraco en semaforo", "atracos en semaforo", "robo en semaforo", "robos en semaforo"].contains(where: { text.contains($0) }) {
+            return "trafficLightRobbery"
+        }
+        if ["robo reciente", "acaban de robar", "hubo un robo", "recent robbery"].contains(where: { text.contains($0) }) { return "robbery" }
+        if ["zona insegura", "zona peligrosa", "zona poco segura", "barrio peligroso", "sector peligroso",
+            "unsafe area", "unsafe zone", "dangerous area"].contains(where: { text.contains($0) }) {
+            return "person"
+        }
+        return nil
+    }
+
+    /// "pide una grúa", "necesito una ambulancia", "llama a la policía". Exige un verbo de pedido,
+    /// para que "hay policía adelante" no se tome como pedir policía.
+    static func serviceRequest(in text: String) -> HelpService? {
+        let verbs = ["pide", "pideme", "pedir", "necesito", "llama a", "llamar a", "solicita", "solicitar", "envia", "enviame", "manda", "mandame",
+                     "need", "call", "send", "request", "get me"]
+        // Palabras completas: "call" no debe coincidir con "calle".
+        let padded = " \(text) "
+        guard verbs.contains(where: { padded.contains(" \($0) ") }) else { return nil }
+        return HelpService.requested(in: text)
+    }
+
+    /// "estoy en servicio" → true; "fuera de servicio" → false (proveedores).
+    static func dutyCommand(in text: String) -> Bool? {
+        if ["fuera de servicio", "salir de servicio", "termina mi servicio", "off duty"].contains(where: { text.contains($0) }) { return false }
+        if ["estoy en servicio", "entrar en servicio", "activa modo servicio", "modo proveedor", "on duty"].contains(where: { text.contains($0) }) { return true }
+        return nil
+    }
+
+    private func setDuty(_ on: Bool) async {
+        let cloud = LetsGoCloud.shared
+        await cloud.loadMyProvider()
+        guard cloud.myProvider != nil else {
+            engine.say(lang.t("Aún no estás registrado como proveedor. Regístrate en Ajustes del mapa, en Servicios de ayuda.",
+                              "You're not registered as a provider yet. Sign up in Map settings, under Help services."))
+            return
+        }
+        do {
+            try await cloud.setOnDuty(on)
+            if on { cloud.requestServiceNotifications() }
+            engine.say(on ? lang.t("Listo, estás en servicio. Te aviso de cada solicitud cercana.", "Done, you're on duty. I'll tell you about each nearby request.")
+                          : lang.t("Listo, estás fuera de servicio.", "Done, you're off duty."))
+        } catch {
+            engine.say(lang.t("No pude cambiar tu estado. Inténtalo de nuevo.", "I couldn't change your status. Try again."))
+        }
+    }
+
+    /// Proveedor: toma la solicitud abierta de su tipo más cercana y lo lleva al sitio.
+    private func takeNearestService() async {
+        let cloud = LetsGoCloud.shared
+        guard let here = engine.location else { return }
+        let open = cloud.pins.filter { cloud.attends($0) && $0.providerId == nil && $0.expiresAt > Date() }
+        guard let nearest = open.min(by: {
+            CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: here)
+                < CLLocation(latitude: $1.latitude, longitude: $1.longitude).distance(from: here)
+        }) else {
+            engine.say(cloud.myProvider?.onDuty == true
+                ? lang.t("No hay solicitudes abiertas de tu servicio cerca.", "There are no open requests for your service nearby.")
+                : lang.t("Primero di «estoy en servicio».", "First say \"I'm on duty\"."))
+            return
+        }
+        do {
+            guard try await cloud.takeService(nearest) else {
+                engine.say(lang.t("Otro proveedor la tomó primero.", "Another provider took it first."))
+                return
+            }
+            try? await cloud.sendHelpMessage(String(localized: "Voy en camino"), to: nearest.id)
+            engine.say(lang.t("Tomaste el servicio de \(nearest.authorName). Te llevo.", "You took \(nearest.authorName)'s request. Taking you there."))
+            await engine.navigate(to: SavedPlace(name: String(localized: "Ayuda a \(nearest.authorName)"), address: "", coordinate: nearest.coordinate))
+        } catch {
+            engine.say(lang.t("No pude tomar el servicio. Inténtalo de nuevo.", "I couldn't take the request. Try again."))
+        }
+    }
+
+    private func markUnsafeZone(_ subtype: String) async {
+        guard let location = engine.location else {
+            engine.say(lang.t("Aún no tengo tu ubicación. Inténtalo en unos segundos.", "I don't have your location yet. Try again in a few seconds."))
+            return
+        }
+        do {
+            try await LetsGoCloud.shared.publishIncident(.suspicious, subtype: subtype, at: location.coordinate)
+            engine.say(lang.t("Listo, marqué una zona poco segura aquí. Las rutas de otros conductores la evitarán.",
+                              "Done, I marked an unsafe area here. Other drivers' routes will avoid it."))
+        } catch {
+            engine.say(lang.t("No pude marcar la zona. Inténtalo de nuevo.", "I couldn't mark the area. Try again."))
+        }
+    }
+
     func handle(_ answer: String) async {
         let text = GameText.normalize(answer)
         let navigating = engine.routeTarget != nil
@@ -241,12 +333,40 @@ final class MapAssistant: ObservableObject {
             engine.say(reply)
             return
         }
+        // Salas privadas de la radio: "¿dónde está Carlos?", "entra a la sala Flota", "crea una sala llamada…".
+        if let reply = await RadioRoomsStore.shared.handleVoice(text) {
+            engine.say(reply)
+            return
+        }
         if let reply = Self.replyText(in: answer) {
             await sendReply(reply)
             return
         }
+        if let service = Self.serviceRequest(in: text) {
+            requestedService = service
+            engine.say(service.isEmergency
+                ? lang.t("Para \(service.title.lowercased()), llama primero al 123. Te abro la solicitud para avisar también a quienes estén cerca.",
+                         "For \(service.title.lowercased()), call emergency services first. I'll open the request to alert people nearby too.")
+                : lang.t("Te abro la solicitud de \(service.title.lowercased()). Elige qué pasó y envíala.",
+                         "Opening a \(service.title.lowercased()) request. Choose what happened and send it."))
+            wantsHelp = true
+            return
+        }
+        if let onDuty = Self.dutyCommand(in: text) {
+            await setDuty(onDuty)
+            return
+        }
+        if ["toma el servicio", "tomo el servicio", "acepto el servicio", "toma la solicitud", "take the request", "accept the request"]
+            .contains(where: { text.contains($0) }) {
+            await takeNearestService()
+            return
+        }
         if ["necesito ayuda", "pedir ayuda", "estoy varad", "estoy pinchad", "no prende", "sin bateria", "need help", "stranded", "flat tire"].contains(where: { text.contains($0) }) {
             wantsHelp = true
+            return
+        }
+        if let subtype = Self.unsafeZoneSubtype(in: text) {
+            await markUnsafeZone(subtype)
             return
         }
         if ["trafico", "trancon", "traffic"].contains(where: { text.contains($0) }), !["reporta", "report"].contains(where: { text.contains($0) }) {

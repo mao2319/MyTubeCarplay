@@ -40,6 +40,10 @@ targets:
           UIColorName: LaunchBackground
           UIImageRespectsSafeAreaInsets: true
         UIBackgroundModes: [audio, location]
+        # Enlaces de invitación a salas de radio: letsgomycar://sala/LGM-7K4P
+        CFBundleURLTypes:
+          - CFBundleURLName: com.mao2319.mytube.invite
+            CFBundleURLSchemes: [letsgomycar]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

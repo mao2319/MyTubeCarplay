@@ -11,6 +11,12 @@ struct HelpMarker: View {
 
     private var color: Color { Color(hex: pin.urgent == true ? "#FF3B30" : "#FF9F0A") }
 
+    /// "No prende", "Grúa pedida" o "Grúa en camino".
+    private var label: String {
+        guard let service = pin.service else { return IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title }
+        return pin.providerId != nil ? String(localized: "\(service.title) en camino") : String(localized: "Pide \(service.title.lowercased())")
+    }
+
     var body: some View {
         VStack(spacing: 2) {
             ZStack {
@@ -25,12 +31,23 @@ struct HelpMarker: View {
             }
             .overlay(alignment: .topLeading) { HelpIcon(size: 22).offset(x: -4, y: -4) }
             .overlay(alignment: .bottomTrailing) { Text(pin.authorAvatar).font(.system(size: 18)).offset(x: 6, y: 4) }
-            Text(IncidentKind.help.subtypeTitle(pin.subtype) ?? IncidentKind.help.title)
+            // Servicio pedido (grúa, ambulancia…): insignia arriba a la derecha.
+            .overlay(alignment: .topTrailing) {
+                if let service = pin.service {
+                    Image(service.imageName).resizable().scaledToFit()
+                        .frame(width: 24, height: 24)
+                        .padding(3)
+                        .background(Circle().fill(.white))
+                        .overlay(Circle().strokeBorder(color, lineWidth: 2))
+                        .offset(x: 8, y: -6)
+                }
+            }
+            Text(label)
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
-                .background(color, in: Capsule())
+                .background(pin.providerId != nil ? Color(hex: "#1E9E4A") : color, in: Capsule())
         }
         .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
         .onAppear {
@@ -45,10 +62,15 @@ struct HelpMarker: View {
 /// Pedir ayuda: qué pasó, si es urgente y una nota. Se fija en el mapa por 3 horas.
 struct HelpRequestSheet: View {
     let show: (String) -> Void
+    /// Servicio pedido por voz ("pide una grúa"): llega ya elegido.
+    var preselectedService: HelpService? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var subtype: String?
     @State private var urgent = true
     @State private var note = ""
+    @State private var service: HelpService?
+    /// El conductor eligió el servicio a mano: ya no se cambia con la sugerencia.
+    @State private var serviceChosen = false
     @State private var sending = false
     @State private var errorText: String?
 
@@ -63,6 +85,20 @@ struct HelpRequestSheet: View {
                 .padding(.vertical, 6)
             } header: {
                 Text("¿Qué te pasó?")
+            }
+            Section {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(HelpService.allCases) { option in serviceButton(option) }
+                    serviceButton(nil)
+                }
+                .padding(.vertical, 6)
+            } header: {
+                Text("¿Necesitas un servicio?")
+            } footer: {
+                Text("Los proveedores de ese servicio cerca de ti ven tu solicitud. Cuando uno la toma, ves quién es, su placa, su teléfono y cómo se acerca.")
+            }
+            if service?.isEmergency == true {
+                EmergencyFirstSection(service: service ?? .ambulance)
             }
             Section {
                 Toggle("Es urgente", isOn: $urgent)
@@ -91,13 +127,49 @@ struct HelpRequestSheet: View {
         }
         .navigationTitle("Necesito ayuda")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // Servicio pedido por voz ("pide una grúa"): llega ya elegido.
+            if let pre = preselectedService ?? MapAssistant.shared.requestedService {
+                service = pre
+                serviceChosen = true
+            }
+            MapAssistant.shared.requestedService = nil
+        }
+    }
+
+    /// Un servicio, o «Ninguno» (nil).
+    private func serviceButton(_ option: HelpService?) -> some View {
+        let selected = service == option
+        return Button {
+            service = option
+            serviceChosen = true
+        } label: {
+            HStack(spacing: 8) {
+                if let option {
+                    Image(option.imageName).resizable().scaledToFit().frame(width: 32, height: 32)
+                } else {
+                    Image(systemName: "xmark.circle").font(.title2).frame(width: 32, height: 32)
+                }
+                Text(option?.title ?? String(localized: "Ninguno"))
+            }
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(selected ? Color(hex: "#1A5CFF") : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.borderless)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func optionButton(_ id: String, _ title: String) -> some View {
         let selected = subtype == id
         return Button {
             subtype = id
-            if id == "medical" { urgent = true }
+            if id == "medical" || id == "accident" { urgent = true }
+            // Sugerencia de servicio según lo que pasó (si no lo eligió a mano).
+            if !serviceChosen { service = HelpService.suggested(for: id, vehicle: MapStore.shared.profile.vehicle) }
         } label: {
             HStack(spacing: 8) {
                 HelpIcon(subtype: id, size: 32)
@@ -121,15 +193,44 @@ struct HelpRequestSheet: View {
         }
         sending = true
         errorText = nil
+        let service = service
         Task {
             do {
-                try await LetsGoCloud.shared.publishHelp(subtype: subtype, urgent: urgent, note: note, at: location.coordinate)
-                show(String(localized: "Tu solicitud de ayuda está en el mapa"))
+                try await LetsGoCloud.shared.publishHelp(subtype: subtype, urgent: urgent, note: note, service: service, at: location.coordinate)
+                if service != nil { LetsGoCloud.shared.requestServiceNotifications() }
+                show(service.map { String(localized: "Pediste \($0.title.lowercased()). Te avisamos cuando alguien la tome.") }
+                     ?? String(localized: "Tu solicitud de ayuda está en el mapa"))
                 dismiss()
             } catch {
                 errorText = error.localizedDescription
             }
             sending = false
+        }
+    }
+}
+
+/// Ambulancia o policía: primero la línea de emergencias, la alerta a proveedores cercanos va además.
+private struct EmergencyFirstSection: View {
+    let service: HelpService
+    private var number: String { Locale.current.region?.identifier == "CO" ? "123" : "112" }
+
+    var body: some View {
+        Section {
+            if let url = URL(string: "tel://\(number)") {
+                Link(destination: url) {
+                    HStack {
+                        Spacer()
+                        Label("Llamar al \(number) ahora", systemImage: "phone.fill")
+                        Spacer()
+                    }
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 6)
+                }
+                .listRowBackground(Color(hex: "#FF3B30"))
+            }
+        } footer: {
+            Text("Para \(service.title.lowercased()), llama primero a la línea de emergencias. Lets Go además avisa a quienes estén cerca y registrados como \(service.title.lowercased()), pero no reemplaza al \(number).")
         }
     }
 }
@@ -262,13 +363,14 @@ struct HelpChatSheet: View {
                     }
                 }
             }
+            if isHelp, current.service != nil { serviceSection }
             if isMine {
                 Button { confirmClose = true } label: {
                     Label(isHelp ? "Ya me ayudaron" : "Eliminar mi publicación", systemImage: isHelp ? "checkmark.circle.fill" : "trash").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .tint(isHelp ? .green : .red)
-            } else if isHelp {
+            } else if isHelp, !takenByMe {
                 Button(action: goHelp) {
                     Label("Ir a ayudar", systemImage: "car.fill").frame(maxWidth: .infinity)
                 }
@@ -277,6 +379,93 @@ struct HelpChatSheet: View {
         }
         .padding(14)
         .background(.regularMaterial)
+    }
+
+    /// La solicitud como está ahora (se asigna o se libera mientras el chat está abierto).
+    private var current: MapPin { cloud.pins.first { $0.id == pin.id } ?? pin }
+    private var takenByMe: Bool { current.providerId != nil && current.providerId == cloud.userId }
+
+    /// Servicio pedido: quién va en camino (para quien pidió) o tomarlo (para el proveedor).
+    @ViewBuilder
+    private var serviceSection: some View {
+        let service = current.service ?? .tow
+        if isMine {
+            if let provider = cloud.myHelpProvider {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Image(service.imageName).resizable().scaledToFit().frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(service.title) en camino").font(.subheadline.weight(.bold))
+                            Text([provider.name, provider.plate].compactMap { $0 }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(Color.secondary)
+                            if let at = provider.coordinate {
+                                let meters = CLLocation(latitude: at.latitude, longitude: at.longitude)
+                                    .distance(from: CLLocation(latitude: pin.latitude, longitude: pin.longitude))
+                                Text("A \(store.unit.short(meters)) de ti").font(.caption.weight(.semibold))
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    HStack(spacing: 10) {
+                        if let url = URL(string: "tel://\(provider.phone.filter { $0.isNumber || $0 == "+" })") {
+                            Link(destination: url) { Label("Llamar", systemImage: "phone.fill").frame(maxWidth: .infinity) }
+                                .buttonStyle(.borderedProminent).tint(Color(hex: "#1E9E4A"))
+                        }
+                        Button(role: .destructive) {
+                            Task {
+                                try? await cloud.releaseService(current)
+                                show(String(localized: "Rechazaste a \(provider.name). Tu solicitud queda libre para otro proveedor."))
+                            }
+                        } label: { Label("Rechazar", systemImage: "xmark").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered)
+                    }
+                    Text("Teléfono: \(provider.phone)").font(.caption).foregroundStyle(Color.secondary).textSelection(.enabled)
+                }
+                .padding(10)
+                .background(Color(hex: "#1E9E4A").opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                Label("Buscando \(service.title.lowercased()) cerca de ti…", systemImage: "antenna.radiowaves.left.and.right")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
+            }
+        } else if takenByMe {
+            VStack(spacing: 8) {
+                Label("Tomaste este servicio. Quien pidió ayuda te ve acercarte.", systemImage: "checkmark.seal.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#1E9E4A"))
+                HStack(spacing: 10) {
+                    Button(action: goHelp) { Label("Ir al sitio", systemImage: "car.fill").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                    Button(role: .destructive) {
+                        Task {
+                            try? await cloud.releaseService(current)
+                            show(String(localized: "Soltaste el servicio. Queda libre para otro proveedor."))
+                        }
+                    } label: { Label("Soltar", systemImage: "arrow.uturn.backward").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                }
+            }
+        } else if current.providerId != nil {
+            Label("Otro proveedor ya tomó este servicio.", systemImage: "checkmark.circle")
+                .font(.subheadline).foregroundStyle(Color.secondary)
+        } else if cloud.attends(current) {
+            Button {
+                Task {
+                    do {
+                        if try await cloud.takeService(current) {
+                            show(String(localized: "Tomaste el servicio. Te llevo al sitio."))
+                            goHelp()
+                        } else {
+                            show(String(localized: "Otro proveedor lo tomó primero."))
+                        }
+                    } catch {
+                        errorText = error.localizedDescription
+                    }
+                }
+            } label: {
+                Label("Tomar el servicio de \(service.title.lowercased())", systemImage: "hand.raised.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color(hex: "#1A5CFF"))
+        }
     }
 
     private func starsSuffix(_ driver: UUID) -> String {

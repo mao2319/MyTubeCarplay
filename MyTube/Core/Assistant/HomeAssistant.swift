@@ -338,6 +338,11 @@ final class HomeAssistant: ObservableObject {
             await say(reply)
             return
         }
+        // Salas privadas de la radio: "¿dónde está Carlos?", "entra a la sala Flota", "crea una sala llamada…".
+        if let reply = await RadioRoomsStore.shared.handleVoice(GameText.normalize(answer)) {
+            await say(reply)
+            return
+        }
         // Radio desde el inicio: "pon la emisora Blue Radio", "emisoras de México".
         if let command = RadioCommand.parse(answer, strict: true) {
             isThinking = true

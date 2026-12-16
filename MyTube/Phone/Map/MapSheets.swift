@@ -626,9 +626,28 @@ struct VehicleTile: View {
 
 struct MapSettingsSheet: View {
     @ObservedObject private var store = MapStore.shared
+    @ObservedObject private var cloud = LetsGoCloud.shared
 
     var body: some View {
         Form {
+            Section {
+                NavigationLink { ServiceProviderView() } label: {
+                    HStack(spacing: 12) {
+                        Image(cloud.myProvider?.service.imageName ?? "help-svc-tow").resizable().scaledToFit().frame(width: 34, height: 34)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(cloud.myProvider == nil ? "Soy proveedor de servicio" : "Mi registro de proveedor")
+                            if let mine = cloud.myProvider {
+                                Text(mine.onDuty ? "En servicio · \(mine.service.title)" : "Fuera de servicio · \(mine.service.title)")
+                                    .font(.caption).foregroundStyle(mine.onDuty ? Color(hex: "#1E9E4A") : Color.secondary)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Servicios de ayuda")
+            } footer: {
+                Text("Grúas, ambulancias, policía y talleres de carro o moto: regístrate para recibir las solicitudes de ayuda cercanas.")
+            }
             Section {
                 Picker("Unidad de distancia", selection: $store.unit) {
                     ForEach(DistanceUnit.allCases) { Text($0.title).tag($0) }

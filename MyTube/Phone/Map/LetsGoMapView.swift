@@ -76,6 +76,8 @@ struct LetsGoMapView: View {
         .mapScope(mapScope)
         .onAppear {
             engine.start()
+            // Mapa abierto: si el conductor se deja ver, sigue visible al salir de la app.
+            if !isCar { engine.mapInUse = true }
             CommunityAnnouncer.shared.attach()
             cloud.start()
             RoadFeatures.shared.start()
@@ -95,6 +97,7 @@ struct LetsGoMapView: View {
         }
         .onDisappear {
             // La ruta y el viaje siguen activos (y guardados) aunque se cierre el mapa.
+            if !isCar { engine.mapInUse = false }
             assistant.cancel()
             assistant.stopHandsFree()
             // Con una solicitud de ayuda activa se siguen recibiendo mensajes.
@@ -145,6 +148,7 @@ struct LetsGoMapView: View {
             pinsContent
             radioContent
             driversContent
+            providerContent
             selfContent
         }
         .mapStyle(mapStyle)
@@ -174,6 +178,7 @@ struct LetsGoMapView: View {
         // Detenido, el rumbo viene de la brújula; en movimiento lo maneja moveVehicle.
         .onChange(of: engine.heading) { _, _ in if engine.speed < 2 { follow() } }
         .onChange(of: store.map3D) { _, _ in follow() }
+        .onChange(of: store.shareLocation) { _, _ in engine.refreshBackgroundMode() }
         .onChange(of: position.positionedByUser) { _, byUser in
             if byUser { following = false }
         }
@@ -357,13 +362,39 @@ struct LetsGoMapView: View {
 
     @MapContentBuilder
     private var driversContent: some MapContent {
-        ForEach(cloud.nearbyDrivers) { driver in
+        // El proveedor que viene a ayudarme se dibuja aparte (providerContent).
+        ForEach(cloud.nearbyDrivers.filter { $0.id != cloud.myHelpProvider?.providerId }) { driver in
             Annotation("", coordinate: driver.coordinate, anchor: .center) {
                 if driver.sos {
                     SOSMarker(driver: driver).onTapGesture { sheet = .sosDriver(driver) }
                 } else {
                     DriverAnnotation(driver: driver, cameraHeading: cameraHeading).onTapGesture { openDriver(driver) }
                 }
+            }
+        }
+    }
+
+    /// Quien va en camino a atender mi solicitud de ayuda (grúa, ambulancia, taller…).
+    @MapContentBuilder
+    private var providerContent: some MapContent {
+        if let provider = cloud.myHelpProvider,
+           let coordinate = cloud.nearbyDrivers.first(where: { $0.id == provider.providerId })?.coordinate ?? provider.coordinate {
+            Annotation("", coordinate: coordinate, anchor: .center) {
+                VStack(spacing: 2) {
+                    Image(HelpService(rawValue: provider.service)?.imageName ?? "help-svc-tow")
+                        .resizable().scaledToFit()
+                        .frame(width: 40, height: 40)
+                        .padding(5)
+                        .background(Circle().fill(.white))
+                        .overlay(Circle().strokeBorder(Color(hex: "#1E9E4A"), lineWidth: 3))
+                    Text(provider.name)
+                        .font(.system(size: 11, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color(hex: "#1E9E4A"), in: Capsule())
+                }
+                .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                .onTapGesture { if let mine = cloud.myHelp { sheet = .helpChat(mine) } }
+                .accessibilityLabel(Text("\(provider.name) va en camino"))
             }
         }
     }

@@ -64,15 +64,18 @@ struct LetsGoConfig: Codable, Equatable {
         }
     }
 
-    /// Radioteléfono: minutos que duran los reportes de voz (30 por defecto; 5–240).
+    /// Radioteléfono: minutos que duran los reportes de voz (30 por defecto; 5–240) y días que dura
+    /// una sala privada antes de vencer (30 por defecto; 1–365; el servidor usa el mismo valor).
     struct Radio: Codable, Equatable {
         var reportMinutes = 30
+        var roomDays = 30
 
         init() {}
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             reportMinutes = min(240, max(5, (try? c.decode(Int.self, forKey: .reportMinutes)) ?? 30))
+            roomDays = min(365, max(1, (try? c.decode(Int.self, forKey: .roomDays)) ?? 30))
         }
     }
 

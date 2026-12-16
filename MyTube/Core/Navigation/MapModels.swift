@@ -267,6 +267,51 @@ struct Wallet: Codable, Equatable {
 
 // MARK: - Reportes en la vía (inspirados en las categorías habituales de apps de tráfico)
 
+/// Servicio que se puede pedir con una solicitud de ayuda. Lo atienden proveedores registrados.
+enum HelpService: String, CaseIterable, Identifiable, Codable, Sendable {
+    case tow, ambulance, police, mechanicCar, mechanicMoto
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .tow: String(localized: "Grúa")
+        case .ambulance: String(localized: "Ambulancia")
+        case .police: String(localized: "Policía")
+        case .mechanicCar: String(localized: "Taller de carro")
+        case .mechanicMoto: String(localized: "Taller de moto")
+        }
+    }
+
+    /// Ícono Fluent 3D (HelpIcons).
+    var imageName: String { "help-svc-\(rawValue)" }
+
+    /// Ambulancia y policía: la app no reemplaza a la línea de emergencias.
+    var isEmergency: Bool { self == .ambulance || self == .police }
+
+    /// Servicio sugerido según lo que pasó y el vehículo.
+    static func suggested(for subtype: String?, vehicle: VehicleKind) -> HelpService? {
+        let mechanic: HelpService = [.motorcycle, .scooter].contains(vehicle) ? .mechanicMoto : .mechanicCar
+        switch subtype {
+        case "accident", "medical": return .ambulance
+        case "noStart", "stranded", "overheated": return .tow
+        case "battery", "flatTire": return mechanic
+        default: return nil
+        }
+    }
+
+    /// "pide una grúa", "necesito una ambulancia", "llama a la policía", "un mecánico de moto".
+    static func requested(in text: String) -> HelpService? {
+        if ["grua", "remolque", "tow truck"].contains(where: { text.contains($0) }) { return .tow }
+        if ["ambulancia", "ambulance"].contains(where: { text.contains($0) }) { return .ambulance }
+        if ["policia", "patrulla", "police"].contains(where: { text.contains($0) }) { return .police }
+        let mechanic = ["mecanico", "taller", "mechanic"].contains(where: { text.contains($0) })
+        if mechanic, ["moto", "motorcycle"].contains(where: { text.contains($0) }) { return .mechanicMoto }
+        if mechanic { return .mechanicCar }
+        return nil
+    }
+}
+
 enum IncidentKind: String, CaseIterable, Identifiable, Codable {
     case traffic, police, accident, hazard, weather, camera, closure, roadside, help, suspicious, trafficLight
     var id: String { rawValue }
@@ -337,7 +382,8 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
                          ("medical", String(localized: "Emergencia médica")), ("other", String(localized: "Otra ayuda"))]
         case .help: [("flatTire", String(localized: "Estoy pinchado")), ("stranded", String(localized: "Estoy varado")), ("battery", String(localized: "Sin batería")),
                      ("noStart", String(localized: "No prende")), ("noFuel", String(localized: "Sin gasolina")), ("overheated", String(localized: "Recalentado")),
-                     ("medical", String(localized: "Emergencia médica")), ("other", String(localized: "Otra ayuda"))]
+                     ("accident", String(localized: "Accidente")), ("medical", String(localized: "Emergencia médica")),
+                     ("other", String(localized: "Otra ayuda"))]
         // Sin describir personas (evita señalamientos): solo el riesgo y el lugar.
         case .suspicious: [("person", String(localized: "Zona insegura")), ("robbery", String(localized: "Robo reciente")),
                            ("trafficLightRobbery", String(localized: "Atracos en semáforo"))]
@@ -379,6 +425,12 @@ struct MapPin: Codable, Identifiable, Equatable {
     var urgent: Bool?
     /// Radio de una zona poco segura (metros).
     var radiusMeters: Int?
+    /// Servicio pedido con la solicitud de ayuda (texto crudo: un valor nuevo del servidor no rompe la lectura).
+    var serviceRaw: String?
+    /// Proveedor que tomó el servicio.
+    var providerId: UUID?
+
+    var service: HelpService? { serviceRaw.flatMap(HelpService.init(rawValue:)) }
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 
@@ -397,7 +449,7 @@ struct MapPin: Codable, Identifiable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, kind, incident, subtype, body, latitude, longitude, confirmations, dismissals, urgent
-        case radiusMeters = "radius_m"
+        case radiusMeters = "radius_m", serviceRaw = "service", providerId = "provider_id"
         case authorId = "author_id", authorName = "author_name", authorAvatar = "author_avatar"
         case audioPath = "audio_path", createdAt = "created_at", expiresAt = "expires_at"
     }

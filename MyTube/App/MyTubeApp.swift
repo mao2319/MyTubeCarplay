@@ -56,10 +56,23 @@ struct MyTubeApp: App {
                         .zIndex(1)
                 }
             }
+            // Invitación a una sala de radio: letsgomycar://sala/LGM-7K4P → Radio › Salas con el código.
+            .onOpenURL { url in
+                guard url.scheme == "letsgomycar", url.host == "sala",
+                      let code = url.pathComponents.dropFirst().first, !code.isEmpty else { return }
+                RadioRoomsStore.shared.pendingInvite = code
+                LaunchRouter.shared.route(.radioPhone)
+            }
             .task {
                 // Transición breve (no bloquea): Apple desaconseja esperas artificiales en el arranque.
                 try? await Task.sleep(for: .milliseconds(800))
                 withAnimation(.easeOut(duration: 0.35)) { showSplash = false }
+                // Miembro de una sala privada con seguimiento de flota: su sala lo ve desde que abre la app.
+                let rooms = RadioRoomsStore.shared
+                if rooms.isInPrivateRoom, rooms.backgroundTracking {
+                    LetsGoCloud.shared.start()
+                    NavigationEngine.shared.refreshBackgroundMode()
+                }
             }
         }
     }

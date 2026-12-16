@@ -38,6 +38,16 @@ final class PurchaseStore: ObservableObject {
     @Published private(set) var products: [Product] = []
     @Published private(set) var access: Access = .free
     @Published private(set) var trialUsed = false
+
+    /// Licencia en texto corto para el portal: free, trial, premium_monthly, premium_yearly, premium_lifetime, developer.
+    var planLabel: String {
+        switch access {
+        case .developer: "developer"
+        case .premium(let plan): "premium_\(plan.rawValue)"
+        case .trial: "trial"
+        case .free: "free"
+        }
+    }
     @Published private(set) var isPurchasing = false
     @Published var errorMessage: String?
 

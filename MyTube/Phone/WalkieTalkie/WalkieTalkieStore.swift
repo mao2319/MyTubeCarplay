@@ -12,8 +12,14 @@ import SwiftUI
 final class WalkieTalkieStore: ObservableObject {
     static let shared = WalkieTalkieStore()
 
-    // Ciudad
+    // Ciudad o sala privada
     @Published private(set) var city: RadioCity = RadioCity.all[0]
+    /// Sala privada abierta (nil = la sala pública de la ciudad).
+    @Published private(set) var room: RadioRoom?
+    /// Nombre del canal para mostrar: la sala privada o la ciudad.
+    var channelName: String { room?.name ?? city.name }
+    /// Identifica el canal: al cambiarlo, una conexión vieja que termina tarde no pisa la nueva.
+    private var channelKey: String { room.map { "room-\($0.id)" } ?? "city-\(city.id)" }
     /// true: la ciudad sigue al GPS. false: la eligió el conductor y no cambia sola.
     @Published private(set) var automaticCity = true
     @Published private(set) var connection: RadioConnection = .offline
@@ -61,6 +67,39 @@ final class WalkieTalkieStore: ObservableObject {
             city = saved
             automaticCity = false
         }
+        // Última sala privada abierta (si sigo siendo miembro y no venció).
+        if let saved = UserDefaults.standard.string(forKey: "radio.room").flatMap(UUID.init(uuidString:)) {
+            room = RadioRoomsStore.shared.rooms.first { $0.id == saved && $0.expiresAt > Date() }
+        }
+    }
+
+    // MARK: - Canal (ciudad o sala privada)
+
+    func enterRoom(_ newRoom: RadioRoom) {
+        room = newRoom
+        UserDefaults.standard.set(newRoom.id.uuidString, forKey: "radio.room")
+        switchChannel()
+    }
+
+    /// Vuelve a la sala pública: la de una ciudad elegida, o la que diga el GPS.
+    func enterCity(_ newCity: RadioCity? = nil) {
+        room = nil
+        UserDefaults.standard.removeObject(forKey: "radio.room")
+        if let newCity {
+            automaticCity = false
+            UserDefaults.standard.set(newCity.id, forKey: "radio.manualCity")
+            city = newCity
+        }
+        switchChannel()
+    }
+
+    private func switchChannel() {
+        speakerId = nil
+        transmittingSince = nil
+        drivers = []
+        reports = []
+        pendingCategoryReport = nil
+        if started { connect() } else { start() }
     }
 
     // MARK: - Ciclo de vida
@@ -72,6 +111,10 @@ final class WalkieTalkieStore: ObservableObject {
         started = true
         SelfMessageRecorder.clearOld()
         NavigationEngine.shared.start()
+        // Ciclo de la comunidad: mi ubicación para mis salas privadas y los avisos de ayuda de sus miembros.
+        LetsGoCloud.shared.start()
+        // La radio sigue conectada al salir de la app (la ubicación en segundo plano la mantiene viva).
+        NavigationEngine.shared.refreshBackgroundMode()
         if automaticCity, let here = NavigationEngine.shared.location?.coordinate, let detected = RadioCity.containing(here) {
             city = detected
         }
@@ -98,35 +141,46 @@ final class WalkieTalkieStore: ObservableObject {
         connection = .connecting
         ptt = .connecting
         speakerId = nil
-        let target = city
+        let target = channelKey
         Task {
             if await connectLive(target) { return }
             #if DEBUG
             // Solo en pruebas: sala simulada para revisar la interfaz sin servidor.
             try? await Task.sleep(for: .milliseconds(700))
-            guard city == target else { return }
+            guard channelKey == target else { return }
             isDemo = true
             loadRoom()
             connection = .connected
             if ptt == .connecting { ptt = .idle }
             #else
             // En producción nunca se muestran conductores falsos: sin conexión y reintento.
-            guard city == target else { return }
+            guard channelKey == target else { return }
             isDemo = false
             drivers = []
             reports = []
             connection = .offline
             ptt = .error
             try? await Task.sleep(for: .seconds(15))
-            if city == target, connection == .offline { connect() }
+            if channelKey == target, connection == .offline { connect() }
             #endif
         }
     }
 
-    /// Entra a la sala real de la ciudad. false si la radio aún no está configurada o no hay internet.
-    private func connectLive(_ target: RadioCity) async -> Bool {
-        guard LetsGoCloud.shared.isConfigured,
-              let credentials = try? await LetsGoCloud.shared.radioToken(city: target.id) else { return false }
+    /// Entra a la sala real (de la ciudad o privada). false si la radio aún no está configurada o no hay internet.
+    private func connectLive(_ target: String) async -> Bool {
+        guard LetsGoCloud.shared.isConfigured else { return false }
+        let credentials: (url: String, token: String)
+        do {
+            credentials = try await LetsGoCloud.shared.radioToken(city: city.id, room: room?.id)
+        } catch {
+            // Ya no soy miembro o la sala venció: vuelvo a la sala de la ciudad.
+            if room != nil, "\(error)".contains("not_a_member") {
+                room = nil
+                UserDefaults.standard.removeObject(forKey: "radio.room")
+                return await connectLive(channelKey)
+            }
+            return false
+        }
         let service: RadioVoiceService
         if let voice {
             service = voice
@@ -141,7 +195,7 @@ final class WalkieTalkieStore: ObservableObject {
         } catch {
             return false
         }
-        guard city == target else { return true }
+        guard channelKey == target else { return true }
         isDemo = false
         if let userId = LetsGoCloud.shared.userId { myId = userId }
         reports = []
@@ -183,11 +237,14 @@ final class WalkieTalkieStore: ObservableObject {
         isDemo = true
         connection = .offline
         ptt = .connecting
+        NavigationEngine.shared.refreshBackgroundMode()
     }
 
     // MARK: - Ciudad
 
     func selectCity(_ newCity: RadioCity) {
+        // Desde una sala privada: se sale de ella a la sala de esa ciudad.
+        if room != nil { enterCity(newCity); return }
         automaticCity = false
         UserDefaults.standard.set(newCity.id, forKey: "radio.manualCity")
         changeCity(to: newCity)
@@ -197,14 +254,21 @@ final class WalkieTalkieStore: ObservableObject {
         automaticCity = true
         UserDefaults.standard.removeObject(forKey: "radio.manualCity")
         cityCandidate = nil
-        if let here = NavigationEngine.shared.location?.coordinate, let detected = RadioCity.containing(here), detected != city {
+        let detected = NavigationEngine.shared.location.flatMap { RadioCity.containing($0.coordinate) }
+        if room != nil {
+            if let detected { city = detected }
+            enterCity()
+            return
+        }
+        if let detected, detected != city {
             changeCity(to: detected)
         }
     }
 
     /// Cambia de sala solo tras 3 lecturas seguidas en otra ciudad (evita saltos por un GPS aislado).
+    /// En una sala privada no aplica: la flota sigue en su sala aunque viaje por el país.
     private func checkCity() {
-        guard automaticCity, let location = NavigationEngine.shared.location, location.horizontalAccuracy < 200,
+        guard room == nil, automaticCity, let location = NavigationEngine.shared.location, location.horizontalAccuracy < 200,
               let detected = RadioCity.containing(location.coordinate) else { return }
         guard detected != city else { cityCandidate = nil; return }
         let count = cityCandidate?.city == detected ? (cityCandidate?.count ?? 0) + 1 : 1
@@ -307,8 +371,8 @@ final class WalkieTalkieStore: ObservableObject {
                                      date: Date(), coordinate: coordinate, category: category, transcript: String(text.prefix(500)), duration: 0)
             reports.insert(report, at: 0)
             sendReport(report)
-            return lang.t("Listo, reporté \(category.title.lowercased()) en la radio de \(city.name).",
-                          "Done, I reported \(category.title.lowercased()) on the \(city.name) radio.")
+            return lang.t("Listo, reporté \(category.title.lowercased()) en la sala \(channelName).",
+                          "Done, I reported \(category.title.lowercased()) in the \(channelName) room.")
         }
         guard speakerId == nil else {
             ptt = .queued
@@ -351,9 +415,9 @@ final class WalkieTalkieStore: ObservableObject {
         sendReport(reports[index])
     }
 
-    /// Reportes de voz guardados en la ciudad (los de las últimas 2 horas).
+    /// Reportes de voz guardados en la ciudad (los de las últimas 2 horas). Las salas privadas no los guardan.
     func loadSavedReports() async {
-        guard !isDemo, let rows = try? await LetsGoCloud.shared.radioReports(city: city.id) else { return }
+        guard !isDemo, room == nil, let rows = try? await LetsGoCloud.shared.radioReports(city: city.id) else { return }
         let mine = await LetsGoCloud.shared.myRadioVotes(rows.map(\.id))
         let saved = rows.map { row in
             VoiceReport(id: row.id, driverId: row.author_id, alias: row.author_name, avatar: row.author_avatar, city: city.name,
@@ -389,9 +453,12 @@ final class WalkieTalkieStore: ObservableObject {
         guard let voice, !isDemo else { return }
         let transcript = report.transcript
         let cityId = city.id
-        Task {
-            try? await LetsGoCloud.shared.saveRadioReport(id: report.id, city: cityId, category: report.category.rawValue,
-                                                          coordinate: report.coordinate, duration: report.duration, transcript: transcript)
+        // En una sala privada el reporte solo viaja por la sala: no queda en la lista pública de la ciudad.
+        if room == nil {
+            Task {
+                try? await LetsGoCloud.shared.saveRadioReport(id: report.id, city: cityId, category: report.category.rawValue,
+                                                              coordinate: report.coordinate, duration: report.duration, transcript: transcript)
+            }
         }
         let signal = RadioSignal(t: "report", id: report.id.uuidString, cat: report.category.rawValue,
                                  lat: report.coordinate?.latitude, lng: report.coordinate?.longitude,

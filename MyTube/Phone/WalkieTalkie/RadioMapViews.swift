@@ -10,11 +10,24 @@ struct RadioMap: View {
     @Binding var selected: VoiceReport?
     @Binding var position: MapCameraPosition
     @State private var span: Double = 0.08
+    @ObservedObject private var rooms = RadioRoomsStore.shared
+
+    /// Sala privada: los miembros con su última ubicación, estén donde estén en el país.
+    private var members: [RoomMember] { rooms.others(in: radio.room) }
 
     var body: some View {
         Map(position: $position, interactionModes: expanded ? .all : []) {
             UserAnnotation()
-            ForEach(radio.visibleDrivers.filter { !$0.isMe && $0.sharesLocation && $0.coordinate != nil }) { driver in
+            ForEach(members) { member in
+                Annotation("", coordinate: member.coordinate!, anchor: .bottom) {
+                    RoomMemberMarker(member: member, compact: !expanded)
+                        .onTapGesture { rooms.selectedMember = member }
+                }
+            }
+            // En la sala privada, quien ya sale como miembro no se dibuja dos veces.
+            ForEach(radio.visibleDrivers.filter { driver in
+                !driver.isMe && driver.sharesLocation && driver.coordinate != nil && !members.contains { $0.driverId == driver.id }
+            }) { driver in
                 Annotation("", coordinate: driver.coordinate!, anchor: .bottom) {
                     DriverLocationMarker(driver: driver, talking: radio.speakerId == driver.id, compact: !expanded)
                 }

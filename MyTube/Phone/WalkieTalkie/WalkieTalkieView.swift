@@ -7,6 +7,8 @@ struct WalkieTalkieView: View {
     /// false cuando se abre desde Lets Go Maps: cerrar la radio vuelve al mapa.
     var allowsMaps = true
     @ObservedObject private var radio = WalkieTalkieStore.shared
+    @ObservedObject private var rooms = RadioRoomsStore.shared
+    @State private var showMembers = false
     @Environment(\.dismiss) private var dismiss
 
     @State private var expanded = false
@@ -73,8 +75,37 @@ struct WalkieTalkieView: View {
             // Desde el mapa («Entrar a la radio») siempre conecta; desde el inicio respeta el interruptor.
             if !allowsMaps || !UserDefaults.standard.bool(forKey: "radio.switchedOff") { radio.start() }
             centerOnRoom(animated: false)
+            if rooms.pendingInvite != nil { sheet = .city }
         }
         .onChange(of: radio.city) { _, _ in centerOnRoom(animated: true) }
+        .onChange(of: radio.room?.id) { _, _ in centerOnRoom(animated: true) }
+        // Invitación recibida por enlace: se abre «Salas» con el código.
+        .onChange(of: rooms.pendingInvite) { _, code in if code != nil { sheet = .city } }
+        // Sala privada abierta: miembros y su ubicación cada 15 s.
+        .task(id: radio.room?.id) {
+            guard let room = radio.room else { return }
+            var first = true
+            while !Task.isCancelled {
+                await rooms.refreshMembers(of: room)
+                if first { first = false; centerOnRoom(animated: true) }
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
+        .sheet(isPresented: $showMembers) {
+            if let room = radio.room {
+                RoomMembersList(room: room) { member in
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        rooms.selectedMember = member
+                    }
+                }
+            }
+        }
+        .sheet(item: $rooms.selectedMember) { member in
+            if let room = radio.room {
+                RoomMemberSheet(room: room, member: member) { goToMember($0) }
+            }
+        }
         .onChange(of: radio.turnGranted) { _, value in if value != nil { show(String(localized: "Tu turno: mantén presionado para hablar")) } }
         .sheet(item: $selectedReport) { report in
             ReportBottomSheet(radio: radio, reportId: report.id) { go(to: $0) }
@@ -82,7 +113,7 @@ struct WalkieTalkieView: View {
         .sheet(item: $sheet) { which in
             switch which {
             case .drivers: RadioDriversList(radio: radio)
-            case .city: CitySelector(radio: radio)
+            case .city: RadioRoomsHome(radio: radio)
             case .privacy: RadioPrivacySheet(radio: radio)
             }
         }
@@ -92,7 +123,46 @@ struct WalkieTalkieView: View {
 
     // MARK: - Conductores
 
+    @ViewBuilder
     private var participants: some View {
+        if let room = radio.room { roomParticipants(room) } else { cityParticipants }
+    }
+
+    /// Sala privada: miembros en línea y quién pidió ayuda.
+    private func roomParticipants(_ room: RadioRoom) -> some View {
+        let list = rooms.members[room.id] ?? []
+        let helping = list.filter { $0.needsHelp && $0.driverId != LetsGoCloud.shared.userId }
+        return Button { showMembers = true } label: {
+            HStack(spacing: 10) {
+                HStack(spacing: -10) {
+                    ForEach(list.prefix(6)) { member in
+                        DriverAvatarView(avatar: member.avatar ?? "🙂", size: 26)
+                            .frame(width: 34, height: 34)
+                            .background(RadioPalette.card, in: Circle())
+                            .overlay(Circle().strokeBorder(member.needsHelp ? RadioPalette.red : member.isLive ? RadioPalette.green : RadioPalette.graphite,
+                                                           lineWidth: 2.5))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(list.count) miembros · \(list.filter(\.isLive).count) en línea").font(.subheadline.weight(.bold))
+                    if let first = helping.first {
+                        Text("\(first.name) pidió ayuda").font(.caption.weight(.bold)).foregroundStyle(RadioPalette.red)
+                    } else {
+                        Text("Sala privada · \(room.code)").font(.caption).foregroundStyle(RadioPalette.muted)
+                    }
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(RadioPalette.muted)
+            }
+            .padding(10)
+            .background(helping.isEmpty ? RadioPalette.slate : RadioPalette.red.opacity(0.22),
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityHint(Text("Abre la lista de miembros de la sala"))
+    }
+
+    private var cityParticipants: some View {
         Button { sheet = .drivers } label: {
             HStack(spacing: 10) {
                 HStack(spacing: -10) {
@@ -197,7 +267,27 @@ struct WalkieTalkieView: View {
         withAnimation(.spring(duration: 0.45, bounce: 0.15)) { expanded = false }
     }
 
+    /// Ir hasta un miembro de la sala (por ejemplo, si pidió ayuda): la ruta queda en el mapa.
+    private func goToMember(_ member: RoomMember) {
+        guard let coordinate = member.coordinate else { return }
+        let place = SavedPlace(name: member.name, address: radio.channelName, coordinate: coordinate)
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if allowsMaps { showMaps = true } else { dismiss() }
+            await NavigationEngine.shared.navigate(to: place)
+        }
+    }
+
     private func centerOnRoom(animated: Bool) {
+        // Sala privada: se encuadra toda la flota (y yo), esté donde esté en el país.
+        if radio.room != nil {
+            var points = rooms.others(in: radio.room).compactMap(\.coordinate)
+            if let here = NavigationEngine.shared.location?.coordinate { points.append(here) }
+            if let region = RadioRoomsStore.region(fitting: points) {
+                if animated { withAnimation(.easeInOut(duration: 0.6)) { position = .region(region) } } else { position = .region(region) }
+                return
+            }
+        }
         let center = NavigationEngine.shared.location.map(\.coordinate).flatMap { here in
             RadioCity.containing(here) == radio.city ? here : nil
         } ?? radio.city.coordinate
@@ -260,20 +350,25 @@ struct CityHeader: View {
                 }
             }
             HStack(spacing: 8) {
+                // Abre «Salas de radio»: salas privadas, crear o unirse, y salas por ciudad.
                 Button(action: openCity) {
                     HStack(spacing: 6) {
-                        Image(systemName: "building.2.fill").foregroundStyle(RadioPalette.green)
-                        Text(radio.city.name).font(.headline).lineLimit(1)
+                        Image(systemName: radio.room == nil ? "building.2.fill" : "lock.fill").foregroundStyle(RadioPalette.green)
+                        Text(radio.channelName).font(.headline).lineLimit(1)
                         Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(RadioPalette.muted)
                     }
                     .padding(.horizontal, 12).frame(height: 36)
                     .background(RadioPalette.slate, in: Capsule())
                 }
                 .buttonStyle(PressableStyle())
-                .accessibilityLabel(Text("Ciudad: \(radio.city.name). Cambiar"))
-                pill(radio.automaticCity ? "location.fill" : "hand.point.up.left.fill",
-                     radio.automaticCity ? String(localized: "GPS automático") : String(localized: "Manual"),
-                     radio.automaticCity ? Color(hex: "#3D8BFF") : RadioPalette.orange)
+                .accessibilityLabel(Text("Sala: \(radio.channelName). Cambiar de sala"))
+                if radio.room == nil {
+                    pill(radio.automaticCity ? "location.fill" : "hand.point.up.left.fill",
+                         radio.automaticCity ? String(localized: "GPS automático") : String(localized: "Manual"),
+                         radio.automaticCity ? Color(hex: "#3D8BFF") : RadioPalette.orange)
+                } else {
+                    pill("lock.fill", String(localized: "Privada"), RadioPalette.green)
+                }
                 if radio.isDemo && radio.connection == .connected {
                     pill("theatermasks.fill", String(localized: "Demo"), RadioPalette.muted)
                         .accessibilityLabel(Text("Modo demostración: conductores simulados"))
@@ -452,7 +547,8 @@ struct ExpandedRadioMap: View {
                     }
                     .buttonStyle(PressableStyle())
                     Spacer()
-                    Text(radio.city.name).font(.headline)
+                    Label(radio.channelName, systemImage: radio.room == nil ? "building.2.fill" : "lock.fill")
+                        .font(.headline).lineLimit(1)
                         .padding(.horizontal, 14).frame(height: 40)
                         .background(RadioPalette.graphite.opacity(0.92), in: Capsule())
                 }
@@ -482,7 +578,18 @@ struct ExpandedRadioMap: View {
                     PushToTalkButton(radio: radio, size: 84)
                         .frame(width: 220)
                     Spacer()
-                    Color.clear.frame(width: 52, height: 52)
+                    if radio.room != nil {
+                        Button(action: fitFleet) {
+                            Image(systemName: "person.3.fill")
+                                .font(.system(size: 17, weight: .bold))
+                                .frame(width: 52, height: 52)
+                                .background(RadioPalette.graphite.opacity(0.92), in: Circle())
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityLabel(Text("Ver toda la flota"))
+                    } else {
+                        Color.clear.frame(width: 52, height: 52)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -497,6 +604,14 @@ struct ExpandedRadioMap: View {
         withAnimation(.easeInOut(duration: 0.5)) {
             position = .region(MKCoordinateRegion(center: here, span: .init(latitudeDelta: 0.03, longitudeDelta: 0.03)))
         }
+    }
+
+    /// Encuadra a todos los miembros de la sala (y a mí), donde estén en el país.
+    private func fitFleet() {
+        var points = RadioRoomsStore.shared.others(in: radio.room).compactMap(\.coordinate)
+        if let here = NavigationEngine.shared.location?.coordinate { points.append(here) }
+        guard let region = RadioRoomsStore.region(fitting: points) else { return }
+        withAnimation(.easeInOut(duration: 0.6)) { position = .region(region) }
     }
 }
 

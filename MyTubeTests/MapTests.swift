@@ -609,6 +609,52 @@ final class RouteOptionsTests: XCTestCase {
         XCTAssertEqual(RouteOptions.choice(in: "la más segura", options: [risky, safe]), 1)
     }
 
+    func testUnsafeZoneByVoice() {
+        XCTAssertEqual(MapAssistant.unsafeZoneSubtype(in: GameText.normalize("Marca zona insegura")), "person")
+        XCTAssertEqual(MapAssistant.unsafeZoneSubtype(in: GameText.normalize("hay atracos en semáforo")), "trafficLightRobbery")
+        XCTAssertEqual(MapAssistant.unsafeZoneSubtype(in: GameText.normalize("acaban de robar aquí")), "robbery")
+        // Elegir la ruta más segura no es marcar una zona.
+        XCTAssertNil(MapAssistant.unsafeZoneSubtype(in: GameText.normalize("la más segura")))
+    }
+
+    func testHelpServiceByVoice() {
+        func service(_ phrase: String) -> HelpService? { MapAssistant.serviceRequest(in: GameText.normalize(phrase)) }
+        XCTAssertEqual(service("Go, pide una grúa"), .tow)
+        XCTAssertEqual(service("necesito una ambulancia"), .ambulance)
+        XCTAssertEqual(service("llama a la policía"), .police)
+        XCTAssertEqual(service("necesito un mecánico de moto"), .mechanicMoto)
+        XCTAssertEqual(service("necesito un taller"), .mechanicCar)
+        // Sin verbo de pedido, o con "calle", no es pedir un servicio.
+        XCTAssertNil(service("hay policía adelante"))
+        XCTAssertNil(service("llévame a la calle del taller"))
+        XCTAssertEqual(MapAssistant.dutyCommand(in: GameText.normalize("estoy en servicio")), true)
+        XCTAssertEqual(MapAssistant.dutyCommand(in: GameText.normalize("fuera de servicio")), false)
+    }
+
+    func testHelpServiceSuggestionAndDecoding() throws {
+        XCTAssertEqual(HelpService.suggested(for: "accident", vehicle: .car), .ambulance)
+        XCTAssertEqual(HelpService.suggested(for: "noStart", vehicle: .car), .tow)
+        XCTAssertEqual(HelpService.suggested(for: "flatTire", vehicle: .motorcycle), .mechanicMoto)
+        XCTAssertNil(HelpService.suggested(for: "other", vehicle: .car))
+        XCTAssertTrue(HelpService.ambulance.isEmergency)
+        // Un servicio desconocido del servidor no rompe la lectura del reporte.
+        let json = Data("""
+        [{"id":"7f1c2a8e-0000-4000-8000-000000000003","author_id":"7f1c2a8e-0000-4000-8000-000000000004",
+          "author_name":"Puma","author_avatar":"🙂","kind":"incident","incident":"help","subtype":"noStart",
+          "latitude":4.6,"longitude":-74.1,"created_at":"2026-12-15T10:00:00Z","expires_at":"2026-12-15T13:00:00Z",
+          "confirmations":0,"dismissals":0,"service":"tow","provider_id":"7f1c2a8e-0000-4000-8000-000000000005"},
+         {"id":"7f1c2a8e-0000-4000-8000-000000000006","author_id":"7f1c2a8e-0000-4000-8000-000000000004",
+          "author_name":"Puma","author_avatar":"🙂","kind":"incident","incident":"help","subtype":"noStart",
+          "latitude":4.6,"longitude":-74.1,"created_at":"2026-12-15T10:00:00Z","expires_at":"2026-12-15T13:00:00Z",
+          "confirmations":0,"dismissals":0,"service":"helicopter"}]
+        """.utf8)
+        let pins = try LetsGoCloud.decodePins(json)
+        XCTAssertEqual(pins.count, 2)
+        XCTAssertEqual(pins[0].service, .tow)
+        XCTAssertNotNil(pins[0].providerId)
+        XCTAssertNil(pins[1].service)
+    }
+
     func testUnsafeZoneRadius() throws {
         XCTAssertEqual(MapPin.zoneRadius(for: "trafficLightRobbery"), 150)
         XCTAssertEqual(MapPin.zoneRadius(for: "person"), 400)
@@ -965,5 +1011,66 @@ final class PublishThrottleTests: XCTestCase {
         let far = CLLocation(latitude: 4.6005, longitude: -74.08)     // ~55 m
         XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: far, now: t0.addingTimeInterval(10)))
         XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: near, now: t0.addingTimeInterval(46)))
+    }
+}
+
+@MainActor
+final class RadioRoomsTests: XCTestCase {
+    func testRoomVoiceIntents() {
+        func intent(_ phrase: String) -> RadioRoomsStore.VoiceIntent? { RadioRoomsStore.voiceIntent(in: GameText.normalize(phrase)) }
+        XCTAssertEqual(intent("¿Dónde está Carlos?"), .whereIs("carlos"))
+        XCTAssertEqual(intent("entra a la sala flota norte"), .enter("flota norte"))
+        XCTAssertEqual(intent("crea una sala llamada mensajería rápida"), .create("mensajeria rapida"))
+        XCTAssertEqual(intent("únete a la sala con código L G M 7 K 4 P"), .join("l g m 7 k 4 p"))
+        XCTAssertNil(intent("llévame a casa"))
+    }
+
+    func testWhereIsOnlyClaimsRoomMembers() async {
+        // Sin miembros que coincidan, «¿dónde está la gasolinera?» no es de las salas.
+        let reply = await RadioRoomsStore.shared.handleVoice(GameText.normalize("¿dónde está la gasolinera?"))
+        XCTAssertNil(reply)
+    }
+
+    func testSpellCode() {
+        XCTAssertEqual(RadioRoomsStore.spell("LGM-7K4P"), "L G M 7 K 4 P")
+    }
+
+    func testRoomAndMemberDecoding() throws {
+        let rooms = try LetsGoCloud.jsonDecoder.decode([RadioRoom].self, from: Data("""
+        [{"id":"7f1c2a8e-0000-4000-8000-000000000010","code":"LGM-7K4P","name":"Flota Norte","owner_id":"7f1c2a8e-0000-4000-8000-000000000011",
+          "is_owner":true,"members":4,"created_at":"2026-12-15T10:00:00Z","expires_at":"2027-01-14T10:00:00Z"},
+         {"id":"7f1c2a8e-0000-4000-8000-000000000012","code":"LGM-AB23","name":"Recién creada","expires_at":"2027-01-14T10:00:00.123+00:00"}]
+        """.utf8))
+        XCTAssertEqual(rooms.count, 2)
+        XCTAssertTrue(rooms[0].isOwner)
+        XCTAssertEqual(rooms[0].members, 4)
+        // Crear o unirse devuelven menos campos: se completan por defecto.
+        XCTAssertFalse(rooms[1].isOwner)
+        XCTAssertEqual(rooms[1].members, 1)
+        XCTAssertEqual(rooms[0].inviteURL.absoluteString, "https://capitalgamescolombia.com/sala/LGM-7K4P")
+
+        let members = try LetsGoCloud.jsonDecoder.decode([RoomMember].self, from: Data("""
+        [{"driver_id":"7f1c2a8e-0000-4000-8000-000000000013","nickname":"Carlos","avatar":"🙂","vehicle":"van","color":"#FFFFFF",
+          "role":"member","latitude":6.24,"longitude":-75.58,"heading":90,"speed":12,"updated_at":"2026-12-15T10:00:00Z",
+          "sos":false,"help_pin":"7f1c2a8e-0000-4000-8000-000000000014","help_subtype":"noStart","help_service":"tow"},
+         {"driver_id":"7f1c2a8e-0000-4000-8000-000000000015","nickname":null,"avatar":null,"vehicle":null,"color":null,
+          "role":"owner","latitude":null,"longitude":null,"heading":null,"speed":null,"updated_at":null,
+          "sos":false,"help_pin":null,"help_subtype":null,"help_service":null}]
+        """.utf8))
+        XCTAssertTrue(members[0].needsHelp)
+        XCTAssertEqual(members[0].helpText, "\(IncidentKind.help.subtypeTitle("noStart") ?? "") · \(HelpService.tow.title)")
+        XCTAssertNotNil(members[0].coordinate)
+        XCTAssertTrue(members[1].isOwner)
+        XCTAssertNil(members[1].coordinate)
+        XCTAssertEqual(members[1].name, String(localized: "Conductor"))
+    }
+
+    func testFleetRegionFitsEveryone() throws {
+        let bogota = CLLocationCoordinate2D(latitude: 4.65, longitude: -74.08)
+        let medellin = CLLocationCoordinate2D(latitude: 6.24, longitude: -75.58)
+        let region = try XCTUnwrap(RadioRoomsStore.region(fitting: [bogota, medellin]))
+        XCTAssertGreaterThan(region.span.latitudeDelta, 6.24 - 4.65)
+        XCTAssertGreaterThan(region.span.longitudeDelta, 75.58 - 74.08)
+        XCTAssertNil(RadioRoomsStore.region(fitting: []))
     }
 }

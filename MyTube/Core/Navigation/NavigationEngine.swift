@@ -130,9 +130,33 @@ final class NavigationEngine: NSObject, ObservableObject {
     }
 
     func stopIfIdle() {
-        guard !isTripActive, liveShareID == nil else { return }
+        guard !needsBackgroundLocation else { return }
         manager.stopUpdatingLocation()
         manager.stopUpdatingHeading()
+    }
+
+    // MARK: - Segundo plano
+
+    /// La pantalla del mapa está abierta (aunque la app pase a segundo plano).
+    var mapInUse = false { didSet { refreshBackgroundMode() } }
+
+    /// Qué mantiene viva la ubicación con la app en segundo plano: un viaje, el viaje compartido en vivo,
+    /// un SOS activo, la Radio de conductores encendida, el mapa abierto mientras el conductor se deja ver,
+    /// o ser miembro de una sala privada con el seguimiento de flota activado.
+    var needsBackgroundLocation: Bool {
+        let rooms = RadioRoomsStore.shared
+        return isTripActive || liveShareID != nil || LetsGoCloud.shared.sosActive
+            || WalkieTalkieStore.shared.started || (mapInUse && store.shareLocation)
+            || (rooms.isInPrivateRoom && rooms.backgroundTracking)
+    }
+
+    /// Única regla para la ubicación en segundo plano: se llama cada vez que cambia una de esas razones.
+    /// No detiene la ubicación en primer plano; solo decide si sigue al salir de la app.
+    func refreshBackgroundMode() {
+        let needs = needsBackgroundLocation
+        if needs { start() }
+        manager.allowsBackgroundLocationUpdates = needs
+        manager.showsBackgroundLocationIndicator = needs
     }
 
     // MARK: - Viajes
@@ -183,7 +207,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         if !sharesLocationOnly { stopLiveShare(arrived ? "arrived" : "ended") }
         trip = nil
         clearRoute()
-        manager.allowsBackgroundLocationUpdates = false
+        refreshBackgroundMode()
         // Si registró gastos, el asistente pregunta si quiere oírlos.
         MapAssistant.shared.offerExpenses(of: current.id)
     }
@@ -233,7 +257,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         if current.distanceMeters < 300 {
             trip = nil
             store.saveActive(nil)
-            manager.allowsBackgroundLocationUpdates = false
+            refreshBackgroundMode()
             stopIfIdle()
             say(language.t("Ruta cancelada.", "Route canceled."), .info)
         } else {
@@ -821,7 +845,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         guard let id = liveShareID else { return }
         liveShareID = nil
         if sharesLocationOnly, trip == nil {
-            manager.allowsBackgroundLocationUpdates = false
+            refreshBackgroundMode()
             stopIfIdle()
         }
         sharesLocationOnly = false
