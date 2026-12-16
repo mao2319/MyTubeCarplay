@@ -581,7 +581,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             guard distance < zone.zoneRadius + 300 else { continue }
             warnedZones.insert(zone.id)
             say(language.t("Atención: te acercas a una zona reportada como poco segura.",
-                           "Heads up: you're approaching an area reported as unsafe."), .navigation)
+                           "Heads up: you're approaching an area reported as unsafe."), .alert)
             return
         }
     }
