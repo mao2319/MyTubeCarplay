@@ -31,6 +31,9 @@ struct LetsGoMapView: View {
     @State private var mapRegion: MKCoordinateRegion?
     /// La cámara sigue al vehículo hasta que el usuario mueve el mapa.
     @State private var following = true
+    /// Posición del vehículo en pantalla: se anima junto con la cámara para que no salte.
+    @State private var carCoordinate: CLLocationCoordinate2D?
+    @State private var lastFix = Date.distantPast
     @State private var sheet: MapSheet?
     @ObservedObject private var radio = WalkieTalkieStore.shared
     @State private var radioReport: VoiceReport?
@@ -161,14 +164,15 @@ struct LetsGoMapView: View {
         .onChange(of: store.cameraAlerts) { _, _ in updateRoadItems() }
         .onChange(of: store.trafficLightAlerts) { _, _ in updateRoadItems() }
         .onChange(of: engine.location, initial: true) { _, location in
-            follow()
+            moveVehicle(to: location)
             if let location { Task { await weather.load(at: location) } }
         }
         .onChange(of: engine.showsOptions) { _, show in frameOptions(show) }
         .onChange(of: engine.nextInstruction) { _, value in
             if value != dismissedInstruction { dismissedInstruction = nil }
         }
-        .onChange(of: engine.heading) { _, _ in follow() }
+        // Detenido, el rumbo viene de la brújula; en movimiento lo maneja moveVehicle.
+        .onChange(of: engine.heading) { _, _ in if engine.speed < 2 { follow() } }
         .onChange(of: store.map3D) { _, _ in follow() }
         .onChange(of: position.positionedByUser) { _, byUser in
             if byUser { following = false }
@@ -224,6 +228,37 @@ struct LetsGoMapView: View {
         guard following, let location = engine.location else { return }
         let camera = DrivingCamera.camera(at: location.coordinate, heading: engine.heading, speed: engine.speed, is3D: store.map3D)
         withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
+    }
+
+    /// Nueva lectura del GPS: el vehículo y la cámara avanzan juntos en una sola animación lineal
+    /// que dura lo mismo que el intervalo real entre lecturas, así el movimiento es continuo.
+    private func moveVehicle(to location: CLLocation?) {
+        guard let location else { carCoordinate = nil; return }
+        let now = Date()
+        let interval = min(1.5, max(0.25, now.timeIntervalSince(lastFix)))
+        lastFix = now
+        // Primera lectura o salto grande (túnel, GPS que vuelve): sin animación.
+        if let current = carCoordinate,
+           CLLocation(latitude: current.latitude, longitude: current.longitude).distance(from: location) > 250 {
+            carCoordinate = location.coordinate
+            follow()
+            return
+        }
+        guard let current = carCoordinate else {
+            carCoordinate = location.coordinate
+            follow()
+            return
+        }
+        // Detenido, el GPS tiembla unos metros: el vehículo se queda quieto.
+        let moved = CLLocation(latitude: current.latitude, longitude: current.longitude).distance(from: location)
+        if location.speed < 1, moved < max(4, location.horizontalAccuracy) { return }
+        withAnimation(.linear(duration: interval)) {
+            carCoordinate = location.coordinate
+            if following {
+                position = .camera(DrivingCamera.camera(at: location.coordinate, heading: engine.heading,
+                                                        speed: engine.speed, is3D: store.map3D))
+            }
+        }
     }
 
     @MapContentBuilder
@@ -330,7 +365,7 @@ struct LetsGoMapView: View {
     @MapContentBuilder
     private var selfContent: some MapContent {
         if let location = engine.location {
-            Annotation("", coordinate: location.coordinate, anchor: .center) {
+            Annotation("", coordinate: carCoordinate ?? location.coordinate, anchor: .center) {
                 ZStack {
                     // Cuando pido ayuda, veo mi propio SOS en el mapa (halo rojo pulsante).
                     if cloud.sosActive { SOSSelfHalo() }

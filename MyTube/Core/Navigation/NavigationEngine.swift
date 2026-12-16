@@ -58,6 +58,8 @@ final class NavigationEngine: NSObject, ObservableObject {
     private var stepIndex = 0
     private var announcedStep: (index: Int, stage: Int) = (-1, -1)
     private var offRouteCount = 0
+    /// Distancia a la ruta en la lectura anterior: si crece lectura tras lectura, el conductor se está alejando.
+    private var lastOffRoute: CLLocationDistance = 0
     private var distanceSinceReward: CLLocationDistance = 0
     private var rewardCount = 0
     private var bannerTask: Task<Void, Never>?
@@ -106,7 +108,8 @@ final class NavigationEngine: NSObject, ObservableObject {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         manager.activityType = .automotiveNavigation
-        manager.distanceFilter = 5
+        // Sin filtro de distancia: una lectura por segundo a ritmo constante, para animar el vehículo sin saltos.
+        manager.distanceFilter = kCLDistanceFilterNone
         manager.headingFilter = 3
     }
 
@@ -284,6 +287,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         stepIndex = newRoute.steps.firstIndex { !$0.instructions.isEmpty } ?? 0
         announcedStep = (-1, -1)
         offRouteCount = 0
+        lastOffRoute = 0
         arriving = false
         joinedRoute = false
         shareRouteDirty = true
@@ -509,7 +513,8 @@ final class NavigationEngine: NSObject, ObservableObject {
 
         if var current = trip, let previous {
             let moved = newLocation.distance(from: previous)
-            if moved < 200 {
+            // Detenido, el GPS tiembla unos metros: eso no es recorrido.
+            if moved < 200, newLocation.speed > 0.5 || moved > newLocation.horizontalAccuracy {
                 current.distanceMeters += moved
                 current.maxSpeed = max(current.maxSpeed, speed)
                 trip = current
@@ -616,13 +621,18 @@ final class NavigationEngine: NSObject, ObservableObject {
             return
         }
 
-        // Fuera de la ruta: recalcular tras 3 lecturas lejos de la línea.
+        // Fuera de la ruta: se recalcula rápido si el conductor se desvía o se pasa un cruce.
         let offRoute = distanceFromRoute(location, route)
-        let tolerance = max(80, location.horizontalAccuracy * 1.5)
-        if offRoute < 45 { joinedRoute = true }
-        if joinedRoute, offRoute > tolerance {
+        let tolerance = max(45, location.horizontalAccuracy * 1.3)
+        // Pasarse un cruce: ya lejos de la línea y alejándose más en cada lectura, en movimiento.
+        let movingAway = offRoute > 30 && offRoute > lastOffRoute + 3 && speed > 3
+        lastOffRoute = offRoute
+        if offRoute < 35 { joinedRoute = true }
+        if joinedRoute, offRoute > tolerance || movingAway {
             offRouteCount += 1
-            if offRouteCount >= 3, !isCalculating, Date().timeIntervalSince(lastReroute) > 20 {
+            // Muy lejos basta una lectura; si no, dos seguidas (filtra un salto aislado del GPS).
+            let needed = offRoute > 120 ? 1 : 2
+            if offRouteCount >= needed, !isCalculating, Date().timeIntervalSince(lastReroute) > 8 {
                 offRouteCount = 0
                 lastReroute = Date()
                 say(language.t("Recalculando la ruta.", "Recalculating."), .navigation)

@@ -127,7 +127,7 @@ def radio_quadrant(s):
     return img
 
 
-# ---------- Cuadrantes 3 y 4: símbolos de Juegos y Utilidades ----------
+# ---------- Cuadrantes 3 y 4: control de Juegos y timón ----------
 def glyph(kind, s):
     G = int(s * 0.7); f = G / 48.0
     m = Image.new("L", (G, G), 0)
@@ -143,15 +143,13 @@ def glyph(kind, s):
         rr(d, 14.6, 21.5, 3.4, 9, 1.2, 0); rr(d, 11.8, 24.3, 9, 3.4, 1.2, 0)
         ci(d, 31, 23.8, 2.3, 0); ci(d, 35.2, 27.6, 2.3, 0)
     else:
-        sd = Image.new("L", (G, G), 0); d = ImageDraw.Draw(sd)
-        rr(d, 21, 27, 6, 11, 2, 255); rc(d, 22, 24.3, 4, 3, 255)
-        rc(d, 22.4, 11, 3.2, 13.6, 255)
-        d.polygon([(22.4 * f, 11 * f), (25.6 * f, 11 * f), (24 * f, 6.8 * f)], fill=255)
-        sd = sd.rotate(45, resample=Image.BICUBIC, center=(24 * f, 24 * f))
-        wr = Image.new("L", (G, G), 0); d2 = ImageDraw.Draw(wr)
-        rr(d2, 22, 17, 4, 23, 2, 255); ci(d2, 24, 13.5, 6.6, 255); ci(d2, 24, 9.9, 3.9, 0)
-        wr = wr.rotate(-45, resample=Image.BICUBIC, center=(24 * f, 24 * f))
-        m = ImageChops.lighter(sd, wr)
+        # Timón: aro, centro y tres radios (a las 9, a las 3 y a las 6).
+        d = ImageDraw.Draw(m)
+        ci(d, 24, 24, 17.5, 255); ci(d, 24, 24, 13.2, 0)
+        rr(d, 8, 21.6, 32, 4.8, 2.4, 255)           # radios horizontales
+        rr(d, 21.6, 24, 4.8, 16, 2.4, 255)          # radio inferior
+        ci(d, 24, 24.6, 6.2, 255)                   # centro
+        ci(d, 24, 24.6, 2.6, 0)                     # emblema
     white = Image.new("RGBA", (G, G), (255, 255, 255, 255)); white.putalpha(m)
     return white
 
@@ -164,12 +162,12 @@ def symbol_quadrant(kind, color, s):
 
 
 def master(size=1024):
-    """Cuadrícula 2×2 a sangre: mapa | radio / juegos | utilidades."""
+    """Cuadrícula 2×2 a sangre: mapa | radio / juegos | timón."""
     canvas = Image.new("RGBA", (SS, SS))
     canvas.paste(map_quadrant(Q), (0, 0))
     canvas.paste(radio_quadrant(Q), (Q, 0))
     canvas.paste(symbol_quadrant("game", "#FF3B30", Q), (0, Q))
-    canvas.paste(symbol_quadrant("tools", "#FFB300", Q), (Q, Q))
+    canvas.paste(symbol_quadrant("wheel", "#FFB300", Q), (Q, Q))
     return canvas.convert("RGB").resize((size, size), Image.LANCZOS)
 
 

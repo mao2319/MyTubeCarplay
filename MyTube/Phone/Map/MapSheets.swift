@@ -894,7 +894,7 @@ struct MapMoreSheet: View {
     @ObservedObject private var cloud = LetsGoCloud.shared
     @Environment(\.dismiss) private var dismiss
 
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 12)]
+    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
         ScrollView {
@@ -916,7 +916,6 @@ struct MapMoreSheet: View {
                     Toggle("Tráfico en vivo", isOn: $store.showTraffic)
                 }
                 LazyVGrid(columns: columns, spacing: 12) {
-                    Button { switchTo(.chat) } label: { tile("Mensaje", "text.bubble.fill", Color(hex: "#5E5CE6")) }
                     Button { switchTo(.history) } label: { tile("Mis reportes", "clock.arrow.circlepath", Color(hex: "#FF9F0A")) }
                     Button { switchTo(.settings) } label: { tile("Ajustes", "gearshape.fill", Color(hex: "#5B6475")) }
                 }
