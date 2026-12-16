@@ -166,8 +166,8 @@ def master(size=1024):
     canvas = Image.new("RGBA", (SS, SS))
     canvas.paste(map_quadrant(Q), (0, 0))
     canvas.paste(radio_quadrant(Q), (Q, 0))
-    canvas.paste(symbol_quadrant("game", "#FF3B30", Q), (0, Q))
-    canvas.paste(symbol_quadrant("wheel", "#FFB300", Q), (Q, Q))
+    canvas.paste(symbol_quadrant("game", "#FF2D55", Q), (0, Q))
+    canvas.paste(symbol_quadrant("wheel", "#AF52DE", Q), (Q, Q))
     return canvas.convert("RGB").resize((size, size), Image.LANCZOS)
 
 

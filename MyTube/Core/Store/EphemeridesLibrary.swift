@@ -61,15 +61,21 @@ enum EphemeridesLibrary {
         }
     }
 
-    /// Las efemérides de una fecha (hoy por defecto), más recientes/ordenadas por año.
+    /// Las efemérides de una fecha (hoy por defecto): primero las del portal (o la semilla) y luego los hechos
+    /// históricos del día de Wikipedia, para que ningún día quede vacío.
+    @MainActor
     static func items(on date: Date = Date(), config: LetsGoConfig) -> [Ephemeris] {
         let cal = Calendar.current
         let m = cal.component(.month, from: date), d = cal.component(.day, from: date)
-        return all(from: config).filter { $0.month == m && $0.day == d }
+        let own = all(from: config).filter { $0.month == m && $0.day == d }
             .sorted { ($0.year ?? 0) < ($1.year ?? 0) }
+        let known = Set(own.map { GameText.normalize($0.title) })
+        let history = OnThisDayFeed.shared.cached(month: m, day: d).filter { !known.contains(GameText.normalize($0.title)) }
+        return own + history
     }
 
     /// Texto largo del día ("Hoy, 9 de diciembre: …") para leer en voz alta.
+    @MainActor
     static func spokenSummary(on date: Date = Date(), config: LetsGoConfig, lang: GameLanguage) -> String {
         let items = items(on: date, config: config)
         let dateText = date.formatted(.dateTime.day().month(.wide).locale(lang.locale))
@@ -81,5 +87,84 @@ enum EphemeridesLibrary {
             return item.title
         }.joined(separator: ". ")
         return lang.t("Un día como hoy, \(dateText): \(list).", "On this day, \(dateText): \(list).")
+    }
+}
+
+/// Hechos del día de Wikipedia («Un día como hoy», contenido libre CC BY-SA) en el idioma de la app.
+/// Se guardan por fecha para que el día funcione sin conexión una vez cargado.
+@MainActor
+final class OnThisDayFeed: ObservableObject {
+    static let shared = OnThisDayFeed()
+    @Published private(set) var items: [String: [Ephemeris]] = [:]
+    @Published private(set) var failed = false
+
+    private struct Payload: Decodable {
+        struct Event: Decodable { let text: String?; let year: Int? }
+        let selected: [Event]?
+        let events: [Event]?
+    }
+    private struct Cached: Codable { let year: Int?; let title: String }
+
+    private static func key(_ lang: GameLanguage, _ m: Int, _ d: Int) -> String { "\(lang == .es ? "es" : "en")-\(m)-\(d)" }
+
+    func cached(month: Int, day: Int) -> [Ephemeris] {
+        let key = Self.key(.current, month, day)
+        if let found = items[key] { return found }
+        if let data = try? Data(contentsOf: Self.file(key)),
+           let saved = try? JSONDecoder().decode([Cached].self, from: data) {
+            let list = saved.map { Ephemeris(month: month, day: day, year: $0.year, title: $0.title, kind: .evento, country: nil) }
+            items[key] = list
+            return list
+        }
+        return []
+    }
+
+    /// Descarga los hechos del día (si no están ya guardados).
+    func load(on date: Date = Date()) async {
+        let cal = Calendar.current
+        let m = cal.component(.month, from: date), d = cal.component(.day, from: date)
+        let lang = GameLanguage.current
+        let key = Self.key(lang, m, d)
+        guard cached(month: m, day: d).isEmpty else { return }
+        let code = lang == .es ? "es" : "en"
+        let path = String(format: "%02d/%02d", m, d)
+        var events: [Payload.Event] = []
+        for kind in ["selected", "events"] where events.count < 4 {
+            guard let url = URL(string: "https://\(code).wikipedia.org/api/rest_v1/feed/onthisday/\(kind)/\(path)") else { continue }
+            var request = URLRequest(url: url, timeoutInterval: 12)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let payload = try? JSONDecoder().decode(Payload.self, from: data) else { continue }
+            let found = (kind == "selected" ? payload.selected : payload.events) ?? []
+            // De «events» (cientos) se toman los más recientes.
+            events += kind == "selected" ? found : Array(found.sorted { ($0.year ?? 0) > ($1.year ?? 0) }.prefix(8))
+        }
+        failed = events.isEmpty
+        guard !events.isEmpty else { return }
+        var seen = Set<String>()
+        let list: [Cached] = events.compactMap { event in
+            guard let raw = event.text else { return nil }
+            let title = Self.clean(raw)
+            guard !title.isEmpty, seen.insert(title).inserted else { return nil }
+            return Cached(year: event.year, title: title)
+        }
+        .sorted { ($0.year ?? 0) > ($1.year ?? 0) }
+        .prefix(12)
+        .map { $0 }
+        if let data = try? JSONEncoder().encode(list) { try? data.write(to: Self.file(key), options: .atomic) }
+        items[key] = list.map { Ephemeris(month: m, day: d, year: $0.year, title: $0.title, kind: .evento, country: nil) }
+    }
+
+    /// Quita «(en la imagen)», «(pictured)» y espacios de más.
+    static func clean(_ text: String) -> String {
+        var out = text.replacingOccurrences(of: #"\s*\((?:[^()]*(?:imagen|foto|pictured|fotografía)[^()]*)\)"#,
+                                            with: "", options: [.regularExpression, .caseInsensitive])
+        out = out.replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
+        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func file(_ key: String) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("onthisday-\(key).json")
     }
 }

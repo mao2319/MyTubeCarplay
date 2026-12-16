@@ -329,6 +329,10 @@ final class MapAssistant: ObservableObject {
             engine.say(WalkieTalkieStore.shared.talkHandsFree(message: message.isEmpty ? nil : message), .requested)
             return
         }
+        if let reply = await AlarmAssistant.respond(to: answer, lang) {
+            engine.say(reply)
+            return
+        }
         if let reply = ExpenseAssistant.respond(to: answer, lang) {
             engine.say(reply)
             return

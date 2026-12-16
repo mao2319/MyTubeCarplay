@@ -261,6 +261,10 @@ final class RadioRoomsStore: ObservableObject {
         let me = LetsGoCloud.shared.userId
         let lang = GameLanguage.current
         let here = NavigationEngine.shared.location
+        // Quien ya no pide ayuda se olvida: si vuelve a activar un SOS se anuncia de nuevo.
+        for member in list where !member.needsHelp {
+            announcedHelp = announcedHelp.filter { !$0.hasPrefix("\(member.driverId)-") }
+        }
         for member in list where member.needsHelp && member.driverId != me {
             let key = "\(member.driverId)-\(member.helpPin?.uuidString ?? "sos")"
             guard announcedHelp.insert(key).inserted, let what = member.helpText else { continue }

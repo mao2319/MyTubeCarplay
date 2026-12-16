@@ -1,3 +1,4 @@
+import AVFAudio
 import Combine
 import CoreLocation
 import SwiftUI
@@ -125,6 +126,7 @@ final class WalkieTalkieStore: ObservableObject {
         if !chatOpen, !chat.isEmpty {
             unreadChat += fresh.filter { !known.contains($0.id) && $0.author_id != myId }.count
         }
+        for message in fresh where !known.contains(message.id) { announceSOSIfNeeded(message) }
         chat = fresh
     }
 
@@ -143,6 +145,42 @@ final class WalkieTalkieStore: ObservableObject {
 
     func markChatRead() { unreadChat = 0 }
 
+    // MARK: - SOS en las salas
+
+    /// Mensajes de SOS ya anunciados (no se repiten al recargar).
+    private var announcedSOS: Set<UUID> = []
+    static let sosPrefix = "🆘"
+    static let sosEndedPrefix = "✅"
+
+    /// Publica mi SOS (o que ya estoy bien) en el chat de la sala abierta, la pública de mi ciudad y mis salas privadas.
+    func broadcastSOS(on: Bool, message: String?) async {
+        let note = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let body = on
+            ? Self.sosPrefix + " " + String(localized: "SOS: necesito ayuda.") + (note.isEmpty ? "" : " " + note) + " " + String(localized: "Mírame en el mapa.")
+            : Self.sosEndedPrefix + " " + String(localized: "Cancelé el SOS: ya estoy bien. Gracias.")
+        var channels = [chatChannel]
+        let here = NavigationEngine.shared.location?.coordinate
+        let homeCity = here.flatMap { RadioCity.containing($0) } ?? city
+        channels.append("city-\(homeCity.id)")
+        channels += RadioRoomsStore.shared.rooms.filter { $0.expiresAt > Date() }.map { "room-\($0.id.uuidString.lowercased())" }
+        var seen = Set<String>()
+        for channel in channels where seen.insert(channel).inserted {
+            if channel == chatChannel {
+                try? await sendChat(String(body.prefix(280)))   // también llega al instante por la radio
+            } else {
+                _ = try? await LetsGoCloud.shared.sendChannelMessage(channel, body: String(body.prefix(280)))
+            }
+        }
+    }
+
+    /// SOS de otro conductor en el chat: alerta de voz (una sola vez por mensaje, y solo si es reciente).
+    private func announceSOSIfNeeded(_ message: LetsGoCloud.ChannelMessage) {
+        guard message.author_id != myId, message.body.hasPrefix(Self.sosPrefix),
+              Date().timeIntervalSince(message.created_at) < 15 * 60, announcedSOS.insert(message.id).inserted else { return }
+        let text = message.body.dropFirst(Self.sosPrefix.count).trimmingCharacters(in: .whitespaces)
+        NavigationEngine.shared.say(String(localized: "Alerta SOS en \(channelName). \(message.author_name): \(text)"), .alert)
+    }
+
     func reportChat(_ message: LetsGoCloud.ChannelMessage) async {
         chat.removeAll { $0.id == message.id }
         try? await LetsGoCloud.shared.flagChannelMessage(message.id)
@@ -160,6 +198,10 @@ final class WalkieTalkieStore: ObservableObject {
             chat.append(message)
         }
         if !chatOpen { unreadChat += 1 }
+        if let message = chat.last, message.id == messageId, body.hasPrefix(Self.sosPrefix) {
+            announceSOSIfNeeded(message)
+            return
+        }
         // En el carro se escucha: «Carlos en la sala: voy llegando».
         if notifyReports {
             NavigationEngine.shared.say(String(localized: "\(alias) en \(channelName): \(body)"), .social)
@@ -260,6 +302,9 @@ final class WalkieTalkieStore: ObservableObject {
             return false
         }
         guard channelKey == target else { return true }
+        // Escuchar desde ya (y hablar sin demora): ver RadioVoiceService.prepareAudio.
+        _ = await RadioVoiceService.prepareAudio()
+        micDenied = AVAudioApplication.shared.recordPermission == .denied
         isDemo = false
         if let userId = LetsGoCloud.shared.userId { myId = userId }
         reports = []
@@ -293,7 +338,10 @@ final class WalkieTalkieStore: ObservableObject {
         let old = voice
         voice = nil
         old?.onEvent = nil
-        Task { await old?.disconnect() }
+        Task {
+            await old?.disconnect()
+            await RadioVoiceService.releaseAudio()
+        }
         speakerId = nil
         drivers = []
         reports = []

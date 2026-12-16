@@ -344,8 +344,11 @@ final class LetsGoCloud: ObservableObject {
         if let plate, !plate.isEmpty { args["p_plate"] = plate }
         let body = try? JSONSerialization.data(withJSONObject: args)
         _ = try? await rest("rest/v1/rpc/letsgo_sos_set", method: "POST", body: body, prefer: "return=minimal")
+        let changed = sosActive != on
         sosActive = on
         lastPublished = nil // forzar que la próxima posición se publique ya
+        // Las salas de la Radio (la pública de mi ciudad y mis salas privadas) se enteran al instante.
+        if changed { Task { await WalkieTalkieStore.shared.broadcastSOS(on: on, message: message) } }
         // Con el SOS activo la ubicación sigue en segundo plano, para que la comunidad lo vea moverse.
         NavigationEngine.shared.refreshBackgroundMode()
     }

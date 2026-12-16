@@ -134,6 +134,7 @@ struct UtilityIcon: View {
         case .weather: weatherIcon
         case .compass: compass
         case .expenses: expenses
+        case .alarm: alarm
         case .stopwatch: stopwatch
         case .reminders: reminders
         case .worldClock: worldClock
@@ -159,6 +160,16 @@ struct UtilityIcon: View {
                     .rotationEffect(.degrees(Double(i) / 12 * 360))
             }
             Image(systemName: "sparkles").font(.system(size: size * 0.22, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+        }
+    }
+
+    /// Despertador: esfera negra con campana naranja, como el Reloj de Apple.
+    private var alarm: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#2C2C2E"), Color(hex: "#0A0A0B")], startPoint: .top, endPoint: .bottom)
+            Image(systemName: "alarm.fill")
+                .font(.system(size: size * 0.46, weight: .bold))
+                .foregroundStyle(LinearGradient(colors: [Color(hex: "#FFB340"), Color(hex: "#FF8A00")], startPoint: .top, endPoint: .bottom))
         }
     }
 
@@ -349,6 +360,7 @@ struct UtilityScreen: View {
         case .weather: WeatherScreen()
         case .compass: CompassView()
         case .expenses: ExpensesView()
+        case .alarm: AlarmsView()
         case .stopwatch: StopwatchView()
         case .reminders: RemindersView()
         case .worldClock: WorldClockView()

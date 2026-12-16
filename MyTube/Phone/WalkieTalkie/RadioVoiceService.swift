@@ -1,3 +1,4 @@
+import AVFAudio
 import Foundation
 import LiveKit
 
@@ -43,6 +44,27 @@ final class RadioVoiceService: NSObject, RoomDelegate, @unchecked Sendable {
 
     func disconnect() async {
         await room.disconnect()
+    }
+
+    /// Deja el audio listo para la radio: el motor arranca ya en «reproducir y grabar» con el micrófono en silencio.
+    /// Sin esto la sesión empieza en `.playback` y, cuando alguien habla, el cambio de categoría a mitad de la
+    /// llamada desarma el procesamiento de voz de iOS: no se oía a nadie hasta abrir el propio micrófono.
+    /// Devuelve false si no hay permiso de micrófono (se puede escuchar, pero no hablar).
+    static func prepareAudio() async -> Bool {
+        guard await AVAudioApplication.requestRecordPermission() else { return false }
+        AudioSessionManager.radioHoldsSession = true
+        do {
+            try await AudioManager.shared.setRecordingAlwaysPreparedMode(true)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    static func releaseAudio() async {
+        try? await AudioManager.shared.setRecordingAlwaysPreparedMode(false)
+        AudioSessionManager.radioHoldsSession = false
+        AudioSessionManager.configure()
     }
 
     /// Micrófono abierto solo mientras se mantiene presionado el botón.

@@ -1,14 +1,20 @@
 import SwiftUI
 import AVFoundation
+import UserNotifications
 
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// Orientaciones permitidas en el iPhone. El inicio va en vertical; el reproductor gira libremente.
     static var orientationLock: UIInterfaceOrientationMask = .portrait
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         AudioSessionManager.configure()
+        UNUserNotificationCenter.current().delegate = self
         Task { @MainActor in
+            // Las alarmas se vuelven a programar (por si iOS borró avisos pendientes o cambió el idioma).
+            if !AlarmStore.shared.alarms.isEmpty { await AlarmStore.shared.reschedule() }
+            // «Un día como hoy» listo para el inicio y CarPlay.
+            await OnThisDayFeed.shared.load()
             _ = PurchaseStore.shared
             await KnowledgeSync.shared.syncIfNeeded()
             await RemoteConfigStore.shared.sync()
@@ -29,6 +35,29 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         AppDelegate.orientationLock
+    }
+
+    // MARK: - Notificaciones
+
+    /// Con la app abierta las notificaciones también se ven y suenan (alarmas, ayuda, salas…).
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    /// Alarma: «Posponer» la repite en 9 minutos; «Detener» o tocarla quita las repeticiones de ese minuto.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let content = response.notification.request.content
+        guard content.categoryIdentifier == AlarmStore.category else { completionHandler(); return }
+        let alarmId = content.userInfo["alarm"] as? String ?? ""
+        let label = content.userInfo["label"] as? String ?? ""
+        let action = response.actionIdentifier
+        Task { @MainActor in
+            await AlarmStore.shared.stopRepeats(of: alarmId)
+            if action == AlarmStore.snoozeAction { await AlarmStore.shared.snooze(label: label) }
+            completionHandler()
+        }
     }
 }
 
@@ -131,8 +160,12 @@ enum OrientationController {
 enum AudioSessionManager {
     /// Suena una app web minimizada: la voz se mezcla con ella en vez de detenerla.
     nonisolated(unsafe) static var mixesWithWeb = false
+    /// La radio está conectada: su motor de voz maneja la sesión («reproducir y grabar»). Volver a `.playback`
+    /// desde un anuncio, un juego o una nota de voz la dejaría sin escuchar a nadie.
+    nonisolated(unsafe) static var radioHoldsSession = false
 
     static func configure() {
+        guard !radioHoldsSession else { return }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, options: mixesWithWeb ? [.mixWithOthers] : [])
     }

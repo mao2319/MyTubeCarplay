@@ -33,7 +33,9 @@ final class DaySpeaker: ObservableObject {
 struct OnThisDayView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var remote = RemoteConfigStore.shared
+    @ObservedObject private var feed = OnThisDayFeed.shared
     @StateObject private var speaker = DaySpeaker()
+    @State private var loading = true
 
     private var items: [Ephemeris] { EphemeridesLibrary.items(config: remote.config) }
     private var dateText: String {
@@ -46,16 +48,21 @@ struct OnThisDayView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     header
-                    if items.isEmpty {
+                    if items.isEmpty && loading {
+                        ProgressView("Buscando qué pasó un día como hoy…").padding(.top, 40)
+                    } else if items.isEmpty {
                         ContentUnavailableView("Sin efemérides para hoy",
                                                systemImage: "calendar.badge.exclamationmark",
-                                               description: Text("Se administran desde el portal."))
+                                               description: Text("Revisa tu conexión a internet e inténtalo otra vez."))
                             .padding(.top, 40)
                     } else {
                         LazyVStack(spacing: 12) {
                             ForEach(items) { item in EphemerisRow(item: item) }
                         }
                         .padding(.horizontal, 18)
+                    }
+                    if items.contains(where: { $0.kind == .evento }) {
+                        Text("Hechos históricos: Wikipedia (CC BY-SA).").font(.caption2).foregroundStyle(.secondary)
                     }
                     Text("También por voz: «Lets Go, ¿qué pasó un día como hoy?».")
                         .font(.footnote).foregroundStyle(.secondary).padding(.bottom, 28)
@@ -71,6 +78,10 @@ struct OnThisDayView: View {
             .accessibilityLabel(Text("Cerrar"))
         }
         .onAppear { HomeAssistant.shared.suspend() }
+        .task {
+            await feed.load()
+            loading = false
+        }
         .onDisappear { speaker.stop(); HomeAssistant.shared.resume() }
     }
 
@@ -127,6 +138,7 @@ struct EphemerisRow: View {
 
 struct OnThisDayCard: View {
     @ObservedObject private var remote = RemoteConfigStore.shared
+    @ObservedObject private var feed = OnThisDayFeed.shared
     private var count: Int { EphemeridesLibrary.items(config: remote.config).count }
 
     var body: some View {

@@ -26,6 +26,7 @@ final class VoiceEngine: NSObject, ObservableObject {
     private var tapInstalled = false
     private var silenceTimer: Task<Void, Never>?
     private var timeoutTimer: Task<Void, Never>?
+    private var retryTimer: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -42,6 +43,8 @@ final class VoiceEngine: NSObject, ObservableObject {
         let micGranted = await AVAudioApplication.requestRecordPermission()
         speechAvailable = speechStatus == .authorized && micGranted && (recognizer?.isAvailable ?? false)
 
+        // Con la radio conectada la sesión ya está en «reproducir y grabar»: cambiarla cortaría la radio.
+        guard !AudioSessionManager.radioHoldsSession else { return }
         let session = AVAudioSession.sharedInstance()
         var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
         if mixing { options.insert(.mixWithOthers) }
@@ -82,7 +85,17 @@ final class VoiceEngine: NSObject, ObservableObject {
         activity = useMicrophone ? .listening : .idle
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
             listenContinuation = continuation
-            if speechAvailable && useMicrophone { startRecognition() }
+            if speechAvailable && useMicrophone, !startRecognition() {
+                // El micrófono aún lo tiene otro (el asistente que abrió esta pantalla, un anuncio…):
+                // se reintenta enseguida en vez de esperar todo el tiempo de escucha sin oír nada.
+                retryTimer = Task { [weak self] in
+                    for _ in 0..<15 {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        guard let self, !Task.isCancelled, self.listenContinuation != nil else { return }
+                        if self.startRecognition() { return }
+                    }
+                }
+            }
             timeoutTimer = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(timeout))
                 guard !Task.isCancelled else { return }
@@ -106,8 +119,10 @@ final class VoiceEngine: NSObject, ObservableObject {
         AudioSessionManager.configure()
     }
 
-    private func startRecognition() {
-        guard let recognizer, recognizer.isAvailable else { return }
+    /// Devuelve false si el micrófono no pudo arrancar (se puede reintentar).
+    @discardableResult
+    private func startRecognition() -> Bool {
+        guard let recognizer, recognizer.isAvailable else { return false }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .search
@@ -117,7 +132,7 @@ final class VoiceEngine: NSObject, ObservableObject {
 
         let input = audioEngine.inputNode
         let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { return }
+        guard format.sampleRate > 0, format.channelCount > 0 else { self.request = nil; return false }
         Self.installTap(on: input, format: format, request: request) { [weak self] value in
             Task { @MainActor in self?.level = value }
         }
@@ -126,11 +141,15 @@ final class VoiceEngine: NSObject, ObservableObject {
         do {
             try audioEngine.start()
         } catch {
-            return
+            input.removeTap(onBus: 0)
+            tapInstalled = false
+            self.request = nil
+            return false
         }
         task = Self.recognize(with: recognizer, request: request) { [weak self] text, isFinal in
             Task { @MainActor in self?.handle(text: text, isFinal: isFinal) }
         }
+        return true
     }
 
     private func handle(text: String?, isFinal: Bool) {
@@ -156,6 +175,7 @@ final class VoiceEngine: NSObject, ObservableObject {
     private func stopListening(result: String?) {
         silenceTimer?.cancel(); silenceTimer = nil
         timeoutTimer?.cancel(); timeoutTimer = nil
+        retryTimer?.cancel(); retryTimer = nil
         if audioEngine.isRunning { audioEngine.stop() }
         if tapInstalled {
             audioEngine.inputNode.removeTap(onBus: 0)

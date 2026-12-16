@@ -334,6 +334,10 @@ final class HomeAssistant: ObservableObject {
     func handle(_ answer: String) async {
         heard = answer
         showCard()
+        if let reply = await AlarmAssistant.respond(to: answer, lang) {
+            await say(reply)
+            return
+        }
         if let reply = ExpenseAssistant.respond(to: answer, lang) {
             await say(reply)
             return

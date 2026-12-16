@@ -1184,3 +1184,22 @@
 "Chat de la sala" = "Room chat";
 "%lld sin leer" = "%lld unread";
 "%@ en %@: %@" = "%1$@ in %2$@: %3$@";
+
+/* Alarma, SOS en salas y Un día como hoy */
+"Alarma" = "Alarm";
+"Las alarmas no pueden sonar: activa las notificaciones de la app en Ajustes." = "Alarms can't ring: turn on the app's notifications in Settings.";
+"Sin alarmas" = "No alarms";
+"Toca + o di «pon una alarma a las 6 y media»." = "Tap + or say “set an alarm for 6:30”.";
+"Suena con notificación, aunque la app esté cerrada. Con el iPhone en silencio, solo vibra." = "Rings with a notification, even when the app is closed. With the iPhone on silent, it only vibrates.";
+"«Despiértame a las 5 de la mañana entre semana»" = "“Wake me up at 5 am on weekdays”";
+"Nueva alarma" = "New alarm";
+"Eliminar alarma" = "Delete alarm";
+"Editar alarma" = "Edit alarm";
+"Revisa tu conexión a internet e inténtalo otra vez." = "Check your internet connection and try again.";
+"Hechos históricos: Wikipedia (CC BY-SA)." = "Historical facts: Wikipedia (CC BY-SA).";
+"Buscando qué pasó un día como hoy…" = "Looking up what happened on this day…";
+"SOS: necesito ayuda." = "SOS: I need help.";
+"Mírame en el mapa." = "See me on the map.";
+"Cancelé el SOS: ya estoy bien. Gracias." = "I canceled the SOS: I'm okay now. Thanks.";
+"Alerta SOS en %@. %@: %@" = "SOS alert in %1$@. %2$@: %3$@";
+"Espejo" = "Mirror";

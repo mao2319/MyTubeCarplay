@@ -69,6 +69,8 @@ struct ReportSheet: View {
     @State private var kind: IncidentKind?
     @State private var writing = false
     @State private var sending = false
+    /// «Ayuda en la vía» abre la solicitud completa: qué pasó y qué servicio (grúa, ambulancia, policía, talleres).
+    @State private var askingHelp = false
 
     /// Tres columnas fijas: caben todos los tipos, el mensaje de texto y el reporte de voz sin desplazarse.
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
@@ -77,6 +79,16 @@ struct ReportSheet: View {
         if writing {
             ChatSheet(show: show)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Atrás") { withAnimation { writing = false } } } }
+        } else if askingHelp {
+            Group {
+                // Ya hay una solicitud activa: se sigue esa (proveedor asignado, chat) en vez de crear otra.
+                if let mine = LetsGoCloud.shared.myHelp {
+                    HelpChatSheet(pin: mine, recorder: recorder, show: show)
+                } else {
+                    HelpRequestSheet(show: show)
+                }
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Atrás") { withAnimation { askingHelp = false } } } }
         } else {
             incidents
         }
@@ -89,7 +101,11 @@ struct ReportSheet: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(IncidentKind.allCases.filter { $0 != .help && $0 != .trafficLight }) { item in
-                        Button { withAnimation(.snappy) { kind = item } } label: { IncidentTile(kind: item) }
+                        Button {
+                            withAnimation(.snappy) {
+                                if item == .roadside { askingHelp = true } else { kind = item }
+                            }
+                        } label: { IncidentTile(kind: item) }
                             .buttonStyle(PressableStyle())
                     }
                     Button { withAnimation(.snappy) { writing = true } } label: {
