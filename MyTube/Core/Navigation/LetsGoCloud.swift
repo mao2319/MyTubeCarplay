@@ -409,7 +409,7 @@ final class LetsGoCloud: ObservableObject {
             content.body = lang.t("\(pin.authorName) necesita ayuda \(distance).", "\(pin.authorName) needs help \(distance).")
             content.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "service-\(pin.id.uuidString)",
-                                                                         content: content, trigger: nil))
+                                                                         content: content, trigger: nil), withCompletionHandler: nil)
         }
     }
 
@@ -640,7 +640,7 @@ final class LetsGoCloud: ObservableObject {
             content.body = assigned.name + plate
             content.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "provider-\(help.id.uuidString)",
-                                                                         content: content, trigger: nil))
+                                                                         content: content, trigger: nil), withCompletionHandler: nil)
         }
         myHelpProvider = assigned
     }

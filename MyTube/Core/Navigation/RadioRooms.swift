@@ -275,7 +275,7 @@ final class RadioRoomsStore: ObservableObject {
             content.title = lang.t("\(member.name) pidió ayuda", "\(member.name) needs help")
             content.body = lang.t("Sala \(room.name): \(what)\(distance).", "\(room.name) room: \(what)\(distance).")
             content.sound = .default
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "room-help-\(key)", content: content, trigger: nil))
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "room-help-\(key)", content: content, trigger: nil), withCompletionHandler: nil)
         }
     }
 
@@ -299,7 +299,7 @@ final class RadioRoomsStore: ObservableObject {
                              "It expires in \(days) day(s). Ask the room admin to renew it.")
                 let trigger = UNCalendarNotificationTrigger(
                     dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire), repeats: false)
-                center.add(UNNotificationRequest(identifier: "room-expiry-\(room.id)-\(days)", content: content, trigger: trigger))
+                center.add(UNNotificationRequest(identifier: "room-expiry-\(room.id)-\(days)", content: content, trigger: trigger), withCompletionHandler: nil)
             }
         }
     }
