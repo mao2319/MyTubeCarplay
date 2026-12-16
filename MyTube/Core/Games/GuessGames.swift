@@ -160,12 +160,44 @@ struct SongGuessGame: VoiceGame {
 /// 2. iTunes Lookup API para obtener el `previewUrl` (30 s, AAC) de cada canción.
 /// Spotify dejó de entregar `preview_url` a apps nuevas en nov. 2024, por eso se usa Apple.
 enum MusicPreviewClient {
-    struct Song: Hashable, Sendable {
+    struct Song: Hashable, Sendable, Codable {
         let id: Int
         let title: String
         let artist: String
         let previewURL: URL
         var appleMusicURL: URL? = nil
+    }
+
+    /// Descarga con límite de espera corto: el ranking de Apple a veces tarda más de 20 s o responde 504,
+    /// y sin límite el juego se quedaba en «Cargando canciones…» más de un minuto.
+    private static func fetch(_ url: URL, timeout: TimeInterval) async throws -> Data {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
+            throw URLError(.badServerResponse)
+        }
+        return data
+    }
+
+    // MARK: Última lista que funcionó (si Apple falla, el juego arranca igual)
+
+    private struct CachedSongs: Codable { let date: Date; let songs: [Song] }
+
+    private static func cacheURL(_ country: String) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("top-songs-\(country).json")
+    }
+
+    private static func cached(_ country: String) -> [Song]? {
+        guard let data = try? Data(contentsOf: cacheURL(country)),
+              let saved = try? JSONDecoder().decode(CachedSongs.self, from: data),
+              Date().timeIntervalSince(saved.date) < 14 * 86_400 else { return nil }
+        return saved.songs
+    }
+
+    private static func saveCache(_ songs: [Song], _ country: String) {
+        guard let data = try? JSONEncoder().encode(CachedSongs(date: Date(), songs: songs)) else { return }
+        try? data.write(to: cacheURL(country), options: .atomic)
     }
 
     private struct Feed: Decodable {
@@ -186,37 +218,41 @@ enum MusicPreviewClient {
         let results: [Item]
     }
 
+    /// Las más escuchadas del país. Si Apple falla o tarda, usa la última lista que funcionó (hasta 14 días).
     static func topSongs(country: String, limit: Int = 50) async throws -> [Song] {
         let cc = country.lowercased()
-        var ids: [String] = []
-        for host in ["rss.marketingtools.apple.com", "rss.applemarketingtools.com"] {
-            guard let url = URL(string: "https://\(host)/api/v2/\(cc)/music/most-played/\(limit)/songs.json"),
-                  let response = try? await URLSession.shared.data(from: url),
-                  let feed = try? JSONDecoder().decode(Feed.self, from: response.0) else { continue }
-            ids = feed.feed.results.map(\.id)
-            if !ids.isEmpty { break }
+        if let fresh = try? await loadTopSongs(cc, limit: limit), fresh.count >= 4 {
+            saveCache(fresh, cc)
+            return fresh
         }
+        if let saved = cached(cc), saved.count >= 4 { return saved }
+        throw URLError(.cannotLoadFromNetwork)
+    }
 
-        var components: URLComponents
-        if ids.isEmpty {
-            components = URLComponents(string: "https://itunes.apple.com/search")!
-            components.queryItems = [
-                URLQueryItem(name: "term", value: "top hits"),
-                URLQueryItem(name: "media", value: "music"),
-                URLQueryItem(name: "entity", value: "song"),
-                URLQueryItem(name: "limit", value: "\(limit)"),
-                URLQueryItem(name: "country", value: cc),
-            ]
-        } else {
-            components = URLComponents(string: "https://itunes.apple.com/lookup")!
-            components.queryItems = [
+    private static func loadTopSongs(_ cc: String, limit: Int) async throws -> [Song] {
+        // 1. Ranking del país (un solo intento: el dominio viejo redirige al mismo servidor).
+        if let url = URL(string: "https://rss.marketingtools.apple.com/api/v2/\(cc)/music/most-played/\(limit)/songs.json"),
+           let data = try? await fetch(url, timeout: 8),
+           let ids = (try? JSONDecoder().decode(Feed.self, from: data))?.feed.results.map(\.id), !ids.isEmpty {
+            var lookup = URLComponents(string: "https://itunes.apple.com/lookup")!
+            lookup.queryItems = [
                 URLQueryItem(name: "id", value: ids.joined(separator: ",")),
                 URLQueryItem(name: "country", value: cc),
                 URLQueryItem(name: "entity", value: "song"),
             ]
+            let songs = parse(try await fetch(lookup.url!, timeout: 10))
+            if songs.count >= 4 { return songs }
         }
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
-        return parse(data)
+        // 2. Respaldo: éxitos del catálogo.
+        var search = URLComponents(string: "https://itunes.apple.com/search")!
+        search.queryItems = [
+            URLQueryItem(name: "term", value: "top hits"),
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+            URLQueryItem(name: "country", value: cc),
+        ]
+        return parse(try await fetch(search.url!, timeout: 10))
     }
 
     /// Búsqueda en el catálogo de Apple Music (para el karaoke).
@@ -229,8 +265,7 @@ enum MusicPreviewClient {
             URLQueryItem(name: "limit", value: "\(limit)"),
             URLQueryItem(name: "country", value: country.lowercased()),
         ]
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
-        return parse(data)
+        return parse(try await fetch(components.url!, timeout: 10))
     }
 
     static func parse(_ data: Data) -> [Song] {
