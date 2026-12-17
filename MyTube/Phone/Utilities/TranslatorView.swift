@@ -384,28 +384,42 @@ private struct TranslateModifier: ViewModifier {
 struct VoiceWaves: View {
     let level: () -> Float
     let active: Bool
-    private let bars = 25
+    private static let bars = 25
+    private static let gradient = LinearGradient(colors: [Color(hex: "#0A84FF"), Color(hex: "#5E5CE6"), Color(hex: "#FF2D55")],
+                                                 startPoint: .leading, endPoint: .trailing)
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !active)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let voice = Double(min(1, level() * 14))
+            let time: Double = context.date.timeIntervalSinceReferenceDate
+            let voice: Double = Double(min(Float(1), level() * 14))
             HStack(spacing: 4) {
-                ForEach(0..<bars, id: \.self) { i in
-                    let center = Double(bars - 1) / 2
-                    // Más altas al centro, como las ondas del asistente.
-                    let bell = exp(-pow((Double(i) - center) / (center * 0.55), 2))
-                    let wave = 0.5 + 0.5 * sin(t * 5.5 + Double(i) * 0.55)
-                    let height = active ? 6 + 52 * bell * (0.18 + 0.82 * voice) * (0.35 + 0.65 * wave) : 4
+                ForEach(0..<Self.bars, id: \.self) { index in
                     Capsule()
-                        .fill(LinearGradient(colors: [Color(hex: "#0A84FF"), Color(hex: "#5E5CE6"), Color(hex: "#FF2D55")],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .frame(width: 4, height: height)
-                        .opacity(active ? 0.55 + 0.45 * bell : 0.25)
+                        .fill(Self.gradient)
+                        .frame(width: 4, height: barHeight(index, time: time, voice: voice))
+                        .opacity(barOpacity(index))
                 }
             }
             .frame(maxWidth: .infinity)
-            .animation(.easeOut(duration: 0.08), value: voice)
         }
+    }
+
+    /// Más altas al centro (campana), con una ola que avanza y crecen con la voz.
+    private func bell(_ index: Int) -> Double {
+        let center: Double = Double(Self.bars - 1) / 2
+        let distance: Double = (Double(index) - center) / (center * 0.55)
+        return exp(-(distance * distance))
+    }
+
+    private func barHeight(_ index: Int, time: Double, voice: Double) -> CGFloat {
+        guard active else { return 4 }
+        let wave: Double = 0.5 + 0.5 * sin(time * 5.5 + Double(index) * 0.55)
+        let loudness: Double = 0.18 + 0.82 * voice
+        let motion: Double = 0.35 + 0.65 * wave
+        return CGFloat(6 + 52 * bell(index) * loudness * motion)
+    }
+
+    private func barOpacity(_ index: Int) -> Double {
+        active ? 0.55 + 0.45 * bell(index) : 0.25
     }
 }
