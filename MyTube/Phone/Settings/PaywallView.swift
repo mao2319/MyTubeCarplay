@@ -50,7 +50,7 @@ struct PaywallView: View {
                 .frame(width: 92, height: 92)
                 .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
-            Text("Lets Go MyCar Premium")
+            Text("Let's Go MyCar Premium")
                 .font(.title.weight(.bold))
             Text("Todo tu auto en una app: videos, radio, karaoke y juegos de voz.")
                 .font(.body)
@@ -66,7 +66,7 @@ struct PaywallView: View {
             benefit("gamecontroller.fill", .purple, "Los 14 juegos de voz", "Genio adivino, Rumbo al billón, Adivina la película y más")
             benefit("music.mic", .pink, "Karaoke", "Cualquier canción del catálogo de Apple Music")
             benefit("slider.vertical.3", .orange, "Ecualizador de 10 bandas", "Ajustes y estilos para tu auto")
-            benefit("waveform", .indigo, "Asistente Lets Go", "Abre apps y juegos con tu voz")
+            benefit("waveform", .indigo, "Asistente Let's Go", "Abre apps y juegos con tu voz")
         }
         .padding(18)
         .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))

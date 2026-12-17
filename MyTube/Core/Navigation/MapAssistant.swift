@@ -20,7 +20,7 @@ struct PlaceResults: Identifiable {
     let addAsStop: Bool
 }
 
-/// Asistente de voz de Lets Go Maps (con el efecto Siri): saluda al abrir el mapa,
+/// Asistente de voz de Let's Go Maps (con el efecto Siri): saluda al abrir el mapa,
 /// entiende destinos, Hogar, favoritos y servicios ("busca un baño"), agrega paradas
 /// y deja elegir resultados con la voz. Solo habla de lugares cuando el conductor lo pide.
 @MainActor
@@ -28,10 +28,10 @@ final class MapAssistant: ObservableObject {
     static let shared = MapAssistant()
 
     let voice = VoiceEngine()
-    /// Motor aparte para esperar "Lets Go" sin encender el brillo de Siri.
+    /// Motor aparte para esperar "Let's Go" sin encender el brillo de Siri.
     let wakeVoice = VoiceEngine()
     @Published private(set) var isActive = false
-    /// Manos libres activo: escuchando la palabra "Lets Go".
+    /// Manos libres activo: escuchando la palabra "Let's Go".
     @Published private(set) var isWaitingForWakeWord = false
     private var wakeTask: Task<Void, Never>?
     @Published private(set) var prompt = ""
@@ -151,7 +151,7 @@ final class MapAssistant: ObservableObject {
         isActive = false
     }
 
-    // MARK: - Manos libres ("Lets Go, …")
+    // MARK: - Manos libres ("Let's Go, …")
 
     func startHandsFree() {
         guard store.handsFree, wakeTask == nil else { return }
@@ -193,7 +193,7 @@ final class MapAssistant: ObservableObject {
         isWaitingForWakeWord = false
     }
 
-    /// "Lets Go, llévame a casa" → "llevame a casa"; "Go" o "Hey Go" solos → "" (pregunta qué necesita).
+    /// "Let's Go, llévame a casa" → "llevame a casa"; "Go" o "Hey Go" solos → "" (pregunta qué necesita).
     /// "Go" suelto solo vale al comienzo, para no activarse a mitad de una conversación.
     static func wakeCommand(_ heard: String) -> String? {
         // Se compara normalizado pero se devuelve el texto original: "19.000" no debe volverse "19 000".

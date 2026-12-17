@@ -87,7 +87,7 @@ final class CarRootViewController: UIViewController {
 
     // MARK: - Juegos
 
-    // MARK: - Lets Go Maps
+    // MARK: - Let's Go Maps
 
     func showMap() {
         stopMap()
@@ -191,7 +191,7 @@ struct CarIdleView: View {
                     .font(.system(size: 56, weight: .semibold))
                     .foregroundStyle(LinearGradient(colors: [Color(hex: "#FF7A45"), Color(hex: "#C2187A")],
                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                Text("Lets Go MyCar")
+                Text("Let's Go MyCar")
                     .font(.largeTitle.weight(.bold))
                     .foregroundStyle(.white)
                 Text("Toca Apps para elegir")

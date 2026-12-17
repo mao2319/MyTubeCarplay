@@ -127,7 +127,7 @@ enum VoiceReportCategory: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Icono 3D: se reutilizan los de los reportes de Lets Go Maps.
+    /// Icono 3D: se reutilizan los de los reportes de Let's Go Maps.
     var imageName: String {
         switch self {
         case .traffic: "sub-traffic-heavy"

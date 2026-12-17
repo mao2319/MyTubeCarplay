@@ -6,7 +6,7 @@ import SwiftUI
 struct PushToTalkButton: View {
     @ObservedObject var radio: WalkieTalkieStore
     var size: CGFloat = 168
-    /// Sin texto debajo (barra de radio en Lets Go Maps).
+    /// Sin texto debajo (barra de radio en Let's Go Maps).
     var compact = false
 
     @State private var holdTask: Task<Void, Never>?

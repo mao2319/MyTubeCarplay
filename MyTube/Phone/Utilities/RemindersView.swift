@@ -59,7 +59,7 @@ final class RemindersStore: ObservableObject {
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
-            content.title = "Lets Go"
+            content.title = "Let's Go"
             content.body = reminder.text
             content.sound = .default
             let interval = max(1, date.timeIntervalSinceNow)

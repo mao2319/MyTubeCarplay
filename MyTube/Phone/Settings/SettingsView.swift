@@ -86,7 +86,7 @@ struct SettingsView: View {
                     Text("Efecto de luz animada, como el de Siri, alrededor del video.")
                 }
 
-                Section("Lets Go Maps") {
+                Section("Let's Go Maps") {
                     NavigationLink { MapSettingsSheet() } label: {
                         SettingsRow(title: "Ajustes del mapa", systemImage: "map.fill", tint: Color(hex: "#1A5CFF"))
                     }
@@ -146,6 +146,9 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Versión", value: Bundle.main.versionString)
+                    NavigationLink { CreditsView() } label: {
+                        SettingsRow(title: "Créditos", systemImage: "person.crop.circle.badge.checkmark", tint: .pink)
+                    }
                     Button {
                         Task {
                             await knowledge.sync()
@@ -172,7 +175,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Acerca de")
                 } footer: {
-                    Text("Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Audiolibros: LibriVox (dominio público). Iconos de servicios: Microsoft Fluent Emoji (MIT). Los juegos se actualizan desde el portal de Lets Go MyCar sin nuevas versiones de la app.")
+                    Text("Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Audiolibros: LibriVox (dominio público). Iconos de servicios: Microsoft Fluent Emoji (MIT). Los juegos se actualizan desde el portal de Let's Go MyCar sin nuevas versiones de la app.")
                 }
             }
             .navigationTitle("Configuración")
@@ -229,7 +232,7 @@ struct SettingsView: View {
                         .background(LinearGradient(colors: [Color(hex: "#FFB340"), Color(hex: "#F23D5C")], startPoint: .topLeading, endPoint: .bottomTrailing),
                                     in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Lets Go MyCar Premium").font(.headline)
+                        Text("Let's Go MyCar Premium").font(.headline)
                         Text(store.statusText).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -271,7 +274,7 @@ struct SettingsView: View {
                 }
             }
             Toggle(isOn: $map.handsFree) {
-                SettingsRow(title: "Escuchar «Go» o «Lets Go»", systemImage: "mic.fill", tint: .red)
+                SettingsRow(title: "Escuchar «Go» o «Let's Go»", systemImage: "mic.fill", tint: .red)
             }
             .onChange(of: map.handsFree) { _, _ in HomeAssistant.shared.handsFreeChanged() }
             VStack(alignment: .leading) {

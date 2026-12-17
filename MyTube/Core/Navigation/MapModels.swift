@@ -4,7 +4,7 @@ import MapKit
 
 // MARK: - Vehículos
 
-/// Vehículos que el conductor puede elegir para su marcador 3D en Lets Go Maps.
+/// Vehículos que el conductor puede elegir para su marcador 3D en Let's Go Maps.
 enum VehicleKind: String, CaseIterable, Identifiable, Codable, Sendable {
     // Autos
     case car, sportsCar, taxi, suv, jeep, pickup, van

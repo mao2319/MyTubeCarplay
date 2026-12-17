@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-/// Contenido de cada hoja de Lets Go Maps.
+/// Contenido de cada hoja de Let's Go Maps.
 struct MapSheetContent: View {
     let sheet: LetsGoMapView.MapSheet
     @ObservedObject var recorder: AudioNoteRecorder
@@ -804,7 +804,7 @@ struct MapSettingsSheet: View {
                 Text("Se usa en los avisos de voz, la velocidad y las distancias del mapa.")
             }
             Section {
-                Toggle("Manos libres: escuchar «Go» o «Lets Go»", isOn: $store.handsFree)
+                Toggle("Manos libres: escuchar «Go» o «Let's Go»", isOn: $store.handsFree)
                     .onChange(of: store.handsFree) { _, on in
                         if on { MapAssistant.shared.startHandsFree() } else { MapAssistant.shared.stopHandsFree() }
                         HomeAssistant.shared.handsFreeChanged()
@@ -812,7 +812,7 @@ struct MapSettingsSheet: View {
             } header: {
                 Text("Asistente")
             } footer: {
-                Text("Di «Go», «Hey Go» o «Lets Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
+                Text("Di «Go», «Hey Go» o «Let's Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Let's Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite.")
             }
             Section {
                 Picker("Voz", selection: $store.voiceMode) {

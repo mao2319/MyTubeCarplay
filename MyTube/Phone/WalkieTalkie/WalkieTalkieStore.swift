@@ -4,7 +4,7 @@ import CoreLocation
 import SwiftUI
 
 /// Sesión única del Radioteléfono. Vive fuera de las pantallas: abrir o cerrar el mapa, la lista de
-/// conductores o Lets Go Maps no la reinicia.
+/// conductores o Let's Go Maps no la reinicia.
 ///
 /// FASE 4: si la radio está configurada en Supabase (función radio-token + LiveKit) la voz es real:
 /// micrófono solo mientras se mantiene el botón, turnos y reportes por el canal de datos de la sala.
@@ -720,10 +720,10 @@ final class WalkieTalkieStore: ObservableObject {
 
     static var reportMinutes: Int { RemoteConfigStore.shared.config.radio.reportMinutes }
 
-    /// La radio real está abierta y conectada (Lets Go Maps muestra su barra y sus reportes).
+    /// La radio real está abierta y conectada (Let's Go Maps muestra su barra y sus reportes).
     var isLive: Bool { started && !isDemo && connection != .offline }
 
-    /// Reportes de voz con lugar, para dibujarlos también en Lets Go Maps (solo los de la sala real).
+    /// Reportes de voz con lugar, para dibujarlos también en Let's Go Maps (solo los de la sala real).
     var mapReports: [VoiceReport] {
         isLive ? visibleReports.filter { $0.coordinate != nil } : []
     }

@@ -55,13 +55,13 @@ targets:
               - UISceneClassName: CPTemplateApplicationScene
                 UISceneConfigurationName: CarPlay
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
-        NSLocationWhenInUseUsageDescription: Lets Go MyCar usa tu ubicación para guiarte en Lets Go Maps, avisarte de lugares y reportes cercanos y mostrar la radio de tu ciudad.
-        NSMotionUsageDescription: Lets Go MyCar detecta si el vehículo está en movimiento para pausar el video por seguridad.
-        NSFaceIDUsageDescription: Face ID protege el módulo de administración de Lets Go MyCar.
-        NSMicrophoneUsageDescription: Lets Go MyCar usa el micrófono para escuchar al asistente («Go» o «Lets Go»), jugar con la voz, grabar notas de voz y hablar en el Radioteléfono mientras mantienes presionado el botón.
-        NSSpeechRecognitionUsageDescription: Lets Go MyCar reconoce tu voz para entender tus órdenes, operaciones y respuestas en los juegos.
-        NSCalendarsFullAccessUsageDescription: Lets Go MyCar muestra tus eventos del día en Calendario. No se envían a ningún servidor.
-        NSCameraUsageDescription: Lets Go MyCar usa la cámara frontal para el Espejo, con luz tipo camerino para que te arregles antes de salir.
+        NSLocationWhenInUseUsageDescription: Let's Go MyCar usa tu ubicación para guiarte en Let's Go Maps, avisarte de lugares y reportes cercanos y mostrar la radio de tu ciudad.
+        NSMotionUsageDescription: Let's Go MyCar detecta si el vehículo está en movimiento para pausar el video por seguridad.
+        NSFaceIDUsageDescription: Face ID protege el módulo de administración de Let's Go MyCar.
+        NSMicrophoneUsageDescription: Let's Go MyCar usa el micrófono para escuchar al asistente («Go» o «Let's Go»), jugar con la voz, grabar notas de voz y hablar en el Radioteléfono mientras mantienes presionado el botón.
+        NSSpeechRecognitionUsageDescription: Let's Go MyCar reconoce tu voz para entender tus órdenes, operaciones y respuestas en los juegos.
+        NSCalendarsFullAccessUsageDescription: Let's Go MyCar muestra tus eventos del día en Calendario. No se envían a ningún servidor.
+        NSCameraUsageDescription: Let's Go MyCar usa la cámara frontal para el Espejo, con luz tipo camerino para que te arregles antes de salir.
         ITSAppUsesNonExemptEncryption: false
         LSApplicationQueriesSchemes: [music]
         KnowledgeBaseURL: https://capitalgames.vercel.app/api/letsgo/knowledge

@@ -13,7 +13,7 @@ struct RouteLeg: Identifiable {
     static let colors = ["#1A3DFF", "#A100E0", "#00808A", "#E0007A", "#5B2BE0", "#7A4A1E", "#0A5C9E", "#3A3A4A"]
 }
 
-/// Motor de Lets Go Maps: GPS (velocidad y rumbo), ruta con instrucciones por voz, recálculo,
+/// Motor de Let's Go Maps: GPS (velocidad y rumbo), ruta con instrucciones por voz, recálculo,
 /// monedas y diamantes en el camino, paradas, peajes y registro de cada viaje.
 @MainActor
 final class NavigationEngine: NSObject, ObservableObject {

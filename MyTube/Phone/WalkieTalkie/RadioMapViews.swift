@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-/// Mapa del Radioteléfono (compacto o expandido). Usa MapKit, el mismo proveedor de Lets Go Maps.
+/// Mapa del Radioteléfono (compacto o expandido). Usa MapKit, el mismo proveedor de Let's Go Maps.
 /// Tres marcadores que no se confunden: mi ubicación (punto azul), conductores que comparten
 /// ubicación (avatar + apodo) y reportes de voz (icono de la categoría, fijo donde se habló).
 struct RadioMap: View {

@@ -72,8 +72,8 @@ struct CelebrationsView: View {
                     .padding(.horizontal, 18)
 
                     Text(tab == .villancico
-                         ? "También por voz: «Lets Go, pon villancicos»."
-                         : "También por voz: «Lets Go, pon Las Mañanitas».")
+                         ? "También por voz: «Let's Go, pon villancicos»."
+                         : "También por voz: «Let's Go, pon Las Mañanitas».")
                         .font(.footnote).foregroundStyle(.secondary)
                         .padding(.bottom, 28)
                 }

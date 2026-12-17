@@ -81,8 +81,14 @@ struct HomeView: View {
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
             // Botón flotante de Juegos: abre la ventana dedicada por encima del contenido.
             .overlay(alignment: .bottomTrailing) {
-                if remote.config.sections.games {
-                    GamesFloatingButton { showGames = true }
+                VStack(alignment: .trailing, spacing: 12) {
+                    // Ayuda por WhatsApp (número administrable en el portal), encima de Juegos.
+                    HelpFloatingButton(url: remote.config.support.chatURL)
+                        .padding(.trailing, remote.config.sections.games ? 26 : 20)
+                        .padding(.bottom, remote.config.sections.games ? 0 : 16)
+                    if remote.config.sections.games {
+                        GamesFloatingButton { showGames = true }
+                    }
                 }
             }
             // Soltar fuera de la cuadrícula también termina el arrastre.
@@ -90,15 +96,15 @@ struct HomeView: View {
                 commitDrag(); commitSections(); commitUtilities(); commitNavigation()
                 return true
             }
-            .navigationTitle("Lets Go MyCar")
+            .navigationTitle("Let's Go MyCar")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { assistant.activate() } label: {
-                        Label("Lets Go", systemImage: "waveform")
+                        Label("Let's Go", systemImage: "waveform")
                             .labelStyle(.titleAndIcon)
                             .font(.subheadline.weight(.semibold))
                     }
-                    .accessibilityLabel(Text("Asistente Lets Go"))
+                    .accessibilityLabel(Text("Asistente Let's Go"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if layout.editing {
@@ -177,7 +183,7 @@ struct HomeView: View {
                 auth.perform { withAnimation { catalog.delete(id: app.id) } }
             }
         } message: { _ in
-            Text("Se quitará de Lets Go MyCar en el iPhone y en CarPlay.")
+            Text("Se quitará de Let's Go MyCar en el iPhone y en CarPlay.")
         }
         .fullScreenCover(item: $resumed) { item in
             WebPlayerView(app: item.app, startURL: item.startURL, appleMusicURL: item.appleMusicURL)
@@ -429,8 +435,8 @@ struct HomeView: View {
                 }
             }
             Divider()
-            ShareLink(item: Self.shareURL, subject: Text("Lets Go MyCar"),
-                      message: Text("Te comparto Lets Go MyCar, la app para el carro con mapas, radio y más.")) {
+            ShareLink(item: Self.shareURL, subject: Text("Let's Go MyCar"),
+                      message: Text("Te comparto Let's Go MyCar, la app para el carro con mapas, radio y más.")) {
                 Label("Compartir app", systemImage: "square.and.arrow.up")
             }
             Button { showAdmin = true } label: {
@@ -522,7 +528,7 @@ struct HomeView: View {
         }
     }
 
-    /// Abre un destino pedido por el asistente "Lets Go", Siri o Atajos.
+    /// Abre un destino pedido por el asistente "Let's Go", Siri o Atajos.
     private func openPending() {
         guard let target = router.pendingPhone else { return }
         router.pendingPhone = nil
@@ -718,7 +724,7 @@ private struct TileDropDelegate: DropDelegate {
     }
 }
 
-/// Tarjeta de Lets Go Maps en el inicio.
+/// Tarjeta de Let's Go Maps en el inicio.
 struct MapCard: View {
     @ObservedObject private var remote = RemoteConfigStore.shared
     @ObservedObject private var store = MapStore.shared
@@ -727,7 +733,7 @@ struct MapCard: View {
         HStack(spacing: 14) {
             SectionIcon(section: .map)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Lets Go Maps").font(.headline).foregroundStyle(.primary)
+                Text("Let's Go Maps").font(.headline).foregroundStyle(.primary)
                 Text("Rutas con voz, tráfico y reportes en la vía").font(.subheadline).foregroundStyle(.secondary)
                 if remote.config.rewards.enabled { HStack(spacing: 10) {
                     Label("\(store.wallet.coins)", systemImage: "circle.circle.fill").foregroundStyle(Color(hex: "#FFC300"))

@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 import MapKit
 
-/// Datos locales de Lets Go Maps (en este iPhone): perfil, ajustes, Hogar, favoritos, historial y billetera.
+/// Datos locales de Let's Go Maps (en este iPhone): perfil, ajustes, Hogar, favoritos, historial y billetera.
 @MainActor
 final class MapStore: ObservableObject {
     static let shared = MapStore()
@@ -17,7 +17,7 @@ final class MapStore: ObservableObject {
     @Published var autoPlayAudio: Bool { didSet { save(autoPlayAudio, "autoPlayAudio") } }
     /// Aceptó las normas de la comunidad (requisito para publicar).
     @Published var acceptedRules: Bool { didSet { save(acceptedRules, "acceptedRules") } }
-    /// Manos libres: con el mapa abierto se escucha "Lets Go…" para dar órdenes por voz.
+    /// Manos libres: con el mapa abierto se escucha "Let's Go…" para dar órdenes por voz.
     @Published var handsFree: Bool { didSet { save(handsFree, "handsFree") } }
     /// Avisos de cámaras de velocidad (OpenStreetMap + comunidad).
     @Published var cameraAlerts: Bool { didSet { save(cameraAlerts, "cameraAlerts") } }

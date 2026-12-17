@@ -112,8 +112,8 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
     }
 
     private func makeHomeTemplate() -> CPGridTemplate {
-        let grid = CPGridTemplate(title: "Lets Go MyCar", gridButtons: homeButtons())
-        grid.trailingNavigationBarButtons = [CPBarButton(title: String(localized: "Lets Go")) { [weak self] _ in
+        let grid = CPGridTemplate(title: "Let's Go MyCar", gridButtons: homeButtons())
+        grid.trailingNavigationBarButtons = [CPBarButton(title: String(localized: "Let's Go")) { [weak self] _ in
             self?.startGame(.assistant)
         }]
         gridTemplate = grid
@@ -225,7 +225,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
 
     private func configureIdleButtons() {
         let apps = CPBarButton(title: String(localized: "Apps")) { [weak self] _ in self?.showHome(animated: true) }
-        let letsGo = CPBarButton(title: String(localized: "Lets Go")) { [weak self] _ in self?.startGame(.assistant) }
+        let letsGo = CPBarButton(title: String(localized: "Let's Go")) { [weak self] _ in self?.startGame(.assistant) }
         mapTemplate.leadingNavigationBarButtons = [apps]
         mapTemplate.trailingNavigationBarButtons = [letsGo]
         let mic = CPMapButton { [weak self] _ in self?.startGame(.assistant) }
@@ -287,7 +287,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         }
     }
 
-    // MARK: - Lets Go Maps en el auto
+    // MARK: - Let's Go Maps en el auto
 
     /// Muestra el mapa en la pantalla del auto con botones para reportar, destinos y terminar el viaje.
     func openMap() {
@@ -571,7 +571,7 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         let ok = CPAlertAction(title: String(localized: "Entendido"), style: .default) { [weak self] _ in
             self?.interfaceController?.dismissTemplate(animated: true, completion: nil)
         }
-        let alert = CPAlertTemplate(titleVariants: [String(localized: "Función Premium. Desbloquéala en Lets Go MyCar en tu iPhone.")],
+        let alert = CPAlertTemplate(titleVariants: [String(localized: "Función Premium. Desbloquéala en Let's Go MyCar en tu iPhone.")],
                                     actions: [ok])
         interfaceController?.presentTemplate(alert, animated: true, completion: nil)
     }

@@ -40,7 +40,7 @@ struct RadioRoom: Codable, Identifiable, Hashable, Sendable {
     /// Enlace para invitar (abre la app con el código; sin la app, la página muestra el código y dónde descargarla).
     var inviteURL: URL { URL(string: "https://capitalgamescolombia.com/sala/\(code)")! }
     var inviteText: String {
-        String(localized: "Únete a la sala «\(name)» en la Radio de conductores de Lets Go MyCar con el código \(code): \(inviteURL.absoluteString)")
+        String(localized: "Únete a la sala «\(name)» en la Radio de conductores de Let's Go MyCar con el código \(code): \(inviteURL.absoluteString)")
     }
 }
 

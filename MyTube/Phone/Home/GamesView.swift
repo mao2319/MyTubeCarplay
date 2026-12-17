@@ -23,7 +23,7 @@ struct GamesView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
 
-                Text("Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, Lets Go abre ahorcado».")
+                Text("Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, Let's Go abre ahorcado».")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,5 +71,32 @@ struct GamesFloatingButton: View {
         .onAppear {
             withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { pulse = true }
         }
+    }
+}
+
+/// Botón flotante de ayuda: abre un chat de WhatsApp con soporte (número del portal).
+struct HelpFloatingButton: View {
+    let url: URL?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button {
+            if let url { openURL(url) }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [Color(hex: "#34D27B"), Color(hex: "#1FA855")],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: "questionmark.bubble.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 48, height: 48)
+            .shadow(color: Color(hex: "#1FA855").opacity(0.4), radius: 10, y: 5)
+            .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(Text("Ayuda por WhatsApp"))
+        .accessibilityHint(Text("Abre un chat con soporte de Let's Go MyCar"))
     }
 }

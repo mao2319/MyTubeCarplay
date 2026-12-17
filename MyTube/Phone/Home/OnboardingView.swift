@@ -16,7 +16,7 @@ struct OnboardingView: View {
     private let pages: [Page] = [
         Page(image: "radio-mic", systemImage: nil, title: "Di «Go» y pide lo que necesites",
              text: "«Go, llévame a casa», «Go, pon la radio», «Go, busca una gasolinera». Manejas con las manos en el volante."),
-        Page(image: "", systemImage: "map.fill", title: "Lets Go Maps",
+        Page(image: "", systemImage: "map.fill", title: "Let's Go Maps",
              text: "Rutas con voz, tráfico en vivo, peajes, pico y placa y reportes de la comunidad. Pide ayuda en la vía con SOS."),
         Page(image: "radio-walkie", systemImage: nil, title: "Radio de conductores",
              text: "Habla con los conductores de tu ciudad como en un walkie-talkie. Di «Go, habla en la radio» sin tocar la pantalla."),
@@ -32,7 +32,7 @@ struct OnboardingView: View {
                         Group {
                             if let symbol = item.systemImage {
                                 MapAppIcon(size: 150).clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                                    .accessibilityLabel(Text(symbol == "map.fill" ? "Lets Go Maps" : ""))
+                                    .accessibilityLabel(Text(symbol == "map.fill" ? "Let's Go Maps" : ""))
                             } else {
                                 Image(item.image).resizable().scaledToFit().frame(width: 150, height: 150)
                             }

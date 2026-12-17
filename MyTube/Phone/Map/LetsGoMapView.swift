@@ -2,7 +2,7 @@ import Combine
 import MapKit
 import SwiftUI
 
-/// Lets Go Maps: mapa interactivo con el vehículo 3D del conductor, ruta con voz, recompensas,
+/// Let's Go Maps: mapa interactivo con el vehículo 3D del conductor, ruta con voz, recompensas,
 /// avisos cercanos y la comunidad (reportes, mensajes, notas de voz y saludos fijados 1 hora).
 struct LetsGoMapView: View {
     /// En CarPlay se muestra sin hojas ni botones táctiles (se controla con los botones del auto).
@@ -764,7 +764,7 @@ struct LetsGoMapView: View {
 
     private func requireRules(_ next: MapSheet) {
         guard cloud.isConfigured else {
-            show(String(localized: "La comunidad de Lets Go Maps aún no está configurada."))
+            show(String(localized: "La comunidad de Let's Go Maps aún no está configurada."))
             return
         }
         sheet = store.acceptedRules ? next : .rules

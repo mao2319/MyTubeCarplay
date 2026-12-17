@@ -130,7 +130,7 @@ struct SplashView: View {
                     .frame(width: 180, height: 180)
                     .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
                     .scaleEffect(appear ? 1 : 0.96)
-                Text("Lets Go MyCar")
+                Text("Let's Go MyCar")
                     .font(.system(size: 28, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                     .opacity(appear ? 1 : 0)

@@ -28,7 +28,7 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         case .jokes: String(localized: "Chistes")
         case .audiobooks: String(localized: "Audiolibros")
         case .karaoke: String(localized: "Karaoke")
-        case .assistant: String(localized: "Lets Go")
+        case .assistant: String(localized: "Let's Go")
         }
     }
 

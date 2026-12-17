@@ -29,7 +29,7 @@ extension View {
 /// Botón de la palabra clave con efecto Siri: borde y brillo tornasol animados.
 /// Tocarlo equivale a decir "Go".
 struct SiriWakePill: View {
-    var title: LocalizedStringKey = "Di «Go» o «Lets Go»"
+    var title: LocalizedStringKey = "Di «Go» o «Let's Go»"
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -50,7 +50,7 @@ struct SiriWakePill: View {
             .overlay { border }
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(Text("Manos libres: di Lets Go y tu orden"))
+        .accessibilityLabel(Text("Manos libres: di Let's Go y tu orden"))
     }
 
     private var border: some View {

@@ -10,7 +10,7 @@ import WebKit
 
 /// Datos de contacto y enlaces públicos. Reemplazar por los definitivos antes de publicar.
 enum AppInfo {
-    static let name = "Lets Go MyCar"
+    static let name = "Let's Go MyCar"
     /// Número de la app en App Store Connect. Complétalo al publicar ("1234567890").
     static let appStoreID = ""
     static var writeReviewURL: URL? {
@@ -57,7 +57,7 @@ struct LegalDocumentView: View {
     }
 
     static let privacyES = """
-    **Política de privacidad de Lets Go MyCar**
+    **Política de privacidad de Let's Go MyCar**
     Última actualización: diciembre de 2026
 
     **Resumen:** no tenemos cuentas de usuario, no vendemos datos, no hay publicidad ni rastreo entre apps. Casi todo se guarda solo en tu iPhone.
@@ -66,7 +66,7 @@ struct LegalDocumentView: View {
     • Apps que vinculas (nombre, enlace, icono) y tus ajustes.
     • Sesiones de los sitios web que abres (cookies de YouTube, Instagram, etc.), cifradas en el Llavero, sin iCloud.
     • Personajes que le enseñas al Genio adivino.
-    • Lets Go Maps: historial de viajes (inicio, fin y duración), Hogar, favoritos, monedas y diamantes.
+    • Let's Go Maps: historial de viajes (inicio, fin y duración), Hogar, favoritos, monedas y diamantes.
     Puedes borrarlo todo en Configuración › Privacidad y datos › Eliminar todos mis datos.
 
     **2. Permisos y para qué se usan**
@@ -76,11 +76,11 @@ struct LegalDocumentView: View {
     • Face ID: proteger la administración de apps.
     • Notificaciones: recordatorios opcionales.
 
-    **3. Comunidad de Lets Go Maps**
+    **3. Comunidad de Let's Go Maps**
     • Cuenta: empiezas con un identificador anónimo. Si asocias tu correo (con un código de seguridad), se guarda para entrar en otro iPhone; no se muestra a otros conductores.
     • La placa y la marca de tu vehículo solo se guardan en tu iPhone (para avisarte del pico y placa).
     • «Mostrarme a otros conductores» viene activado: mientras el mapa está abierto, otros conductores ven tu apodo, avatar, vehículo y posición redondeada a unos 10 metros. Puedes desactivarlo en Ajustes del mapa.
-    • Manos libres: con el inicio o el mapa en pantalla (o CarPlay conectado), el micrófono espera «Go» o «Lets Go». Se puede apagar en Configuración. El reconocimiento se hace en el iPhone cuando el idioma lo permite y no se graba ni se envía audio, salvo las notas de voz que tú publiques.
+    • Manos libres: con el inicio o el mapa en pantalla (o CarPlay conectado), el micrófono espera «Go» o «Let's Go». Se puede apagar en Configuración. El reconocimiento se hace en el iPhone cuando el idioma lo permite y no se graba ni se envía audio, salvo las notas de voz que tú publiques.
     • Los reportes, mensajes y notas de voz que publicas se ven en el mapa por 1 hora y luego se ocultan; se borran del servidor con «Eliminar todos mis datos».
     • Puedes reportar contenido y bloquear conductores; el equipo revisa los reportes en menos de 24 horas.
 
@@ -109,7 +109,7 @@ struct LegalDocumentView: View {
     """
 
     static let privacyEN = """
-    **Lets Go MyCar Privacy Policy**
+    **Let's Go MyCar Privacy Policy**
     Last updated: December 2026
 
     **Summary:** no user accounts, no data selling, no ads and no cross-app tracking. Almost everything stays on your iPhone.
@@ -127,11 +127,11 @@ struct LegalDocumentView: View {
     • Face ID: protect app management.
     • Notifications: optional reminders.
 
-    **3. Lets Go Maps community**
+    **3. Let's Go Maps community**
     • Account: you start with an anonymous identifier. If you link your email (with a security code), it's stored so you can sign in on another iPhone; other drivers never see it.
     • Your plate and car brand are stored only on your iPhone (for pico y placa reminders).
     • “Show me to other drivers” is on by default: while the map is open, other drivers see your nickname, avatar, vehicle and position rounded to about 10 meters. You can turn it off in Map Settings.
-    • Hands-free: with the home screen or map visible (or CarPlay connected), the microphone listens for “Go” or “Lets Go”. You can turn it off in Settings. Recognition runs on the iPhone when the language allows it, and no audio is recorded or sent except voice notes you post.
+    • Hands-free: with the home screen or map visible (or CarPlay connected), the microphone listens for “Go” or “Let's Go”. You can turn it off in Settings. Recognition runs on the iPhone when the language allows it, and no audio is recorded or sent except voice notes you post.
     • Reports, messages and voice notes you post are visible on the map for 1 hour and then hidden; they're deleted from the server with “Delete All My Data”.
     • You can report content and block drivers; the team reviews reports within 24 hours.
 
@@ -160,14 +160,14 @@ struct LegalDocumentView: View {
     """
 
     static let termsES = """
-    **Términos de uso de Lets Go MyCar**
+    **Términos de uso de Let's Go MyCar**
     Última actualización: diciembre de 2026
 
     **1. Licencia.** El uso de la app se rige por el Contrato de licencia estándar de Apple (EULA) y por estos términos.
 
     **2. Seguridad al conducir.** Úsala solo de forma segura y respetando las leyes de tránsito. El video se pausa con el vehículo en movimiento; el conductor no debe interactuar con la pantalla mientras conduce. Los juegos y el asistente están pensados para usarse por voz o por los pasajeros.
 
-    **3. Contenido de terceros.** Los sitios web, emisoras y canciones pertenecen a sus dueños y se acceden con sus propias condiciones. Lets Go MyCar no aloja ese contenido.
+    **3. Contenido de terceros.** Los sitios web, emisoras y canciones pertenecen a sus dueños y se acceden con sus propias condiciones. Let's Go MyCar no aloja ese contenido.
 
     **4. Suscripciones y prueba gratis.**
     • La prueba de 30 días es gratuita y no se renueva ni genera cobros.
@@ -182,14 +182,14 @@ struct LegalDocumentView: View {
     """
 
     static let termsEN = """
-    **Lets Go MyCar Terms of Use**
+    **Let's Go MyCar Terms of Use**
     Last updated: December 2026
 
     **1. License.** Use of the app is governed by Apple's Standard License Agreement (EULA) and these terms.
 
     **2. Driving safety.** Use it only in a safe way and follow traffic laws. Video pauses while the vehicle is moving; the driver must not interact with the screen while driving. Games and the assistant are designed for voice or for passengers.
 
-    **3. Third-party content.** Websites, stations and songs belong to their owners and are accessed under their own terms. Lets Go MyCar doesn't host that content.
+    **3. Third-party content.** Websites, stations and songs belong to their owners and are accessed under their own terms. Let's Go MyCar doesn't host that content.
 
     **4. Subscriptions and free trial.**
     • The 30-day trial is free and never renews or charges.
@@ -261,7 +261,7 @@ struct PrivacyDataView: View {
                     Label("Eliminar todos mis datos", systemImage: "trash.fill")
                 }
             } footer: {
-                Text("Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Lets Go Maps, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras».")
+                Text("Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Let's Go Maps, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras».")
             }
         }
         .navigationTitle("Privacidad y datos")
@@ -329,7 +329,7 @@ enum DataEraser {
         GameCenter.shared.stop()
         RadioPlayer.shared.stop()
         WebPlayback.shared.close()
-        // Lets Go Maps: publicaciones, notas de voz, saludos y vehículo en el servidor.
+        // Let's Go Maps: publicaciones, notas de voz, saludos y vehículo en el servidor.
         await LetsGoCloud.shared.deleteMyData()
         ExpenseStore.shared.clear()
         await NavigationEngine.shared.endTrip()

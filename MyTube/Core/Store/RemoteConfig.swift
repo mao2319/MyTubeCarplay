@@ -1,6 +1,6 @@
 import Foundation
 
-/// Configuración que se administra en el portal (capitalgames.vercel.app/admin › Lets Go MyCar):
+/// Configuración que se administra en el portal (capitalgames.vercel.app/admin › Let's Go MyCar):
 /// secciones visibles, apps activas e iconos de apps, navegación, radio, karaoke y juegos.
 /// Llega a todos los iPhone sin publicar otra versión. Sin conexión se usa la última guardada.
 struct LetsGoConfig: Codable, Equatable {
@@ -46,7 +46,7 @@ struct LetsGoConfig: Codable, Equatable {
         var karaoke: String?
     }
 
-    /// Monedas y diamantes de Lets Go Maps (se administran en el portal).
+    /// Monedas y diamantes de Let's Go Maps (se administran en el portal).
     struct Rewards: Codable, Equatable {
         var enabled = false
         /// Metros entre recompensas.
@@ -76,6 +76,34 @@ struct LetsGoConfig: Codable, Equatable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             reportMinutes = min(240, max(5, (try? c.decode(Int.self, forKey: .reportMinutes)) ?? 30))
             roomDays = min(365, max(1, (try? c.decode(Int.self, forKey: .roomDays)) ?? 30))
+        }
+    }
+
+    /// Soporte: número de WhatsApp del botón de ayuda (administrable en el portal).
+    struct Support: Codable, Equatable {
+        static let defaultWhatsApp = "573016226348"
+        var whatsapp = Support.defaultWhatsApp
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let digits = ((try? c.decode(String.self, forKey: .whatsapp)) ?? "").filter(\.isNumber)
+            whatsapp = digits.count >= 8 ? digits : Support.defaultWhatsApp
+        }
+
+        /// Chat de WhatsApp con un mensaje inicial.
+        var chatURL: URL? {
+            var components = URLComponents(string: "https://wa.me/\(whatsapp)")
+            components?.queryItems = [URLQueryItem(name: "text", value: String(localized: "Hola, necesito ayuda con Let's Go MyCar."))]
+            return components?.url
+        }
+
+        /// «+57 301 622 6348» para mostrar.
+        var displayNumber: String {
+            guard whatsapp.count == 12, whatsapp.hasPrefix("57") else { return "+" + whatsapp }
+            let d = Array(whatsapp)
+            return "+57 \(String(d[2..<5])) \(String(d[5..<8])) \(String(d[8..<12]))"
         }
     }
 
@@ -117,6 +145,7 @@ struct LetsGoConfig: Codable, Equatable {
     var celebrations: [CelebrationItem] = []
     /// Efemérides administrables. Vacía = se usan las de la app.
     var ephemerides: [EphemerisItem] = []
+    var support = Support()
 
     init() {}
 
@@ -131,6 +160,7 @@ struct LetsGoConfig: Codable, Equatable {
         radio = (try? c.decode(Radio.self, forKey: .radio)) ?? Radio()
         celebrations = (try? c.decode([CelebrationItem].self, forKey: .celebrations)) ?? []
         ephemerides = (try? c.decode([EphemerisItem].self, forKey: .ephemerides)) ?? []
+        support = (try? c.decode(Support.self, forKey: .support)) ?? Support()
     }
 }
 

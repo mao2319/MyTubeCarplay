@@ -1,11 +1,11 @@
-/* Lets Go MyCar - English. Keys are the Spanish base-language text. */
+/* Let's Go MyCar - English. Keys are the Spanish base-language text. */
 
 "%@ Hz" = "%@ Hz";
 "Activa" = "Enabled";
 "Activa o agrega apps en Configuración › Administrar apps." = "Enable or add apps in Settings › Manage Apps.";
 "Administración" = "Administration";
 "Administrar apps" = "Manage Apps";
-"Administrar apps de Lets Go MyCar" = "Manage Lets Go MyCar apps";
+"Administrar apps de Let's Go MyCar" = "Manage Let's Go MyCar apps";
 "Agregar app" = "Add App";
 "Apariencia" = "Appearance";
 "Apps" = "Apps";
@@ -97,7 +97,7 @@
 "Pantalla del vehículo" = "Car Display";
 "Vertical" = "Portrait";
 "Horizontal" = "Landscape";
-"Vertical muestra la web como en el iPhone, en una columna centrada. Automática usa toda la pantalla y sigue su orientación si rota. iOS solo muestra Lets Go MyCar en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "Portrait shows the site as on iPhone, in a centered column. Automatic uses the whole screen and follows its orientation when it rotates. iOS only shows Lets Go MyCar in the car if the app was signed with the CarPlay entitlement; signing with a free Apple ID, Sideloadly or AltStore removes it.";
+"Vertical muestra la web como en el iPhone, en una columna centrada. Automática usa toda la pantalla y sigue su orientación si rota. iOS solo muestra Let's Go MyCar en el auto si la app se firmó con el permiso de CarPlay; las firmas con Apple ID gratuito, Sideloadly o AltStore lo eliminan." = "Portrait shows the site as on iPhone, in a centered column. Automatic uses the whole screen and follows its orientation when it rotates. iOS only shows Let's Go MyCar in the car if the app was signed with the CarPlay entitlement; signing with a free Apple ID, Sideloadly or AltStore removes it.";
 "¿Eliminar app?" = "Delete App?";
 "Eliminar %@" = "Delete %@";
 "Agrega una app o muestra una oculta." = "Add an app or show a hidden one.";
@@ -117,8 +117,8 @@
 "¿De qué país es la emisora?" = "Which country is the station from?";
 "15 segundos para reconocerla" = "15 seconds to recognize it";
 "Preguntas para todo el auto" = "Questions for the whole car";
-"Encadena palabras contra Lets Go MyCar" = "Chain words against Lets Go MyCar";
-"Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, jugar ahorcado en Lets Go MyCar»." = "Played with your voice, no need to look at the screen. Also: “Hey Siri, play Hangman in Lets Go MyCar”.";
+"Encadena palabras contra Let's Go MyCar" = "Chain words against Let's Go MyCar";
+"Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, jugar ahorcado en Let's Go MyCar»." = "Played with your voice, no need to look at the screen. Also: “Hey Siri, play Hangman in Let's Go MyCar”.";
 "Se juegan con la voz" = "Played with your voice";
 "Repetir" = "Repeat";
 "Escribe tu respuesta" = "Type your answer";
@@ -127,7 +127,7 @@
 "Automático (%@)" = "Automatic (%@)";
 "Voz, reconocimiento y preguntas de los juegos. Por defecto, el idioma del iPhone." = "Voice, speech recognition and questions in games. By default, the iPhone language.";
 "Juego" = "Game";
-"Jugar en Lets Go MyCar" = "Play in Lets Go MyCar";
+"Jugar en Let's Go MyCar" = "Play in Let's Go MyCar";
 "¿Qué juego quieres?" = "Which game do you want?";
 "Jugar" = "Play";
 "Karaoke" = "Karaoke";
@@ -138,7 +138,7 @@
 "Karaoke en modo audio mientras conduces" = "Karaoke is audio-only while driving";
 "La letra se ve en el iPhone de un pasajero" = "Lyrics show on a passenger's iPhone";
 
-/* Lets Go MyCar — juegos, asistente, premium, privacidad */
+/* Let's Go MyCar — juegos, asistente, premium, privacidad */
 "Camino al millón" = "Road to a Million";
 "Genio adivino" = "Mind Genie";
 "Detective de animales" = "Animal Detective";
@@ -157,10 +157,10 @@
 "Abre apps y juegos con tu voz" = "Open apps and games with your voice";
 "Escribir" = "Type";
 "Tú" = "You";
-"Asistente Lets Go" = "Lets Go Assistant";
+"Asistente Let's Go" = "Let's Go Assistant";
 "Radio en vivo" = "Live Radio";
-"Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, Lets Go abre ahorcado»." = "Played with your voice, no need to look at the screen. Also: “Hey Siri, Lets Go open Hangman”.";
-"Se quitará de Lets Go MyCar en el iPhone y en CarPlay." = "It will be removed from Lets Go MyCar on iPhone and CarPlay.";
+"Se juegan con la voz, sin mirar la pantalla. También: «Oye Siri, Let's Go abre ahorcado»." = "Played with your voice, no need to look at the screen. Also: “Hey Siri, Let's Go open Hangman”.";
+"Se quitará de Let's Go MyCar en el iPhone y en CarPlay." = "It will be removed from Let's Go MyCar on iPhone and CarPlay.";
 "Efectos de sonido en juegos" = "Game Sound Effects";
 "Privacidad y datos" = "Privacy & Data";
 "Política de privacidad, términos, permisos, notificaciones y eliminar tus datos." = "Privacy policy, terms, permissions, notifications and deleting your data.";
@@ -169,8 +169,8 @@
 "Soporte y sugerencias" = "Support & Feedback";
 "Calificar la app" = "Rate the App";
 "Acerca de" = "About";
-"Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Los juegos se actualizan desde el portal de Lets Go MyCar sin nuevas versiones de la app." = "Stations: Radio Browser (open directory). Songs and soundtracks: Apple Music previews. Games are updated from the Lets Go MyCar portal without new app versions.";
-"Lets Go MyCar Premium" = "Lets Go MyCar Premium";
+"Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Los juegos se actualizan desde el portal de Let's Go MyCar sin nuevas versiones de la app." = "Stations: Radio Browser (open directory). Songs and soundtracks: Apple Music previews. Games are updated from the Let's Go MyCar portal without new app versions.";
+"Let's Go MyCar Premium" = "Let's Go MyCar Premium";
 "Gestionar suscripción" = "Manage Subscription";
 "Restaurar compras" = "Restore Purchases";
 "Canjear código de oferta" = "Redeem Offer Code";
@@ -233,7 +233,7 @@
 "Datos en este iPhone" = "Data on This iPhone";
 "No tenemos cuentas ni servidores con tus datos personales. Todo se guarda en este iPhone." = "We have no accounts or servers with your personal data. Everything is stored on this iPhone.";
 "Eliminar todos mis datos" = "Delete All My Data";
-"Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Lets Go Maps, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras»." = "Erases linked apps, sessions, settings, learned characters, trips, favorites, rewards, your Lets Go Maps posts, downloaded content and cache. Purchases are not lost: get them back with “Restore Purchases”.";
+"Borra apps vinculadas, sesiones, ajustes, personajes aprendidos, viajes, favoritos, recompensas, tus publicaciones en Let's Go Maps, contenidos descargados y caché. Las compras no se pierden: se recuperan con «Restaurar compras»." = "Erases linked apps, sessions, settings, learned characters, trips, favorites, rewards, your Let's Go Maps posts, downloaded content and cache. Purchases are not lost: get them back with “Restore Purchases”.";
 "¿Cerrar todas las sesiones?" = "Sign out everywhere?";
 "Cerrar sesiones" = "Sign Out";
 "¿Eliminar todos tus datos?" = "Delete all your data?";
@@ -263,16 +263,16 @@
 "¿Viaje este fin de semana?" = "Road trip this weekend?";
 "Prepara la radio, el karaoke y los juegos de voz para el camino." = "Get the radio, karaoke and voice games ready for the road.";
 "Premium · Desbloquéalo en el iPhone" = "Premium · Unlock it on iPhone";
-"Función Premium. Desbloquéala en Lets Go MyCar en tu iPhone." = "Premium feature. Unlock it in Lets Go MyCar on your iPhone.";
+"Función Premium. Desbloquéala en Let's Go MyCar en tu iPhone." = "Premium feature. Unlock it in Let's Go MyCar on your iPhone.";
 "Retroceder 10 segundos" = "Back 10 Seconds";
 "Reproducir o pausar" = "Play or Pause";
 "Adelantar 10 segundos" = "Forward 10 Seconds";
-"Abrir en Lets Go" = "Open in Lets Go";
-"Abre una app, la radio, el karaoke o un juego de Lets Go MyCar." = "Opens an app, the radio, karaoke or a game in Lets Go MyCar.";
+"Abrir en Let's Go" = "Open in Let's Go";
+"Abre una app, la radio, el karaoke o un juego de Let's Go MyCar." = "Opens an app, the radio, karaoke or a game in Let's Go MyCar.";
 "Qué abrir" = "What to Open";
 "¿Qué quieres abrir?" = "What do you want to open?";
-"Jugar en Lets Go" = "Play in Lets Go";
-"Abre un juego de voz de Lets Go MyCar." = "Opens a Lets Go MyCar voice game.";
+"Jugar en Let's Go" = "Play in Let's Go";
+"Abre un juego de voz de Let's Go MyCar." = "Opens a Let's Go MyCar voice game.";
 
 "Rumbo al billón" = "Road to a Billion";
 "15 preguntas hasta el billón" = "15 questions to the billion";
@@ -280,9 +280,9 @@
 "Pregunta %lld/15" = "Question %lld/15";
 "Genio adivino, Rumbo al billón, Adivina la película y más" = "Mind Genie, Road to a Billion, Film Quiz and more";
 
-/* Lets Go Maps */
+/* Let's Go Maps */
 "Navegación" = "Navigation";
-"Lets Go Maps" = "Lets Go Maps";
+"Let's Go Maps" = "Let's Go Maps";
 "Rutas con voz, reportes en la vía y recompensas" = "Voice routes, road reports and rewards";
 "Autos" = "Cars";
 "Carga y pasajeros" = "Cargo & passengers";
@@ -364,7 +364,7 @@
 "Conductores cerca" = "Drivers nearby";
 "Mantén presionado para grabar una nota de voz" = "Press and hold to record a voice note";
 "Nota de voz publicada por 1 hora" = "Voice note posted for 1 hour";
-"La comunidad de Lets Go Maps aún no está configurada." = "The Lets Go Maps community isn't set up yet.";
+"La comunidad de Let's Go Maps aún no está configurada." = "The Let's Go Maps community isn't set up yet.";
 "Reportar en la vía" = "Report on the road";
 "Atrás" = "Back";
 "El reporte se fija en tu ubicación por 1 hora. Otros conductores pueden confirmarlo o quitarlo." = "The report is pinned at your location for 1 hour. Other drivers can confirm or remove it.";
@@ -448,7 +448,7 @@
 
 "Las compras estarán disponibles en la versión del App Store. Esta copia de la app no está conectada a la tienda." = "Purchases will be available in the App Store version. This copy of the app isn't connected to the store.";
 
-/* Lets Go Maps: asistente, paradas, cámaras y configuración */
+/* Let's Go Maps: asistente, paradas, cámaras y configuración */
 "Otros conductores te ven como %@. Puedes ocultarte en Ajustes del mapa." = "Other drivers see you as %@. You can hide in Map Settings.";
 "Agregar parada" = "Add stop";
 "Nuevo destino" = "New destination";
@@ -456,14 +456,14 @@
 "Cancelar" = "Cancel";
 "%lld min" = "%lld min";
 "Asistente" = "Assistant";
-"Manos libres: escuchar «Lets Go»" = "Hands-free: listen for “Lets Go”";
-"Con el mapa abierto, di «Lets Go» y tu orden: «Lets Go, llévame a casa», «Lets Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite." = "With the map open, say “Lets Go” and your request: “Lets Go, take me home”, “Lets Go, find a restaurant”, “Lets Go, add a stop at a gas station”. Recognition runs on the iPhone when the language allows it.";
+"Manos libres: escuchar «Let's Go»" = "Hands-free: listen for “Let's Go”";
+"Con el mapa abierto, di «Let's Go» y tu orden: «Let's Go, llévame a casa», «Let's Go, busca un restaurante», «Let's Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite." = "With the map open, say “Let's Go” and your request: “Let's Go, take me home”, “Let's Go, find a restaurant”, “Let's Go, add a stop at a gas station”. Recognition runs on the iPhone when the language allows it.";
 "Avisar cámaras de velocidad" = "Speed camera alerts";
 "Avisar semáforos" = "Traffic light alerts";
 "Cámaras y semáforos" = "Cameras and traffic lights";
 "Datos de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) y reportes de la comunidad." = "Data from OpenStreetMap (© OpenStreetMap contributors, ODbL) and community reports.";
-"«Lets Go»" = "“Lets Go”";
-"Manos libres: di Lets Go y tu orden" = "Hands-free: say Lets Go and your request";
+"«Let's Go»" = "“Let's Go”";
+"Manos libres: di Let's Go y tu orden" = "Hands-free: say Let's Go and your request";
 "Viene activado: otros conductores ven tu apodo, avatar, vehículo y posición aproximada mientras el mapa está abierto. Puedes ocultarte cuando quieras." = "On by default: other drivers see your nickname, avatar, vehicle and approximate position while the map is open. You can hide anytime.";
 
 /* Asistente del inicio, clima y lugares cerca */
@@ -471,9 +471,9 @@
 "Ir" = "Go";
 "Llamar" = "Call";
 "Datos: Open-Meteo.com" = "Data: Open-Meteo.com";
-"Clima con Lets Go" = "Weather with Lets Go";
+"Clima con Let's Go" = "Weather with Let's Go";
 "Temperatura actual y pronóstico de tu ubicación." = "Current temperature and forecast for your location.";
-"Lugares cerca con Lets Go" = "Places nearby with Lets Go";
+"Lugares cerca con Let's Go" = "Places nearby with Let's Go";
 "Busca restaurantes, gasolineras y otros lugares cerca y te lleva." = "Finds restaurants, gas stations and other places nearby and takes you there.";
 "Lugar" = "Place";
 "¿Qué buscas cerca?" = "What are you looking for nearby?";
@@ -495,13 +495,13 @@
 "Policía" = "Police";
 
 /* Diseño: vidrio líquido, resultados por voz, juegos nuevos */
-"Di «Go» o «Lets Go»" = "Say “Go” or “Lets Go”";
+"Di «Go» o «Let's Go»" = "Say “Go” or “Let's Go”";
 "Mantener presionado" = "Hold to talk";
 "Elige con tu voz" = "Choose with your voice";
 "Di «el primero», un número o el nombre del lugar" = "Say “the first one”, a number or the place name";
 "Guardar en favoritos" = "Save to favorites";
-"Manos libres: escuchar «Go» o «Lets Go»" = "Hands-free: listen for “Go” or “Lets Go”";
-"Escuchar «Go» o «Lets Go»" = "Listen for “Go” or “Lets Go”";
+"Manos libres: escuchar «Go» o «Let's Go»" = "Hands-free: listen for “Go” or “Let's Go”";
+"Escuchar «Go» o «Let's Go»" = "Listen for “Go” or “Let's Go”";
 "Mostrar controles" = "Show controls";
 "Chistes" = "Jokes";
 "Audiolibros" = "Audiobooks";
@@ -511,8 +511,8 @@
 "No se pudo abrir el canje. Revisa tu conexión e inténtalo de nuevo." = "Couldn't open redemption. Check your connection and try again.";
 "Podrás calificar la app cuando esté publicada en el App Store." = "You'll be able to rate the app once it's on the App Store.";
 "Los códigos de oferta se canjean en la versión del App Store. Esta copia de la app no está conectada a la tienda." = "Offer codes are redeemed in the App Store version. This copy of the app isn't connected to the store.";
-"Di «Go», «Hey Go» o «Lets Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Lets Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite." = "Say “Go”, “Hey Go” or “Lets Go” and your request: “Go, take me home”, “Hey Go, find a restaurant”, “Lets Go, add a stop at a gas station”. Recognition runs on the iPhone when the language allows it.";
-"Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Audiolibros: LibriVox (dominio público). Iconos de servicios: Microsoft Fluent Emoji (MIT). Los juegos se actualizan desde el portal de Lets Go MyCar sin nuevas versiones de la app." = "Stations: Radio Browser (open directory). Songs and soundtracks: Apple Music previews. Audiobooks: LibriVox (public domain). Service icons: Microsoft Fluent Emoji (MIT). Games are updated from the Lets Go MyCar portal without new app versions.";
+"Di «Go», «Hey Go» o «Let's Go» y tu orden: «Go, llévame a casa», «Hey Go, busca un restaurante», «Let's Go, agrega una parada en una gasolinera». El reconocimiento se hace en el iPhone cuando el idioma lo permite." = "Say “Go”, “Hey Go” or “Let's Go” and your request: “Go, take me home”, “Hey Go, find a restaurant”, “Let's Go, add a stop at a gas station”. Recognition runs on the iPhone when the language allows it.";
+"Emisoras: Radio Browser (directorio abierto). Canciones y bandas sonoras: avances de Apple Music. Audiolibros: LibriVox (dominio público). Iconos de servicios: Microsoft Fluent Emoji (MIT). Los juegos se actualizan desde el portal de Let's Go MyCar sin nuevas versiones de la app." = "Stations: Radio Browser (open directory). Songs and soundtracks: Apple Music previews. Audiobooks: LibriVox (public domain). Service icons: Microsoft Fluent Emoji (MIT). Games are updated from the Let's Go MyCar portal without new app versions.";
 
 /* Utilidades */
 "Utilidades" = "Utilities";
@@ -834,7 +834,7 @@
 "Bloquear" = "Block";
 "Reportar" = "Report";
 "Centrar en mi ubicación" = "Center on my location";
-"Abrir Lets Go Maps" = "Open Lets Go Maps";
+"Abrir Let's Go Maps" = "Open Let's Go Maps";
 "Personas" = "People";
 "Oficios" = "Jobs";
 "Divertidos" = "Fun";
@@ -963,7 +963,7 @@
 "Desde el inicio" = "From the start";
 "Reza en voz alta mientras conduces" = "Pray aloud while you drive";
 "Reza mientras conduces. Toca una oración y escúchala en voz alta." = "Pray while you drive. Tap a prayer and hear it aloud.";
-"También por voz: «Lets Go, reza el Padre Nuestro»." = "By voice too: “Lets Go, pray the Our Father.”";
+"También por voz: «Let's Go, reza el Padre Nuestro»." = "By voice too: “Let's Go, pray the Our Father.”";
 "Toca una para rezar en voz alta" = "Tap one to pray it aloud";
 
 /* Celebraciones (villancicos y cumpleaños) */
@@ -977,8 +977,8 @@
 "El cumpleaños que se canta en cada país" = "The birthday song sung in every country";
 "Villancicos y cumpleaños del mundo" = "Carols and birthdays around the world";
 "El cumpleaños de cada país y villancicos" = "Each country's birthday song and carols";
-"También por voz: «Lets Go, pon villancicos»." = "By voice too: “Lets Go, play carols.”";
-"También por voz: «Lets Go, pon Las Mañanitas»." = "By voice too: “Lets Go, play Las Mañanitas.”";
+"También por voz: «Let's Go, pon villancicos»." = "By voice too: “Let's Go, play carols.”";
+"También por voz: «Let's Go, pon Las Mañanitas»." = "By voice too: “Let's Go, play Las Mañanitas.”";
 
 /* Aviones en el mapa (datos simulados) */
 "Aviones en el mapa" = "Planes on the map";
@@ -1021,7 +1021,7 @@
 "Se administran desde el portal." = "Managed from the portal.";
 "Eventos y celebraciones del día" = "Today's events and celebrations";
 "%lld efeméride(s) hoy" = "%lld event(s) today";
-"También por voz: «Lets Go, ¿qué pasó un día como hoy?»." = "By voice too: “Lets Go, what happened on this day?”";
+"También por voz: «Let's Go, ¿qué pasó un día como hoy?»." = "By voice too: “Let's Go, what happened on this day?”";
 
 /* Utilidades: recordatorios, reloj mundial, velocidad */
 "Reloj mundial" = "World clock";
@@ -1086,7 +1086,7 @@
 "Esa sala ya tiene 200 miembros." = "That room already has 200 members.";
 "Eres el administrador: para salir, cierra la sala." = "You're the admin: to leave, close the room.";
 "Solo el administrador de la sala puede hacer eso." = "Only the room admin can do that.";
-"Tu cuenta está suspendida en la comunidad de Lets Go." = "Your account is suspended from the Lets Go community.";
+"Tu cuenta está suspendida en la comunidad de Let's Go." = "Your account is suspended from the Let's Go community.";
 "Activa «En servicio» en tu registro de proveedor para tomar solicitudes." = "Turn on “On duty” in your provider profile to take requests.";
 "Esta función aún no está disponible. Inténtalo más tarde." = "This feature isn't available yet. Try again later.";
 "Taller de carro" = "Car mechanic";
@@ -1113,7 +1113,7 @@
 "Grúas, ambulancias, policía y talleres de carro o moto: regístrate para recibir las solicitudes de ayuda cercanas." = "Tow trucks, ambulances, police and car or motorcycle mechanics: sign up to receive nearby help requests.";
 "Zona poco segura" = "Unsafe area";
 "Más segura" = "Safest";
-"El equipo de Lets Go suspendió tu registro de proveedor. Escríbenos desde Soporte si crees que es un error." = "The Lets Go team suspended your provider profile. Write to us from Support if you think it's a mistake.";
+"El equipo de Let's Go suspendió tu registro de proveedor. Escríbenos desde Soporte si crees que es un error." = "The Let's Go team suspended your provider profile. Write to us from Support if you think it's a mistake.";
 "En servicio" = "On duty";
 "En servicio, la app te avisa con voz y notificación de cada solicitud nueva de tu tipo, aunque estés en otra app." = "While on duty, the app alerts you by voice and notification of every new request of your type, even when you're in another app.";
 "Nombre o empresa" = "Name or company";
@@ -1208,7 +1208,7 @@
 "Arrastra secciones, utilidades y accesos de navegación para ordenarlos." = "Drag sections, utilities and navigation shortcuts to arrange them.";
 "Organizar inicio" = "Arrange Home";
 "Restaurar orden" = "Restore order";
-"Te comparto Lets Go MyCar, la app para el carro con mapas, radio y más." = "Check out Lets Go MyCar, the car app with maps, radio and more.";
+"Te comparto Let's Go MyCar, la app para el carro con mapas, radio y más." = "Check out Let's Go MyCar, the car app with maps, radio and more.";
 "Compartir app" = "Share app";
 "Abrir ajustes" = "Open Settings";
 "Ver tu solicitud de ayuda" = "See your help request";
@@ -1278,3 +1278,15 @@
 "Se borran de este iPhone. No se puede deshacer." = "They're deleted from this iPhone. This can't be undone.";
 "Escuchando y detectando el idioma" = "Listening and detecting the language";
 "Micrófono apagado" = "Microphone off";
+
+/* Ayuda por WhatsApp y créditos */
+"Créditos" = "Credits";
+"Versión %@" = "Version %@";
+"Diseño y desarrollo" = "Design and development";
+"Contacto" = "Contact";
+"Copiado: %@" = "Copied: %@";
+"Mantén presionado un dato para copiarlo." = "Press and hold an item to copy it.";
+"Hecho en Colombia 🇨🇴" = "Made in Colombia 🇨🇴";
+"Ayuda por WhatsApp" = "Help on WhatsApp";
+"Abre un chat con soporte de Let's Go MyCar" = "Opens a chat with Let's Go MyCar support";
+"Hola, necesito ayuda con Let's Go MyCar." = "Hi, I need help with Let's Go MyCar.";

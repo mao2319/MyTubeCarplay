@@ -9,8 +9,8 @@ struct NearbyPlaces: Identifiable {
     var items: [PlaceResult]
 }
 
-/// Asistente "Lets Go" del inicio. Se activa con el efecto Siri apenas el iPhone se conecta al carro
-/// y queda en manos libres ("Lets Go, …"). Entiende:
+/// Asistente "Let's Go" del inicio. Se activa con el efecto Siri apenas el iPhone se conecta al carro
+/// y queda en manos libres ("Let's Go, …"). Entiende:
 ///  • Clima: «háblame del pronóstico del tiempo», «¿va a llover mañana?», «clima en Medellín».
 ///  • Lugares cerca: «recomiéndame restaurantes cerca», «dame una gasolinera cerca» (lista + te lleva).
 ///  • Rutas: «llévame al aeropuerto».  • Apps, radio y juegos: «pon Spotify», «juguemos ahorcado».
@@ -20,7 +20,7 @@ final class HomeAssistant: ObservableObject {
     static let shared = HomeAssistant()
 
     let voice = VoiceEngine()
-    /// Motor aparte para esperar "Lets Go" sin encender el brillo de Siri.
+    /// Motor aparte para esperar "Let's Go" sin encender el brillo de Siri.
     let wakeVoice = VoiceEngine()
 
     @Published private(set) var isActive = false
@@ -71,13 +71,13 @@ final class HomeAssistant: ObservableObject {
         if foreground, !suspended { startHandsFree() }
     }
 
-    /// Botón "Lets Go" del inicio.
+    /// Botón "Let's Go" del inicio.
     func activate() {
         cancel()
         converse(lang.t("Te escucho. ¿En qué te ayudo?", "I'm listening. How can I help?"))
     }
 
-    /// Pedido desde Siri o Atajos ("restaurantes cerca en Lets Go").
+    /// Pedido desde Siri o Atajos ("restaurantes cerca en Let's Go").
     func findNearby(_ service: ServiceKind) {
         cancel()
         heard = service.title
@@ -121,7 +121,7 @@ final class HomeAssistant: ObservableObject {
         if connected || foreground { startHandsFree() }
     }
 
-    /// El inicio está en pantalla: espera "Go", "Hey Go" o "Lets Go" aunque no haya carro conectado.
+    /// El inicio está en pantalla: espera "Go", "Hey Go" o "Let's Go" aunque no haya carro conectado.
     func setForeground(_ active: Bool) {
         foreground = active
         if active {
@@ -216,8 +216,8 @@ final class HomeAssistant: ObservableObject {
         await voice.prepare(language: lang)
         guard voice.speechAvailable else {
             // Sin micrófono o sin reconocimiento de voz no puede escuchar: lo dice en vez de quedarse callado.
-            prompt = lang.t("Para escucharte necesito el micrófono y el reconocimiento de voz. Actívalos en Ajustes › Lets Go MyCar.",
-                            "To hear you I need the microphone and speech recognition. Turn them on in Settings › Lets Go MyCar.")
+            prompt = lang.t("Para escucharte necesito el micrófono y el reconocimiento de voz. Actívalos en Ajustes › Let's Go MyCar.",
+                            "To hear you I need the microphone and speech recognition. Turn them on in Settings › Let's Go MyCar.")
             await voice.speak(prompt)
             isActive = false
             followUp = nil

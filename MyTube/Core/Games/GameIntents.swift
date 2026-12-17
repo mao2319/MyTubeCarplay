@@ -1,7 +1,7 @@
 import AppIntents
 
-/// Siri y Atajos. El nombre de la app en la pantalla de inicio es "Lets Go", así que las frases quedan
-/// naturales: "Oye Siri, Lets Go abre YouTube", "Oye Siri, Lets Go abre ahorcado", "Oye Siri, karaoke en Lets Go".
+/// Siri y Atajos. El nombre de la app en la pantalla de inicio es "Let's Go", así que las frases quedan
+/// naturales: "Oye Siri, Let's Go abre YouTube", "Oye Siri, Let's Go abre ahorcado", "Oye Siri, karaoke en Let's Go".
 /// Si CarPlay está conectado, todo se abre en la pantalla del auto.
 extension GameKind: AppEnum {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { TypeDisplayRepresentation(name: "Juego") }
@@ -23,7 +23,7 @@ extension GameKind: AppEnum {
             .jokes: DisplayRepresentation(title: "Chistes"),
             .audiobooks: DisplayRepresentation(title: "Audiolibros"),
             .karaoke: DisplayRepresentation(title: "Karaoke"),
-            .assistant: DisplayRepresentation(title: "Asistente Lets Go"),
+            .assistant: DisplayRepresentation(title: "Asistente Let's Go"),
         ]
     }
 }
@@ -55,8 +55,8 @@ struct LaunchTargetQuery: EntityQuery {
 }
 
 struct OpenTargetIntent: AppIntent {
-    static var title: LocalizedStringResource { "Abrir en Lets Go" }
-    static var description: IntentDescription { IntentDescription("Abre una app, la radio, el karaoke o un juego de Lets Go MyCar.") }
+    static var title: LocalizedStringResource { "Abrir en Let's Go" }
+    static var description: IntentDescription { IntentDescription("Abre una app, la radio, el karaoke o un juego de Let's Go MyCar.") }
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "Qué abrir", requestValueDialog: IntentDialog("¿Qué quieres abrir?"))
@@ -78,8 +78,8 @@ struct OpenTargetIntent: AppIntent {
 }
 
 struct PlayGameIntent: AppIntent {
-    static var title: LocalizedStringResource { "Jugar en Lets Go" }
-    static var description: IntentDescription { IntentDescription("Abre un juego de voz de Lets Go MyCar.") }
+    static var title: LocalizedStringResource { "Jugar en Let's Go" }
+    static var description: IntentDescription { IntentDescription("Abre un juego de voz de Let's Go MyCar.") }
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "Juego", requestValueDialog: IntentDialog("¿Qué juego quieres?"))
@@ -146,9 +146,9 @@ extension ServiceKind: AppEnum {
     }
 }
 
-/// "Oye Siri, clima en Lets Go": Siri responde sin abrir la app.
+/// "Oye Siri, clima en Let's Go": Siri responde sin abrir la app.
 struct WeatherIntent: AppIntent {
-    static var title: LocalizedStringResource { "Clima con Lets Go" }
+    static var title: LocalizedStringResource { "Clima con Let's Go" }
     static var description: IntentDescription { IntentDescription("Temperatura actual y pronóstico de tu ubicación.") }
     static var openAppWhenRun: Bool { false }
 
@@ -156,16 +156,16 @@ struct WeatherIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let lang = GameLanguage.current
         guard let report = await HomeAssistant.currentWeather() else {
-            return .result(dialog: IntentDialog(stringLiteral: lang.t("No pude obtener tu ubicación o el clima. Abre Lets Go e inténtalo de nuevo.",
-                                                                      "I couldn't get your location or the weather. Open Lets Go and try again.")))
+            return .result(dialog: IntentDialog(stringLiteral: lang.t("No pude obtener tu ubicación o el clima. Abre Let's Go e inténtalo de nuevo.",
+                                                                      "I couldn't get your location or the weather. Open Let's Go and try again.")))
         }
         return .result(dialog: IntentDialog(stringLiteral: report.spoken(day: 0, lang)))
     }
 }
 
-/// "Oye Siri, restaurantes cerca en Lets Go": abre la lista con distancia y tiempo, y te lleva.
+/// "Oye Siri, restaurantes cerca en Let's Go": abre la lista con distancia y tiempo, y te lleva.
 struct NearbyPlacesIntent: AppIntent {
-    static var title: LocalizedStringResource { "Lugares cerca con Lets Go" }
+    static var title: LocalizedStringResource { "Lugares cerca con Let's Go" }
     static var description: IntentDescription { IntentDescription("Busca restaurantes, gasolineras y otros lugares cerca y te lleva.") }
     static var openAppWhenRun: Bool { true }
 

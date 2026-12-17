@@ -1,10 +1,10 @@
 import MapKit
 import SwiftUI
 
-/// Radioteléfono / Walkie-Talkie de Lets Go MyCar.
+/// Radioteléfono / Walkie-Talkie de Let's Go MyCar.
 /// FASE 2: interfaz navegable con datos simulados (ver docs/RADIOTELEFONO.md).
 struct WalkieTalkieView: View {
-    /// false cuando se abre desde Lets Go Maps: cerrar la radio vuelve al mapa.
+    /// false cuando se abre desde Let's Go Maps: cerrar la radio vuelve al mapa.
     var allowsMaps = true
     @ObservedObject private var radio = WalkieTalkieStore.shared
     @ObservedObject private var rooms = RadioRoomsStore.shared
@@ -128,7 +128,7 @@ struct WalkieTalkieView: View {
             case .chat: RadioChatSheet(radio: radio)
             }
         }
-        // La sesión de radio sigue viva: Lets Go Maps se abre encima sin cerrarla.
+        // La sesión de radio sigue viva: Let's Go Maps se abre encima sin cerrarla.
         .fullScreenCover(isPresented: $showMaps) { LetsGoMapView() }
     }
 
@@ -374,7 +374,7 @@ struct CityHeader: View {
                     .background(RadioPalette.green.gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Radio de conductores").font(.title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.8)
-                    Text("Lets Go MyCar · Walkie-Talkie").font(.caption.weight(.semibold)).foregroundStyle(RadioPalette.muted)
+                    Text("Let's Go MyCar · Walkie-Talkie").font(.caption.weight(.semibold)).foregroundStyle(RadioPalette.muted)
                 }
                 Spacer(minLength: 4)
                 roundButton("lock.shield", label: "Privacidad", action: openPrivacy)
@@ -385,7 +385,7 @@ struct CityHeader: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(PressableStyle())
-                    .accessibilityLabel(Text("Abrir Lets Go Maps"))
+                    .accessibilityLabel(Text("Abrir Let's Go Maps"))
                 }
                 // Cerrar siempre arriba a la derecha, como en el resto de la app.
                 roundButton("xmark", label: "Cerrar", action: close)
@@ -712,7 +712,7 @@ struct WalkieTalkieCard: View {
     }
 }
 
-// MARK: - Barra de radio en Lets Go Maps
+// MARK: - Barra de radio en Let's Go Maps
 
 /// Con la radio abierta, el mapa muestra quién habla y un botón para hablar sin salir de la navegación.
 struct RadioMapBar: View {

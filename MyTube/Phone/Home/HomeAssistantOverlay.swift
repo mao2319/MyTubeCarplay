@@ -2,7 +2,7 @@ import MapKit
 import SwiftUI
 
 /// Capa del asistente en el inicio: borde tipo Siri al escuchar, tarjeta con la respuesta,
-/// clima y "Lets Go" en espera cuando el iPhone está conectado al carro.
+/// clima y "Let's Go" en espera cuando el iPhone está conectado al carro.
 struct HomeAssistantOverlay: View {
     @ObservedObject var assistant: HomeAssistant
 

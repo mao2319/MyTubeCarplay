@@ -1,12 +1,12 @@
 import Foundation
 
-/// Lo que se puede abrir por voz ("Lets Go, abre YouTube"), Siri o Atajos.
+/// Lo que se puede abrir por voz ("Let's Go, abre YouTube"), Siri o Atajos.
 enum LaunchTarget: Equatable, Hashable {
     case app(UUID)
     case radio
     case karaoke
     case game(GameKind)
-    /// Lets Go Maps (navegación).
+    /// Let's Go Maps (navegación).
     case map
     /// Radioteléfono / Walkie-Talkie.
     case radioPhone
@@ -32,7 +32,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .radio: String(localized: "Emisoras")
         case .karaoke: GameKind.karaoke.title
         case .game(let kind): kind.title
-        case .map: String(localized: "Lets Go Maps")
+        case .map: String(localized: "Let's Go Maps")
         case .radioPhone: String(localized: "Radio de conductores")
         case .prayers: String(localized: "Oraciones")
         case .celebrations: String(localized: "Celebraciones")

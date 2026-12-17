@@ -64,7 +64,7 @@ struct OnThisDayView: View {
                     if items.contains(where: { $0.kind == .evento }) {
                         Text("Hechos históricos: Wikipedia (CC BY-SA).").font(.caption2).foregroundStyle(.secondary)
                     }
-                    Text("También por voz: «Lets Go, ¿qué pasó un día como hoy?».")
+                    Text("También por voz: «Let's Go, ¿qué pasó un día como hoy?».")
                         .font(.footnote).foregroundStyle(.secondary).padding(.bottom, 28)
                 }
             }

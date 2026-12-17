@@ -247,7 +247,7 @@ private struct EmergencyFirstSection: View {
                 .listRowBackground(Color(hex: "#FF3B30"))
             }
         } footer: {
-            Text("Para \(service.title.lowercased()), llama primero a la línea de emergencias. Lets Go además avisa a quienes estén cerca y registrados como \(service.title.lowercased()), pero no reemplaza al \(number).")
+            Text("Para \(service.title.lowercased()), llama primero a la línea de emergencias. Let's Go además avisa a quienes estén cerca y registrados como \(service.title.lowercased()), pero no reemplaza al \(number).")
         }
     }
 }

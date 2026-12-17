@@ -338,9 +338,9 @@ struct RockPaperScissorsGame: VoiceGame {
     }
 }
 
-// MARK: - Asistente "Lets Go"
+// MARK: - Asistente "Let's Go"
 
-/// "Lets Go, abre YouTube", "Lets Go, radio en vivo", "Lets Go, juego ahorcado".
+/// "Let's Go, abre YouTube", "Let's Go, radio en vivo", "Let's Go, juego ahorcado".
 struct AssistantGame: VoiceGame {
     func play(_ s: GameSession) async throws {
         s.visual = .none

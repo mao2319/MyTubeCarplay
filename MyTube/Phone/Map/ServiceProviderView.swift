@@ -23,7 +23,7 @@ struct ServiceProviderView: View {
         Form {
             if let mine = registered, mine.revoked {
                 Section {
-                    Label("El equipo de Lets Go suspendió tu registro de proveedor. Escríbenos desde Soporte si crees que es un error.",
+                    Label("El equipo de Let's Go suspendió tu registro de proveedor. Escríbenos desde Soporte si crees que es un error.",
                           systemImage: "exclamationmark.octagon.fill")
                         .foregroundStyle(.red)
                 }

@@ -126,7 +126,7 @@ final class VoiceEngine: NSObject, ObservableObject {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .search
-        request.contextualStrings = Array(GameText.optionLetters) + ["Lets Go", "Hey Go", "Go"]
+        request.contextualStrings = Array(GameText.optionLetters) + ["Let's Go", "Hey Go", "Go"]
         if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
         self.request = request
 

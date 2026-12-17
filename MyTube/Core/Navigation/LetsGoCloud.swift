@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 import UserNotifications
 
-/// Parte social de Lets Go Maps sobre Supabase (proyecto de Capital Games), con el mismo patrón que
+/// Parte social de Let's Go Maps sobre Supabase (proyecto de Capital Games), con el mismo patrón que
 /// el chat de domicilios de ventas365:
 /// - Sesión anónima (sin cuentas): el conductor solo tiene apodo, avatar y vehículo.
 /// - Lecturas y escrituras por REST, protegidas con RLS (cada quien escribe solo lo suyo).
@@ -227,7 +227,7 @@ final class LetsGoCloud: ObservableObject {
         case notConfigured, disabled, sessionExpired, server(String)
         var errorDescription: String? {
             switch self {
-            case .notConfigured: String(localized: "La comunidad de Lets Go Maps aún no está configurada.")
+            case .notConfigured: String(localized: "La comunidad de Let's Go Maps aún no está configurada.")
             case .disabled: String(localized: "La comunidad aún no está activada. Inténtalo más tarde.")
             case .sessionExpired: String(localized: "No se pudo conectar con la comunidad.")
             case .server(let message): message.isEmpty ? String(localized: "No se pudo conectar con la comunidad.") : message
@@ -268,7 +268,7 @@ final class LetsGoCloud: ObservableObject {
         if message.contains("letsgo_room_full") { return String(localized: "Esa sala ya tiene 200 miembros.") }
         if message.contains("letsgo_room_owner_leave") { return String(localized: "Eres el administrador: para salir, cierra la sala.") }
         if message.contains("letsgo_room_not_owner") { return String(localized: "Solo el administrador de la sala puede hacer eso.") }
-        if message.contains("letsgo_banned") { return String(localized: "Tu cuenta está suspendida en la comunidad de Lets Go.") }
+        if message.contains("letsgo_banned") { return String(localized: "Tu cuenta está suspendida en la comunidad de Let's Go.") }
         if message.contains("letsgo_not_provider") { return String(localized: "Activa «En servicio» en tu registro de proveedor para tomar solicitudes.") }
         // Tabla o función que aún no existe en la base (migración sin aplicar).
         if message.contains("Could not find the") || message.contains("does not exist") || message.contains("schema cache") {

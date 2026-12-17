@@ -99,7 +99,7 @@ struct PrayersView: View {
                     }
                     .padding(.horizontal, 18)
 
-                    Text("También por voz: «Lets Go, reza el Padre Nuestro».")
+                    Text("También por voz: «Let's Go, reza el Padre Nuestro».")
                         .font(.footnote)
                         .foregroundStyle(PrayerPalette.ink.opacity(0.6))
                         .padding(.top, 2)

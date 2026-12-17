@@ -89,6 +89,13 @@ final class VoiceUtilitiesTests: XCTestCase {
     }
 
     @MainActor
+    func testWakeWordWithApostrophe() {
+        // La app ahora se escribe «Let's Go»: el dictado puede traer el apóstrofo.
+        XCTAssertEqual(MapAssistant.wakeCommand("Let's Go, llévame a casa"), "llévame a casa")
+        XCTAssertEqual(LaunchCommand.parse("Let's Go, abre el mapa", apps: []), .map)
+    }
+
+    @MainActor
     func testGuideYesNo() {
         XCTAssertTrue(HomeAssistant.isYes("Sí, léelos"))
         XCTAssertTrue(HomeAssistant.isYes("dale"))
