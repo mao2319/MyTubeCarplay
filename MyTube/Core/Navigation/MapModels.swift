@@ -301,6 +301,21 @@ enum HelpService: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     /// "pide una grúa", "necesito una ambulancia", "llama a la policía", "un mecánico de moto".
+    /// Qué pasó, dicho con palabras («me pinché», «tuve un choque», «no prende»): el subtipo de ayuda.
+    static func situation(in text: String) -> String? {
+        let padded = " \(text) "
+        func has(_ words: [String]) -> Bool { words.contains { padded.contains($0) } }
+        if has(["herido", "herida", "heridos", "medic", "infarto", "desmay", "sangr", "injured", "medical"]) { return "medical" }
+        if has(["accidente", "choque", "chocamos", "me chocaron", "estrell", "crash", "accident"]) { return "accident" }
+        if has(["pinch", "llanta", "neumatico", "flat tire"]) { return "flatTire" }
+        if has(["bateria", "battery"]) { return "battery" }
+        if has(["no prende", "no arranca", "no enciende", "won t start"]) { return "noStart" }
+        if has(["gasolina", "combustible", "sin gas", "fuel", "gas"]) { return "noFuel" }
+        if has(["recalent", "temperatura", "overheat"]) { return "overheated" }
+        if has(["varado", "varada", "vare", "stranded", "stuck"]) { return "stranded" }
+        return nil
+    }
+
     static func requested(in text: String) -> HelpService? {
         if ["grua", "remolque", "tow truck"].contains(where: { text.contains($0) }) { return .tow }
         if ["ambulancia", "ambulance"].contains(where: { text.contains($0) }) { return .ambulance }

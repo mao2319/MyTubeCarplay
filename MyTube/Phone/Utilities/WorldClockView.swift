@@ -3,6 +3,9 @@ import SwiftUI
 /// Relojes del mundo: guarda las zonas horarias que el conductor quiere ver.
 @MainActor
 final class WorldClockStore: ObservableObject {
+    /// Uno solo: el asistente agrega relojes («agrega el reloj de Tokio») y la pantalla los ve.
+    static let shared = WorldClockStore()
+
     @Published var zones: [String] {
         didSet { UserDefaults.standard.set(zones, forKey: key) }
     }
@@ -30,7 +33,7 @@ final class WorldClockStore: ObservableObject {
 }
 
 struct WorldClockView: View {
-    @StateObject private var store = WorldClockStore()
+    @ObservedObject private var store = WorldClockStore.shared
     @State private var adding = false
 
     var body: some View {

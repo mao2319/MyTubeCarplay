@@ -55,6 +55,10 @@ enum MirrorLight: String, CaseIterable, Identifiable {
 final class MirrorCamera: ObservableObject {
     enum State { case idle, ready, denied, failed }
     @Published private(set) var state: State = .idle
+    /// Zoom de la cámara frontal (1× … el máximo del iPhone, hasta 5×), como en la Cámara de Apple.
+    @Published private(set) var zoom: CGFloat = 1
+    @Published private(set) var maxZoom: CGFloat = 1
+    private var device: AVCaptureDevice?
 
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "mirror.session")
@@ -87,6 +91,8 @@ final class MirrorCamera: ObservableObject {
             session.addInput(input)
             session.commitConfiguration()
             configured = true
+            self.device = device
+            maxZoom = min(5, device.maxAvailableVideoZoomFactor)
         }
         state = .ready
         queue.async { [session] in if !session.isRunning { session.startRunning() } }
@@ -94,6 +100,23 @@ final class MirrorCamera: ObservableObject {
 
     func stop() {
         queue.async { [session] in if session.isRunning { session.stopRunning() } }
+    }
+
+    /// `animated`: transición suave (botones 1×/2×); sin animar: sigue el pellizco al instante.
+    func setZoom(_ value: CGFloat, animated: Bool = false) {
+        guard let device else { return }
+        let target = min(max(1, value), maxZoom)
+        zoom = target
+        queue.async {
+            guard (try? device.lockForConfiguration()) != nil else { return }
+            if animated {
+                device.ramp(toVideoZoomFactor: target, withRate: 8)
+            } else {
+                device.cancelVideoZoomRamp()
+                device.videoZoomFactor = target
+            }
+            device.unlockForConfiguration()
+        }
     }
 }
 
@@ -103,6 +126,8 @@ struct MirrorView: View {
     @State private var light: MirrorLight = .neutral
     @State private var intensity: Double = 0.6
     @State private var previousBrightness: CGFloat = UIScreen.main.brightness
+    /// Zoom al empezar el pellizco, y si se está pellizcando (muestra «1.6×» grande).
+    @State private var pinchStart: CGFloat?
     /// Escucha mientras el espejo está abierto: «luz cálida», «luz fría», «apaga la luz», «más brillo»…
     @StateObject private var voice = VoiceEngine()
 
@@ -154,18 +179,79 @@ struct MirrorView: View {
                         .ignoresSafeArea()
                 }
 
-                // Marco de bombillos de camerino.
-                BulbFrame(color: light.bulb, on: light.isOn)
-                    .allowsHitTesting(false)
+                // Marco de bombillos de camerino: con la luz apagada desaparece.
+                if light.isOn {
+                    BulbFrame(color: light.bulb, on: true)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+
+                // Zoom grande mientras se pellizca (como la Cámara).
+                if pinchStart != nil {
+                    Text(zoomText(camera.zoom))
+                        .font(.system(size: 34, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18).padding(.vertical, 8)
+                        .background(.black.opacity(0.45), in: Capsule())
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                }
 
                 VStack {
                     Spacer()
+                    if camera.maxZoom > 1 { zoomButtons }
                     controls
                 }
                 .padding(.bottom, 24)
                 .padding(.horizontal, 20)
             }
+            .animation(.easeInOut(duration: 0.35), value: light.isOn)
+            .animation(.easeInOut(duration: 0.2), value: pinchStart != nil)
+            // Pellizcar para acercar o alejar; doble toque: 1× ↔ 2×.
+            .gesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        let start = pinchStart ?? camera.zoom
+                        if pinchStart == nil { pinchStart = start }
+                        camera.setZoom(start * value.magnification)
+                    }
+                    .onEnded { _ in pinchStart = nil }
+            )
+            .onTapGesture(count: 2) {
+                camera.setZoom(camera.zoom < 1.5 ? min(2, camera.maxZoom) : 1, animated: true)
+                UISelectionFeedbackGenerator().selectionChanged()
+            }
         }
+    }
+
+    /// Botones de zoom como en la Cámara: 1× y 2× (el activo muestra el valor exacto).
+    private var zoomButtons: some View {
+        HStack(spacing: 8) {
+            ForEach([CGFloat(1), 2].filter { $0 <= camera.maxZoom }, id: \.self) { preset in
+                let active = preset == 1 ? camera.zoom < 1.5 : camera.zoom >= 1.5
+                Button {
+                    camera.setZoom(preset, animated: true)
+                    UISelectionFeedbackGenerator().selectionChanged()
+                } label: {
+                    Text(active ? zoomText(camera.zoom) : (preset == 1 ? "1×" : "2×"))
+                        .font(.system(size: active ? 13 : 12, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(active ? Color(hex: "#FFD60A") : .white)
+                        .frame(width: active ? 40 : 32, height: active ? 40 : 32)
+                        .background(.black.opacity(0.45), in: Circle())
+                }
+                .accessibilityLabel(Text("Zoom \(Int(preset))×"))
+            }
+        }
+        .padding(6)
+        .background(.black.opacity(0.25), in: Capsule())
+        .padding(.bottom, 12)
+        .animation(.spring(duration: 0.25), value: camera.zoom >= 1.5)
+    }
+
+    private func zoomText(_ zoom: CGFloat) -> String {
+        zoom < 1.05 ? "1×" : String(format: "%.1f×", zoom)
     }
 
     private var controls: some View {
@@ -241,7 +327,7 @@ struct MirrorView: View {
         }
     }
 
-    enum Command: Equatable { case tone(MirrorLight), brighter, dimmer }
+    enum Command: Equatable { case tone(MirrorLight), brighter, dimmer, zoomIn, zoomOut }
 
     /// «Luz cálida», «luz fría», «luz neutra», «glam», «apaga la luz», «enciende la luz», «más/menos brillo».
     static func command(in text: String) -> Command? {
@@ -253,6 +339,8 @@ struct MirrorView: View {
         if has(["neutra", "neutral", "natural", "blanca"]) { return .tone(.neutral) }
         if has(["glam", "rosa", "pink"]) { return .tone(.glam) }
         if has(["enciende", "prende", "encender", "turn on", "lights on"]) { return .tone(.neutral) }
+        if has(["acerca", "acercar", "zoom", "mas cerca", "agranda", "zoom in", "closer"]) && !has(["aleja", "zoom out"]) { return .zoomIn }
+        if has(["aleja", "alejar", "mas lejos", "zoom out", "farther"]) { return .zoomOut }
         if has(["mas brillo", "mas luz", "sube", "brighter", "more light"]) { return .brighter }
         if has(["menos brillo", "menos luz", "baja", "dimmer", "less light"]) { return .dimmer }
         return nil
@@ -278,6 +366,12 @@ struct MirrorView: View {
             intensity = max(0.2, intensity - 0.2)
             applyBrightness()
             return lang.t("Menos brillo.", "Dimmer.")
+        case .zoomIn:
+            camera.setZoom(min(camera.maxZoom, camera.zoom + 1), animated: true)
+            return lang.t("Acerqué.", "Zoomed in.")
+        case .zoomOut:
+            camera.setZoom(1, animated: true)
+            return lang.t("Alejé.", "Zoomed out.")
         case nil:
             return nil
         }

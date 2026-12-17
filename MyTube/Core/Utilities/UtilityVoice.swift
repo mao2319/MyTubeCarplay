@@ -8,11 +8,55 @@ import Foundation
 enum UtilityVoice {
     static func respond(to spoken: String, _ lang: GameLanguage) async -> String? {
         let text = GameText.normalize(spoken)
+        if let place = addClockPlace(text) { return await addClock(place, lang) }
         if let place = worldTimePlace(text) { return await worldTime(place, lang) }
         if let reminder = reminderText(spoken) { return addReminder(reminder, lang) }
         if let day = agendaDay(text) { return await agenda(day: day, lang) }
         if isHeadingQuestion(text) { return heading(lang) }
+        if let command = routeCommand(text) { return route(command, lang) }
         return nil
+    }
+
+    // MARK: - Recorridos (brújula)
+
+    enum RouteCommand: Equatable { case start, stop, status }
+
+    /// «Graba mi recorrido», «termina el recorrido», «¿cuánto llevo recorrido?».
+    static func routeCommand(_ text: String) -> RouteCommand? {
+        let padded = " \(text) "
+        // Solo «recorrido» («ruta» es de la navegación: «inicia la ruta a Medellín»).
+        guard [" recorrido", " route recording", " record my route", " my route"].contains(where: { padded.contains($0) }) else { return nil }
+        if [" graba", " grabar", " empieza", " inicia", " comienza", " record", " start"].contains(where: { padded.contains($0) }) { return .start }
+        if [" termina", " deten", " para ", " finaliza", " guarda", " stop", " end"].contains(where: { padded.contains($0) }) { return .stop }
+        if [" cuanto llevo", " cuantos kilometros", " how far", " how long"].contains(where: { padded.contains($0) }) { return .status }
+        return nil
+    }
+
+    private static func route(_ command: RouteCommand, _ lang: GameLanguage) -> String {
+        let model = CompassModel.shared
+        let unit = MapStore.shared.unit
+        switch command {
+        case .start:
+            guard !model.recording else { return lang.t("Ya estoy grabando tu recorrido.", "I'm already recording your route.") }
+            model.startRecording()
+            return lang.t("Listo, grabo tu recorrido. Di «termina el recorrido» para guardarlo.",
+                          "Okay, recording your route. Say “stop the route” to save it.")
+        case .stop:
+            guard model.recording else { return lang.t("No estoy grabando ningún recorrido.", "I'm not recording a route.") }
+            guard let track = model.stopRecording() else {
+                return lang.t("El recorrido fue muy corto y no lo guardé.", "The route was too short, so I didn't save it.")
+            }
+            let minutes = max(1, Int(track.duration / 60))
+            return lang.t("Guardé tu recorrido: \(unit.spoken(track.distance, language: lang)) en \(minutes) minutos.",
+                          "Saved your route: \(unit.spoken(track.distance, language: lang)) in \(minutes) minutes.")
+        case .status:
+            guard model.recording, let start = model.recordStart else {
+                return lang.t("No estoy grabando ningún recorrido.", "I'm not recording a route.")
+            }
+            let minutes = max(1, Int(Date().timeIntervalSince(start) / 60))
+            return lang.t("Llevas \(unit.spoken(model.trailDistance, language: lang)) en \(minutes) minutos.",
+                          "So far \(unit.spoken(model.trailDistance, language: lang)) in \(minutes) minutes.")
+        }
     }
 
     // MARK: - Reloj mundial
@@ -26,6 +70,45 @@ enum UtilityVoice {
             }
         }
         return nil
+    }
+
+    /// «Agrega el reloj de Tokio», «add a clock for London».
+    static func addClockPlace(_ text: String) -> String? {
+        for trigger in ["agrega el reloj de ", "agrega un reloj de ", "agrega reloj de ", "anade el reloj de ", "añade el reloj de ",
+                        "add a clock for ", "add the clock for ", "add clock for "] {
+            if let range = text.range(of: trigger) {
+                let place = text[range.upperBound...].trimmingCharacters(in: .whitespaces)
+                if !place.isEmpty { return place }
+            }
+        }
+        return nil
+    }
+
+    /// Zona horaria y nombre de un lugar dicho.
+    static func timeZone(for place: String) async -> (zone: TimeZone, name: String)? {
+        guard let placemark = try? await CLGeocoder().geocodeAddressString(place).first, let zone = placemark.timeZone else { return nil }
+        return (zone, placemark.locality ?? placemark.country ?? place.capitalized)
+    }
+
+    static func addClock(_ place: String, _ lang: GameLanguage) async -> String {
+        guard let found = await timeZone(for: place) else { return lang.t("No encontré «\(place)».", "I couldn't find “\(place)”.") }
+        WorldClockStore.shared.add(found.zone.identifier)
+        var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(lang.locale)
+        style.timeZone = found.zone
+        return lang.t("Agregué el reloj de \(found.name). Allá son las \(Date().formatted(style)).",
+                      "Added a clock for \(found.name). It's \(Date().formatted(style)) there.")
+    }
+
+    /// «Tienes relojes de Madrid, 3:00 p. m.; Tokio, 5:00 a. m.» (sin la zona propia). nil si no hay otros.
+    static func clocksSummary(_ lang: GameLanguage) -> String? {
+        let others = WorldClockStore.shared.zones.filter { $0 != TimeZone.current.identifier }.compactMap(TimeZone.init(identifier:))
+        guard !others.isEmpty else { return nil }
+        let list = others.prefix(5).map { zone -> String in
+            var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(lang.locale)
+            style.timeZone = zone
+            return "\(WorldClockStore.cityName(zone.identifier)), \(Date().formatted(style))"
+        }.joined(separator: "; ")
+        return lang.t("Tus relojes: \(list).", "Your clocks: \(list).")
     }
 
     private static func worldTime(_ place: String, _ lang: GameLanguage) async -> String {
@@ -109,6 +192,24 @@ enum UtilityVoice {
                       "\(when.capitalizedFirst) you have \(events.count) \(events.count == 1 ? "event" : "events"): \(list).")
     }
 
+    /// Al abrir el calendario: hoy (con detalle), mañana y la semana (cuántos).
+    static func agendaOverview(_ lang: GameLanguage) async -> String {
+        let today = await agenda(day: 0, lang)
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return today }
+        let store = EKEventStore()
+        let calendar = Calendar.current
+        func count(from start: Date, days: Int) -> Int {
+            let end = calendar.date(byAdding: .day, value: days, to: start) ?? start
+            return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil)).count
+        }
+        let startToday = calendar.startOfDay(for: Date())
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: startToday) ?? startToday
+        let tomorrowCount = count(from: tomorrow, days: 1)
+        let weekCount = count(from: startToday, days: 7)
+        return today + " " + lang.t("Mañana: \(tomorrowCount) \(tomorrowCount == 1 ? "evento" : "eventos"). Esta semana: \(weekCount) en total.",
+                                     "Tomorrow: \(tomorrowCount) \(tomorrowCount == 1 ? "event" : "events"). This week: \(weekCount) in total.")
+    }
+
     // MARK: - Brújula
 
     static func isHeadingQuestion(_ text: String) -> Bool {
@@ -127,5 +228,28 @@ enum UtilityVoice {
             : ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"]
         let name = names[Int((degrees / 45).rounded()) % 8]
         return lang.t("Vas hacia el \(name), \(Int(degrees)) grados.", "You're heading \(name), \(Int(degrees)) degrees.")
+    }
+}
+
+/// La orden con la que se abrió una utilidad por voz («inicia el cronómetro», «calcula 25 por 4»): la pantalla
+/// la ejecuta al abrirse. Solo se guarda si dice algo más que el nombre de la utilidad.
+@MainActor
+enum UtilityInbox {
+    private static var pending: (kind: UtilityKind, command: String)?
+
+    static func store(_ spoken: String, for kind: UtilityKind) {
+        var rest = " " + LaunchCommand.strip(spoken) + " "
+        for alias in kind.aliases.map(LaunchCommand.strip).sorted(by: { $0.count > $1.count }) where !alias.isEmpty {
+            rest = rest.replacingOccurrences(of: " \(alias) ", with: " ")
+        }
+        let leftover = rest.trimmingCharacters(in: .whitespaces)
+        pending = leftover.isEmpty ? nil : (kind, spoken)
+    }
+
+    /// La orden pendiente de esa utilidad (una sola vez).
+    static func take(_ kind: UtilityKind) -> String? {
+        guard let pending, pending.kind == kind else { return nil }
+        self.pending = nil
+        return pending.command
     }
 }

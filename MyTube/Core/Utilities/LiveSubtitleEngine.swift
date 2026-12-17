@@ -6,13 +6,30 @@ import Speech
 final class SinkBox: @unchecked Sendable {
     private let lock = NSLock()
     private var requests: [SFSpeechAudioBufferRecognitionRequest] = []
+    private var currentLevel: Float = 0
 
     func set(_ requests: [SFSpeechAudioBufferRecognitionRequest]) {
         lock.lock(); self.requests = requests; lock.unlock()
     }
     func append(_ buffer: AVAudioPCMBuffer) {
-        lock.lock(); let current = requests; lock.unlock()
+        // Volumen de la voz (RMS) para las ondas de «escuchando».
+        var rms: Float = 0
+        if let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 {
+            let count = Int(buffer.frameLength)
+            var sum: Float = 0
+            for i in stride(from: 0, to: count, by: 4) { sum += channel[i] * channel[i] }
+            rms = (sum / Float(max(1, count / 4))).squareRoot()
+        }
+        lock.lock()
+        let current = requests
+        currentLevel = currentLevel * 0.6 + rms * 0.4
+        lock.unlock()
         current.forEach { $0.append(buffer) }
+    }
+
+    var level: Float {
+        lock.lock(); defer { lock.unlock() }
+        return currentLevel
     }
 }
 
@@ -33,6 +50,9 @@ final class LiveSubtitleEngine: ObservableObject {
     @Published var voiceEnabled = true
 
     private let synth = AVSpeechSynthesizer()
+
+    /// Volumen actual del micrófono (0…~0.3) para animar las ondas; 0 si no está escuchando.
+    var inputLevel: Float { running ? sinks.level : 0 }
 
     private let audioEngine = AVAudioEngine()
     private let sinks = SinkBox()

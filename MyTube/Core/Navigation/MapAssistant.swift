@@ -345,6 +345,10 @@ final class MapAssistant: ObservableObject {
             engine.say(reply)
             return
         }
+        if let reply = await WeatherVoice.respond(to: answer, lang) {
+            engine.say(reply)
+            return
+        }
         if let reply = ExpenseAssistant.respond(to: answer, lang) {
             engine.say(reply)
             return

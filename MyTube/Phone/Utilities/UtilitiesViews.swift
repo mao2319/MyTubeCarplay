@@ -1,5 +1,6 @@
 import CoreLocation
 import EventKit
+import MapKit
 import SwiftUI
 
 // MARK: - Datos compartidos
@@ -46,7 +47,16 @@ final class WeatherStore: ObservableObject {
 /// Rumbo, coordenadas, altitud y ciudad.
 @MainActor
 final class CompassModel: NSObject, ObservableObject, CLLocationManagerDelegate {
+    /// Uno solo: el recorrido sigue grabándose aunque se cierre la brújula.
+    static let shared = CompassModel()
+
     @Published private(set) var heading: Double = 0
+    // Recorrido en curso
+    @Published private(set) var recording = false
+    @Published private(set) var trail: [CLLocationCoordinate2D] = []
+    @Published private(set) var trailDistance: Double = 0
+    private(set) var recordStart: Date?
+    private var startPlace = ""
     @Published private(set) var location: CLLocation?
     @Published private(set) var place = ""
     @Published private(set) var denied = false
@@ -64,12 +74,56 @@ final class CompassModel: NSObject, ObservableObject, CLLocationManagerDelegate 
     }
 
     func stop() {
+        // Grabando, la ubicación sigue (también en segundo plano) hasta terminar el recorrido.
+        guard !recording else { manager.stopUpdatingHeading(); return }
         manager.stopUpdatingLocation()
         manager.stopUpdatingHeading()
     }
 
+    // MARK: Recorrido
+
+    func startRecording() {
+        guard !recording else { return }
+        start()
+        trail = location.map { [$0.coordinate] } ?? []
+        trailDistance = 0
+        recordStart = Date()
+        startPlace = place
+        recording = true
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true
+    }
+
+    /// Termina y guarda en «Mis recorridos». Devuelve el recorrido (nil si fue demasiado corto).
+    @discardableResult
+    func stopRecording() -> CompassTrack? {
+        guard recording, let start = recordStart else { return nil }
+        recording = false
+        manager.allowsBackgroundLocationUpdates = false
+        defer { trail = []; trailDistance = 0; recordStart = nil }
+        guard trail.count >= 2, trailDistance >= 20 else { return nil }
+        let track = CompassTrack(startedAt: start, endedAt: Date(), distance: trailDistance,
+                                 startPlace: startPlace, endPlace: place,
+                                 points: CompassTrackStore.simplified(trail))
+        CompassTrackStore.shared.add(track)
+        return track
+    }
+
     private func update(_ new: CLLocation) {
         location = new
+        if recording, new.horizontalAccuracy > 0, new.horizontalAccuracy <= 50 {
+            if let last = trail.last {
+                let step = CLLocation(latitude: last.latitude, longitude: last.longitude).distance(from: new)
+                // Cada 8 m (sin sumar el ruido del GPS estando quieto).
+                if step >= 8 {
+                    trail.append(new.coordinate)
+                    trailDistance += step
+                }
+            } else {
+                trail.append(new.coordinate)
+            }
+        }
         if let geocodedAt, geocodedAt.distance(from: new) < 500 { return }
         geocodedAt = new
         Task {
@@ -389,9 +443,19 @@ final class CalculatorModel: ObservableObject {
     func start() {
         guard task == nil else { return }
         listening = true
+        let initial = UtilityInbox.take(.calculator)
         task = Task { [weak self] in
             guard let self else { return }
             await self.voice.prepare(language: self.lang)
+            // Abierta por voz con una operación («calcula 25 por 4»): la resuelve; si no, explica qué decir.
+            if self.voice.speechAvailable {
+                if let initial, VoiceCalculator.isOperation(initial, language: self.lang) {
+                    await self.handle(initial)
+                } else {
+                    await self.voice.speak(self.lang.t("Te escucho. Dime una operación, por ejemplo: 25 por 4, o el 20 por ciento de 150.",
+                                                       "I'm listening. Say an operation, for example: 25 times 4, or 20 percent of 150."))
+                }
+            }
             while !Task.isCancelled {
                 guard self.voice.speechAvailable else {
                     self.message = self.lang.t("Sin permiso de micrófono: usa el teclado.", "No microphone permission: use the keypad.")
@@ -425,6 +489,7 @@ final class CalculatorModel: ObservableObject {
         }
         guard VoiceCalculator.isOperation(heard, language: lang) else {
             message = lang.t("Di una operación, por ejemplo «25 por 4».", "Say an operation, like “25 times 4”.")
+            await voice.speak(message)
             return
         }
         expression = heard
@@ -718,6 +783,11 @@ struct CalendarView: View {
 
 struct WeatherScreen: View {
     @ObservedObject private var store = WeatherStore.shared
+    @ObservedObject private var cities = WeatherCities.shared
+    @State private var adding = false
+    @State private var newCity = ""
+    @State private var notFound = false
+    private var lang: GameLanguage { .current }
 
     var body: some View {
         ScrollView {
@@ -730,30 +800,120 @@ struct WeatherScreen: View {
                                        description: Text("Activa la ubicación en Ajustes o revisa tu conexión."))
                     .padding(.top, 60)
             }
+            citiesSection
         }
         .frame(maxWidth: .infinity)
         .background(LinearGradient(colors: [Color(hex: "#0B3D91"), Color(hex: "#3E8EDE")], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .toolbarColorScheme(.dark, for: .navigationBar)
-        .refreshable { await store.load(ask: true, force: true) }
-        .task { await store.load(ask: true) }
+        .refreshable {
+            await store.load(ask: true, force: true)
+            await cities.refresh(force: true)
+        }
+        .task {
+            await store.load(ask: true)
+            await cities.refresh()
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { newCity = ""; adding = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(Text("Agregar ciudad"))
+            }
+        }
+        .alert("Agregar ciudad", isPresented: $adding) {
+            TextField("Ciudad (ej. Medellín)", text: $newCity)
+            Button("Agregar") {
+                let name = newCity
+                Task { if await cities.add(named: name) == nil { notFound = true } }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("También por voz: «agrega Medellín al clima».")
+        }
+        .alert("No encontré esa ciudad", isPresented: $notFound) { Button("OK", role: .cancel) {} }
+    }
+
+    /// Otras ciudades guardadas: temperatura y estado; mantener presionado para quitarla.
+    @ViewBuilder
+    private var citiesSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Mis ciudades").font(.headline)
+                Spacer()
+                Button { newCity = ""; adding = true } label: { Label("Agregar", systemImage: "plus.circle.fill") }
+                    .font(.subheadline.weight(.semibold))
+            }
+            if cities.cities.isEmpty {
+                Text("Agrega las ciudades que visitas para ver su clima de un vistazo. También por voz: «agrega Medellín al clima».")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+            }
+            ForEach(cities.cities) { city in
+                HStack(spacing: 12) {
+                    Image(systemName: cities.reports[city.id].map { WeatherReport.symbol($0.code) } ?? "cloud")
+                        .symbolRenderingMode(.multicolor)
+                        .font(.title2)
+                        .frame(width: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(city.name).font(.headline)
+                        if let report = cities.reports[city.id] {
+                            Text(WeatherReport.description(report.code, lang).capitalizedFirst).font(.caption).foregroundStyle(.white.opacity(0.75))
+                        }
+                    }
+                    Spacer()
+                    if let report = cities.reports[city.id] {
+                        Text("\(Int(report.temperature.rounded()))°").font(.title2.weight(.semibold)).monospacedDigit()
+                    } else {
+                        ProgressView().tint(.white)
+                    }
+                }
+                .padding(14)
+                .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contextMenu {
+                    Button(role: .destructive) { withAnimation { cities.remove(city.id) } } label: {
+                        Label("Quitar \(city.name)", systemImage: "trash")
+                    }
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal)
+        .padding(.bottom, 24)
     }
 }
 
 // MARK: Brújula
 
 struct CompassView: View {
-    @StateObject private var model = CompassModel()
+    @ObservedObject private var model = CompassModel.shared
+    @ObservedObject private var tracks = CompassTrackStore.shared
+    @State private var savedMessage: String?
+    /// El mapa de donde estoy, dentro de la esfera y girando con la orientación.
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var lastCameraHeading: Double = -999
+    /// Escala del mapa (toques en + / −).
+    @State private var distance: Double = 1_600
     private var lang: GameLanguage { .current }
 
     var body: some View {
         VStack(spacing: 30) {
             Spacer(minLength: 0)
             dial
+                .overlay(alignment: .bottomTrailing) {
+                    // Acercar o alejar el mapa de la esfera.
+                    VStack(spacing: 6) {
+                        Button { distance = max(400, distance / 2) } label: { Image(systemName: "plus") }
+                        Button { distance = min(25_000, distance * 2) } label: { Image(systemName: "minus") }
+                    }
+                    .font(.headline)
+                    .buttonStyle(.bordered)
+                    .tint(.white)
+                    .offset(x: 18, y: 10)
+                }
             Text("\(Int(model.heading.rounded()) % 360)° \(CompassModel.cardinal(model.heading, lang))")
                 .font(.system(size: 56, weight: .light, design: .rounded))
                 .monospacedDigit()
             details
+            recordControls
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
@@ -765,7 +925,65 @@ struct CompassView: View {
         .onDisappear { model.stop() }
     }
 
+    /// Mapa de la ciudad centrado en mí; arriba queda hacia donde miro (como la esfera).
+    @ViewBuilder
+    private var mapDisc: some View {
+        if let location = model.location {
+            Map(position: $camera, interactionModes: []) {
+                // La ruta que voy recorriendo.
+                if model.trail.count > 1 {
+                    MapPolyline(coordinates: model.trail).stroke(Color(hex: "#FF9F0A"), lineWidth: 5)
+                }
+            }
+                .mapStyle(.standard(elevation: .flat, pointsOfInterest: .including([.gasStation, .parking, .hospital, .police]), showsTraffic: false))
+                .frame(width: 250, height: 250)
+                .clipShape(Circle())
+                .overlay(Circle().fill(RadialGradient(colors: [.clear, .black.opacity(0.55)], center: .center, startRadius: 90, endRadius: 128)))
+                .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+                .overlay { positionMarker }
+                .onAppear { moveCamera(location, force: true) }
+                .onChange(of: model.heading) { _, _ in moveCamera(location) }
+                .onChange(of: model.location) { _, new in if let new { moveCamera(new, force: true) } }
+                .onChange(of: distance) { _, _ in moveCamera(location, force: true) }
+                .accessibilityLabel(Text(model.place.isEmpty ? String(localized: "Mapa de tu ubicación") : model.place))
+        } else {
+            Circle().fill(.white.opacity(0.06)).frame(width: 250, height: 250)
+        }
+    }
+
+    /// Yo, en el centro: punto azul con la flecha hacia donde miro (siempre arriba).
+    private var positionMarker: some View {
+        ZStack {
+            Image(systemName: "location.north.fill")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(Color(hex: "#0A84FF"))
+                .offset(y: -22)
+                .shadow(color: .black.opacity(0.4), radius: 2)
+            Circle().fill(.white).frame(width: 22, height: 22).shadow(color: .black.opacity(0.35), radius: 3)
+            Circle().fill(Color(hex: "#0A84FF")).frame(width: 15, height: 15)
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Sigue la orientación sin recalcular el mapa por cada grado (se mueve cuando cambia más de 2°).
+    private func moveCamera(_ location: CLLocation, force: Bool = false) {
+        let heading = model.heading
+        guard force || abs(heading - lastCameraHeading) > 2 else { return }
+        lastCameraHeading = heading
+        withAnimation(.linear(duration: 0.2)) {
+            camera = .camera(MapCamera(centerCoordinate: location.coordinate, distance: distance, heading: heading, pitch: 0))
+        }
+    }
+
+    /// El mapa queda fijo (ya gira con la cámara); encima, la esfera que gira con la orientación.
     private var dial: some View {
+        ZStack {
+            mapDisc
+            dialMarks
+        }
+    }
+
+    private var dialMarks: some View {
         ZStack {
             ForEach(0..<72, id: \.self) { i in
                 Capsule()
@@ -789,6 +1007,40 @@ struct CompassView: View {
         }
         .frame(width: 310, height: 310)
         .accessibilityHidden(true)
+    }
+
+    /// Grabar el recorrido (sigue aunque se cierre la brújula) e historial.
+    private var recordControls: some View {
+        VStack(spacing: 10) {
+            Button {
+                if model.recording {
+                    let track = model.stopRecording()
+                    savedMessage = track.map { lang.t("Guardado: \(MapStore.shared.unit.short($0.distance)).", "Saved: \(MapStore.shared.unit.short($0.distance)).") }
+                        ?? lang.t("Recorrido muy corto: no se guardó.", "Too short: not saved.")
+                } else {
+                    savedMessage = nil
+                    model.startRecording()
+                }
+            } label: {
+                Label(model.recording
+                      ? lang.t("Terminar · \(MapStore.shared.unit.short(model.trailDistance))", "Stop · \(MapStore.shared.unit.short(model.trailDistance))")
+                      : lang.t("Grabar recorrido", "Record route"),
+                      systemImage: model.recording ? "stop.circle.fill" : "record.circle")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(model.recording ? Color(hex: "#FF453A") : Color(hex: "#FF9F0A"))
+            if let savedMessage { Text(savedMessage).font(.footnote).foregroundStyle(.white.opacity(0.8)) }
+            NavigationLink {
+                CompassTracksView()
+            } label: {
+                Label(lang.t("Mis recorridos (\(tracks.tracks.count))", "My routes (\(tracks.tracks.count))"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .tint(.white)
+        }
+        .padding(.horizontal, 24)
     }
 
     @ViewBuilder

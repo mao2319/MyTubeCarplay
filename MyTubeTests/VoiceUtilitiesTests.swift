@@ -43,12 +43,68 @@ final class VoiceUtilitiesTests: XCTestCase {
     }
 
     @MainActor
+    func testUtilityOpeningCommand() {
+        // «Inicia el cronómetro»: el cronómetro recibe la orden al abrirse.
+        UtilityInbox.store("inicia el cronómetro", for: .stopwatch)
+        XCTAssertEqual(UtilityInbox.take(.stopwatch), "inicia el cronómetro")
+        XCTAssertNil(UtilityInbox.take(.stopwatch))
+        // «Abre recordatorios» solo abre: no se guarda como recordatorio.
+        UtilityInbox.store("abre recordatorios", for: .reminders)
+        XCTAssertNil(UtilityInbox.take(.reminders))
+        // La orden es solo para la utilidad que se abrió.
+        UtilityInbox.store("calcula 25 por 4", for: .calculator)
+        XCTAssertNil(UtilityInbox.take(.reminders))
+        XCTAssertEqual(UtilityInbox.take(.calculator), "calcula 25 por 4")
+    }
+
+    func testSOSVoiceUnderstanding() {
+        let police = GameText.normalize("Solicita ayuda y asistencia de policía")
+        XCTAssertEqual(HelpService.requested(in: police), .police)
+        let crash = GameText.normalize("Tuve un accidente, necesito una ambulancia")
+        XCTAssertEqual(HelpService.situation(in: crash), "accident")
+        XCTAssertEqual(HelpService.requested(in: crash), .ambulance)
+        XCTAssertEqual(HelpService.situation(in: GameText.normalize("me quedé varado, mándame una grúa")), "stranded")
+        XCTAssertEqual(HelpService.situation(in: GameText.normalize("se pinchó la llanta")), "flatTire")
+        XCTAssertEqual(HelpService.situation(in: GameText.normalize("hay un herido")), "medical")
+    }
+
+    @MainActor
+    func testWeatherCityCommands() {
+        XCTAssertEqual(WeatherVoice.command(in: GameText.normalize("Agrega Medellín al clima")), .add("medellin"))
+        XCTAssertEqual(WeatherVoice.command(in: GameText.normalize("añade la ciudad de Cali a mis ciudades")), .add("cali"))
+        XCTAssertEqual(WeatherVoice.command(in: GameText.normalize("quita Bogotá del tiempo")), .remove("bogota"))
+        // Sin mencionar el clima no es de aquí (p. ej. un gasto).
+        XCTAssertNil(WeatherVoice.command(in: GameText.normalize("agrega peaje por 16 mil")))
+    }
+
+    @MainActor
+    func testRouteAndClockCommands() {
+        XCTAssertEqual(UtilityVoice.routeCommand(GameText.normalize("graba mi recorrido")), .start)
+        XCTAssertEqual(UtilityVoice.routeCommand(GameText.normalize("termina el recorrido")), .stop)
+        XCTAssertEqual(UtilityVoice.routeCommand(GameText.normalize("¿cuánto llevo de recorrido?")), .status)
+        // «Ruta» es de la navegación, no del recorrido de la brújula.
+        XCTAssertNil(UtilityVoice.routeCommand(GameText.normalize("inicia la ruta a Medellín")))
+        XCTAssertEqual(UtilityVoice.addClockPlace(GameText.normalize("Agrega el reloj de Tokio")), "tokio")
+        XCTAssertNil(UtilityVoice.addClockPlace(GameText.normalize("qué hora es en Tokio")))
+    }
+
+    @MainActor
+    func testGuideYesNo() {
+        XCTAssertTrue(HomeAssistant.isYes("Sí, léelos"))
+        XCTAssertTrue(HomeAssistant.isYes("dale"))
+        XCTAssertFalse(HomeAssistant.isYes("no gracias"))
+        XCTAssertTrue(HomeAssistant.isNo("no, gracias"))
+    }
+
+    @MainActor
     func testMirrorVoiceCommands() {
         XCTAssertEqual(MirrorView.command(in: GameText.normalize("luz cálida")), .tone(.warm))
         XCTAssertEqual(MirrorView.command(in: GameText.normalize("apaga la luz")), .tone(.off))
         XCTAssertEqual(MirrorView.command(in: GameText.normalize("luz fría")), .tone(.cool))
         XCTAssertEqual(MirrorView.command(in: GameText.normalize("más brillo")), .brighter)
         XCTAssertNil(MirrorView.command(in: GameText.normalize("hola")))
+        XCTAssertEqual(MirrorView.command(in: GameText.normalize("acerca")), .zoomIn)
+        XCTAssertEqual(MirrorView.command(in: GameText.normalize("aleja el zoom")), .zoomOut)
     }
 
     @MainActor

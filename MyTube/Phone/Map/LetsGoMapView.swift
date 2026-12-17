@@ -122,7 +122,7 @@ struct LetsGoMapView: View {
         }
         .onChange(of: sheet?.id) { _, id in
             // Gastos y las conversaciones usan el micrófono.
-            let usesMicrophone = id.map { $0 == "expenses" || $0.hasPrefix("help-") } ?? false
+            let usesMicrophone = id.map { $0 == "expenses" || $0.hasPrefix("sos") || $0.hasPrefix("help-") } ?? false
             if usesMicrophone { assistant.stopHandsFree() } else if !isCar { assistant.startHandsFree() }
         }
         .sheet(item: $sheet) { sheet in

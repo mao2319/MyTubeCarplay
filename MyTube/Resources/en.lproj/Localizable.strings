@@ -1250,3 +1250,31 @@
 "Permisos del iPhone" = "iPhone permissions";
 "sin ubicación" = "no location";
 "activo" = "on";
+
+/* SOS por voz, ciudades del clima, brújula con mapa */
+"Te escuché" = "I heard you";
+"Ciudad (ej. Medellín)" = "City (e.g. Medellín)";
+"Agregar" = "Add";
+"No encontré esa ciudad" = "I couldn't find that city";
+"Quitar %@" = "Remove %@";
+"También por voz: «agrega Medellín al clima»." = "Also by voice: “add Medellín to the weather”.";
+"Mis ciudades" = "My cities";
+"Agrega las ciudades que visitas para ver su clima de un vistazo. También por voz: «agrega Medellín al clima»." = "Add the cities you visit to see their weather at a glance. Also by voice: “add Medellín to the weather”.";
+"Mapa de tu ubicación" = "Map of your location";
+
+/* Recorridos de la brújula */
+"Sin recorridos" = "No routes";
+"En la brújula toca «Grabar recorrido» o di «graba mi recorrido»." = "In the compass tap “Record route” or say “record my route”.";
+"Recorridos" = "Routes";
+"Mis recorridos" = "My routes";
+"Distancia total" = "Total distance";
+"Velocidad promedio" = "Average speed";
+"Inicio" = "Start";
+"Fin" = "End";
+"Desde" = "From";
+"Hasta" = "To";
+"¿Borrar todos los recorridos?" = "Delete all routes?";
+"Borrar todos" = "Delete all";
+"Se borran de este iPhone. No se puede deshacer." = "They're deleted from this iPhone. This can't be undone.";
+"Escuchando y detectando el idioma" = "Listening and detecting the language";
+"Micrófono apagado" = "Microphone off";

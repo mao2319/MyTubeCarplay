@@ -111,7 +111,8 @@ final class HomeAssistant: ObservableObject {
         guard !suspended else { return }
         suspended = true
         stopHandsFree()
-        cancel()
+        // Si está guiando lo que acaba de abrir («¿Qué oración rezamos?»), la conversación sigue.
+        if !guiding { cancel() }
     }
 
     func resume() {
@@ -166,7 +167,8 @@ final class HomeAssistant: ObservableObject {
                 }
                 await self.wakeVoice.prepare(language: self.lang, mixing: true)
                 guard self.wakeVoice.speechAvailable else {
-                    try? await Task.sleep(for: .seconds(10))
+                    // El micrófono o el reconocimiento no estaban listos: se reintenta pronto.
+                    try? await Task.sleep(for: .seconds(2))
                     continue
                 }
                 self.isWaitingForWakeWord = true
@@ -212,6 +214,16 @@ final class HomeAssistant: ObservableObject {
         showCard()
         prompt = text
         await voice.prepare(language: lang)
+        guard voice.speechAvailable else {
+            // Sin micrófono o sin reconocimiento de voz no puede escuchar: lo dice en vez de quedarse callado.
+            prompt = lang.t("Para escucharte necesito el micrófono y el reconocimiento de voz. Actívalos en Ajustes › Lets Go MyCar.",
+                            "To hear you I need the microphone and speech recognition. Turn them on in Settings › Lets Go MyCar.")
+            await voice.speak(prompt)
+            isActive = false
+            followUp = nil
+            scheduleHide()
+            return
+        }
         await voice.speak(text)
         guard !Task.isCancelled else { return } // cancel() ya limpió el estado
         // Tiempo para pensar la respuesta después de la pregunta.
@@ -341,6 +353,11 @@ final class HomeAssistant: ObservableObject {
         heard = answer
         showCard()
         if let reply = await AlarmAssistant.respond(to: answer, lang) {
+            await say(reply)
+            return
+        }
+        // «Agrega Medellín al clima», «quita Cali del clima».
+        if let reply = await WeatherVoice.respond(to: answer, lang) {
             await say(reply)
             return
         }
@@ -531,8 +548,15 @@ final class HomeAssistant: ObservableObject {
     private func launch(_ answer: String, fallbackToAI: Bool, launchOnlyExact: Bool = false) async {
         if let target = LaunchCommand.parse(answer, apps: AppCatalogStore.shared.visibleApps),
            !launchOnlyExact || LaunchCommand.strip(answer).split(separator: " ").count <= 3 {
+            // «Inicia el cronómetro», «calcula 25 por 4»: la utilidad ejecuta la orden al abrirse.
+            if case .utility(let kind) = target { UtilityInbox.store(answer, for: kind) }
             await say(lang.t("Abriendo \(target.title).", "Opening \(target.title)."))
             LaunchRouter.shared.route(target)
+            // Manos libres: sigue guiando en lo que abrió (aunque la pantalla tape el inicio).
+            guiding = true
+            defer { guiding = false }
+            try? await Task.sleep(for: .milliseconds(700))
+            await guide(target)
             return
         }
         guard fallbackToAI else { return }
@@ -544,6 +568,223 @@ final class HomeAssistant: ObservableObject {
             await say(lang.t("Puedo darte el clima, recomendarte restaurantes o gasolineras cerca, llevarte a un destino, abrir tus apps, la radio o un juego. ¿Qué necesitas?",
                              "I can tell you the weather, recommend restaurants or gas stations nearby, take you somewhere, or open your apps, the radio or a game. What do you need?"))
         }
+    }
+
+    // MARK: - Guía después de abrir
+
+    /// Conversación en curso sobre lo que se acaba de abrir (no se corta al taparse el inicio).
+    private var guiding = false
+
+    /// Qué pregunta o dice el asistente al abrir cada cosa. Las pantallas que ya escuchan por su cuenta
+    /// (recordatorios, cronómetro, calculadora, juegos, mapa, radio de conductores) no se guían aquí.
+    private func guide(_ target: LaunchTarget) async {
+        switch target {
+        case .prayers(id: nil):
+            await ask(lang.t("¿Qué oración rezamos? Por ejemplo: Padre Nuestro, Ave María o el Credo.",
+                             "Which prayer shall we pray? For example: Our Father, Hail Mary or the Creed.")) { [weak self] reply in
+                guard let self else { return }
+                if let prayer = PrayerLibrary.match(GameText.normalize(reply)) {
+                    PrayerSpeaker.shared.play(prayer)
+                } else if case .cancel = Self.intent(for: reply) {
+                    await self.say(self.lang.t("Listo. Elige la oración en la pantalla cuando quieras.", "Okay. Pick a prayer on screen whenever you want."))
+                } else {
+                    await self.handle(reply)
+                }
+            }
+        case .radio:
+            await ask(lang.t("¿Qué emisora pongo? Dime el nombre o la ciudad.", "Which station should I play? Tell me the name or the city.")) { [weak self] reply in
+                guard let self else { return }
+                if case .cancel = Self.intent(for: reply) { return await self.say(self.lang.t("Listo.", "Okay.")) }
+                await self.handle(RadioCommand.parse(reply, strict: true) != nil ? reply : self.lang.t("pon la emisora ", "play the station ") + reply)
+            }
+        case .onThisDay:
+            await ask(lang.t("¿Te leo lo que pasó un día como hoy?", "Shall I read what happened on this day?")) { [weak self] reply in
+                guard let self else { return }
+                if Self.isYes(reply) {
+                    await OnThisDayFeed.shared.load()
+                    await self.say(EphemeridesLibrary.spokenSummary(config: RemoteConfigStore.shared.config, lang: self.lang))
+                } else {
+                    await self.say(self.lang.t("Listo.", "Okay."))
+                }
+            }
+        case .utility(.calendar):
+            let overview = await UtilityVoice.agendaOverview(lang)
+            await ask(overview + " " + lang.t("¿Te leo los de mañana?", "Shall I read tomorrow's?")) { [weak self] reply in
+                guard let self else { return }
+                if Self.isYes(reply), let text = await UtilityVoice.respond(to: self.lang.t("qué tengo mañana", "what do i have tomorrow"), self.lang) {
+                    await self.say(text)
+                } else if !Self.isNo(reply), case .open = Self.intent(for: reply) {
+                    await self.handle(reply)
+                } else {
+                    await self.say(self.lang.t("Listo.", "Okay."))
+                }
+            }
+        case .utility(.weather):
+            await weatherConversation()
+        case .utility(.compass):
+            if let text = await UtilityVoice.respond(to: lang.t("hacia dónde voy", "which way am i heading"), lang) { await say(text) }
+        case .utility(.alarm):
+            await ask(lang.t("¿A qué hora pongo la alarma?", "What time should I set the alarm for?")) { [weak self] reply in
+                guard let self else { return }
+                let text = AlarmCommand.parse(reply) != nil ? reply : self.lang.t("pon una alarma a las ", "set an alarm for ") + reply
+                let answer = await AlarmAssistant.respond(to: text, self.lang)
+                    ?? self.lang.t("No entendí la hora. Dila así: 6 y media de la mañana.", "I didn't get the time. Say it like: 6:30 am.")
+                await self.say(answer + " " + self.lang.t("¿Algo más?", "Anything else?"))
+            }
+        case .utility(.expenses):
+            await expensesConversation()
+        case .utility(.worldClock):
+            await worldClockConversation()
+        default:
+            break
+        }
+    }
+
+    // MARK: Tiempo
+
+    /// Clima de hoy aquí, resumen de mis ciudades y ofrece otra ciudad (y guardarla).
+    private func weatherConversation() async {
+        await answerWeather(day: 0, city: nil)
+        let summary = await WeatherCities.shared.spokenSummary(lang)
+        let question = lang.t("¿Quieres el clima de otra ciudad? Dime cuál.", "Want the weather somewhere else? Tell me where.")
+        await ask([summary, question].compactMap { $0 }.joined(separator: " ")) { [weak self] reply in
+            guard let self else { return }
+            if Self.isNo(reply) || Self.isCancel(reply) {
+                return await self.say(self.lang.t("Listo.", "Okay."))
+            }
+            if let answer = await WeatherVoice.respond(to: reply, self.lang) { return await self.say(answer) }
+            let city = HomeAssistant.weatherCity(from: reply) ?? reply.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            await self.answerWeather(day: 0, city: city)
+            let saved = WeatherCities.shared.cities.contains { GameText.normalize($0.name) == GameText.normalize(city) }
+            guard !saved else { return }
+            await self.ask(self.lang.t("¿Agrego \(city) a tus ciudades?", "Shall I add \(city) to your cities?")) { [weak self] yes in
+                guard let self else { return }
+                if Self.isYes(yes), let added = await WeatherCities.shared.add(named: city) {
+                    await self.say(self.lang.t("Listo, agregué \(added.name).", "Done, I added \(added.name)."))
+                } else {
+                    await self.say(self.lang.t("Listo.", "Okay."))
+                }
+            }
+        }
+    }
+
+    // MARK: Reloj mundial
+
+    /// La hora de mis relojes; ofrece otra ciudad y agregar su reloj.
+    private func worldClockConversation() async {
+        let mine = UtilityVoice.clocksSummary(lang)
+        let question = lang.t("¿Quieres la hora de otra ciudad o agregar un reloj? Dime la ciudad.",
+                              "Want the time in another city or to add a clock? Tell me the city.")
+        await ask([mine, question].compactMap { $0 }.joined(separator: " ")) { [weak self] reply in
+            guard let self else { return }
+            if Self.isNo(reply) || Self.isCancel(reply) { return await self.say(self.lang.t("Listo.", "Okay.")) }
+            if let answer = await UtilityVoice.respond(to: reply, self.lang) { return await self.say(answer) }
+            let place = reply.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            guard let found = await UtilityVoice.timeZone(for: place) else {
+                return await self.say(self.lang.t("No encontré esa ciudad.", "I couldn't find that city."))
+            }
+            var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(self.lang.locale)
+            style.timeZone = found.zone
+            let time = Date().formatted(style)
+            guard !WorldClockStore.shared.zones.contains(found.zone.identifier) else {
+                return await self.say(self.lang.t("En \(found.name) son las \(time).", "In \(found.name) it's \(time)."))
+            }
+            await self.ask(self.lang.t("En \(found.name) son las \(time). ¿Agrego su reloj?", "In \(found.name) it's \(time). Shall I add its clock?")) { [weak self] yes in
+                guard let self else { return }
+                if Self.isYes(yes) {
+                    WorldClockStore.shared.add(found.zone.identifier)
+                    await self.say(self.lang.t("Listo, agregué el reloj de \(found.name).", "Done, I added a clock for \(found.name)."))
+                } else {
+                    await self.say(self.lang.t("Listo.", "Okay."))
+                }
+            }
+        }
+    }
+
+    // MARK: Gastos
+
+    /// Cuántos gastos y cuánto este mes; escucharlos, registrar uno nuevo o eliminar alguno, hasta que diga que no.
+    private func expensesConversation() async {
+        let month = ExpenseStore.shared.expenses.filter { Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .month) }
+        let total = month.reduce(0) { $0 + $1.amount }
+        let intro = month.isEmpty
+            ? lang.t("No tienes gastos este mes. ¿Registro uno? Por ejemplo: peaje por 16.100 pesos.",
+                     "You have no expenses this month. Shall I log one? For example: toll for 16,100 pesos.")
+            : lang.t("Tienes \(month.count) \(month.count == 1 ? "gasto" : "gastos") este mes, por \(ExpenseStore.spoken(total, lang)). ¿Quieres escucharlos, registrar uno nuevo o eliminar alguno?",
+                     "You have \(month.count) \(month.count == 1 ? "expense" : "expenses") this month, for \(ExpenseStore.spoken(total, lang)). Do you want to hear them, log a new one or delete one?")
+        await ask(intro) { [weak self] reply in await self?.expenseReply(reply) }
+    }
+
+    private func expenseReply(_ reply: String) async {
+        let store = ExpenseStore.shared
+        let text = GameText.normalize(reply)
+        let padded = " \(text) "
+        func more(_ said: String) async {
+            await ask(said + " " + lang.t("¿Algo más con tus gastos?", "Anything else with your expenses?")) { [weak self] next in
+                await self?.expenseReply(next)
+            }
+        }
+        if Self.isNo(reply) || Self.isCancel(reply) {
+            return await say(lang.t("Listo.", "Okay."))
+        }
+        // Eliminar: «elimina el peaje», «borra el último».
+        if [" borra", " elimina", " quita", " delete", " remove"].contains(where: { padded.contains($0) }) {
+            if [" ultimo", " last"].contains(where: { padded.contains($0) }), let last = store.expenses.first {
+                store.delete(last.id)
+                return await more(lang.t("Eliminé \(last.concept) por \(ExpenseStore.spoken(last.amount, lang)).",
+                                         "Deleted \(last.concept) for \(ExpenseStore.spoken(last.amount, lang))."))
+            }
+            if let match = store.expenses.first(where: { text.contains(GameText.normalize($0.concept)) && !$0.concept.isEmpty }) {
+                store.delete(match.id)
+                return await more(lang.t("Eliminé \(match.concept) por \(ExpenseStore.spoken(match.amount, lang)).",
+                                         "Deleted \(match.concept) for \(ExpenseStore.spoken(match.amount, lang))."))
+            }
+            return await ask(lang.t("¿Cuál elimino? Dime el nombre del gasto, o di el último.", "Which one should I delete? Say its name, or the last one.")) { [weak self] which in
+                guard let self else { return }
+                await self.expenseReply(self.lang.t("elimina ", "delete ") + which)
+            }
+        }
+        // Escucharlos.
+        if Self.isYes(reply) || [" escuchar", " escucharlos", " leelos", " lee ", " todos", " cuales", " hear", " read"].contains(where: { padded.contains($0) }) {
+            let month = store.expenses.filter { Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .month) }
+            guard !month.isEmpty else { return await more(lang.t("No hay gastos este mes.", "There are no expenses this month.")) }
+            let list = month.prefix(10).map { "\($0.concept), \(ExpenseStore.spoken($0.amount, lang))" }.joined(separator: "; ")
+            let extra = month.count > 10 ? lang.t(" Y \(month.count - 10) más.", " And \(month.count - 10) more.") : ""
+            return await more(list + "." + extra)
+        }
+        // Registrar: «registrar un gasto nuevo» (sin valor) pregunta qué y cuánto.
+        if [" nuevo", " registrar", " registra un", " anotar", " new", " log one"].contains(where: { padded.contains($0) }),
+           !Self.isExpenseEntry(reply, lang),
+           !text.contains(where: \.isNumber) {
+            return await ask(lang.t("¿Qué gasto y cuánto? Por ejemplo: gasolina por 80 mil pesos.", "Which expense and how much? For example: gas for 80 thousand pesos.")) { [weak self] what in
+                await self?.expenseReply(what)
+            }
+        }
+        let answer = ExpenseAssistant.respond(to: reply, lang)
+            ?? ExpenseAssistant.respond(to: lang.t("registra ", "log ") + reply, lang)
+            ?? lang.t("No te entendí. Di el gasto y su valor.", "I didn't get that. Say the expense and its amount.")
+        await more(answer)
+    }
+
+    static func isCancel(_ reply: String) -> Bool {
+        if case .cancel = intent(for: reply) { return true }
+        return false
+    }
+
+    /// ¿Ya dice un gasto completo («peaje por 16 mil»)?
+    static func isExpenseEntry(_ reply: String, _ lang: GameLanguage) -> Bool {
+        if case .add? = ExpenseCommand.parse(reply, lang) { return true }
+        return false
+    }
+
+    static func isYes(_ reply: String) -> Bool {
+        let text = " \(GameText.normalize(reply)) "
+        return [" si ", " sí ", " claro ", " dale ", " por favor ", " yes ", " sure ", " ok ", " okay ", " leelos ", " lee "].contains { text.contains($0) }
+    }
+
+    static func isNo(_ reply: String) -> Bool {
+        let text = " \(GameText.normalize(reply)) "
+        return [" no ", " nada ", " gracias ", " no thanks ", " nope "].contains { text.contains($0) }
     }
 
     /// Contexto para Apple Intelligence: hora, idioma y si hay CarPlay.

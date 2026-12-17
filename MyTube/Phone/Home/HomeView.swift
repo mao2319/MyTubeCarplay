@@ -242,7 +242,7 @@ struct HomeView: View {
 
     /// Algo ocupa la pantalla completa encima del inicio.
     private var isCovered: Bool {
-        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil || showPrayers || showCelebrations || showOnThisDay || showRace
+        showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil || showPrayers || showCelebrations || showOnThisDay || showRace || showSOS
     }
 
     // MARK: - Organizar el inicio

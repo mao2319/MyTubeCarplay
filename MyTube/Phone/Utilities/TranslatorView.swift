@@ -96,7 +96,11 @@ enum TranslatorMode: String, CaseIterable, Identifiable {
 struct TranslatorView: View {
     @StateObject private var model = TranslatorModel()
     @StateObject private var live = LiveSubtitleEngine()
-    @State private var mode: TranslatorMode = .turns
+    /// Con iOS 18 abre en conversación (detecta el idioma solo) y empieza a escuchar de una vez.
+    @State private var mode: TranslatorMode = {
+        if #available(iOS 18, *) { return .conversation }
+        return .turns
+    }()
 
     var body: some View {
         VStack(spacing: 18) {
@@ -133,7 +137,18 @@ struct TranslatorView: View {
         .modifier(TranslateModifier(isPresented: $model.showTranslation, text: model.recognized))
         .modifier(ConversationTranslateModifier(engine: live))
         .onChange(of: mode) { _, newMode in
-            if newMode == .turns { live.stop() } else { model.stop() }
+            if newMode == .turns {
+                live.stop()
+            } else {
+                model.stop()
+                Task { await live.start() }
+            }
+        }
+        // Al abrir: escucha y detecta el idioma de inmediato (sin tocar «Iniciar»).
+        .task {
+            guard mode == .conversation else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            if !live.running { await live.start() }
         }
         .onAppear { HomeAssistant.shared.suspend(); live.voiceEnabled = model.voiceEnabled }
         .onDisappear { model.stop(); live.stop(); HomeAssistant.shared.resume() }
@@ -145,6 +160,11 @@ struct TranslatorView: View {
         VStack(spacing: 18) {
             Text("Toca el idioma, habla, y la app traduce y lee la traducción.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+
+            // Ondas mientras escucha el idioma elegido.
+            VoiceWaves(level: { model.voice.level }, active: model.active != nil)
+                .frame(height: 56)
+                .accessibilityHidden(true)
 
             subtitleCard(icon: "waveform", active: model.active != nil,
                          text: model.recognized.isEmpty ? "…" : model.recognized, highlighted: false)
@@ -176,6 +196,11 @@ struct TranslatorView: View {
         VStack(spacing: 18) {
             Text("Hablen por turnos: detecta el idioma, subtitula y lee la traducción en el idioma del otro.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+
+            // Ondas: está escuchando y reacciona a la voz.
+            VoiceWaves(level: { live.inputLevel }, active: live.running)
+                .frame(height: 64)
+                .accessibilityLabel(Text(live.running ? "Escuchando y detectando el idioma" : "Micrófono apagado"))
 
             // Subtítulo del que habla.
             subtitleCard(icon: live.running ? "waveform" : "mic.slash",
@@ -351,6 +376,36 @@ private struct TranslateModifier: ViewModifier {
             content.translationPresentation(isPresented: $isPresented, text: text)
         } else {
             content
+        }
+    }
+}
+
+/// Ondas de «escuchando»: barras que respiran en reposo y crecen con el volumen de la voz.
+struct VoiceWaves: View {
+    let level: () -> Float
+    let active: Bool
+    private let bars = 25
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let voice = Double(min(1, level() * 14))
+            HStack(spacing: 4) {
+                ForEach(0..<bars, id: \.self) { i in
+                    let center = Double(bars - 1) / 2
+                    // Más altas al centro, como las ondas del asistente.
+                    let bell = exp(-pow((Double(i) - center) / (center * 0.55), 2))
+                    let wave = 0.5 + 0.5 * sin(t * 5.5 + Double(i) * 0.55)
+                    let height = active ? 6 + 52 * bell * (0.18 + 0.82 * voice) * (0.35 + 0.65 * wave) : 4
+                    Capsule()
+                        .fill(LinearGradient(colors: [Color(hex: "#0A84FF"), Color(hex: "#5E5CE6"), Color(hex: "#FF2D55")],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 4, height: height)
+                        .opacity(active ? 0.55 + 0.45 * bell : 0.25)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .animation(.easeOut(duration: 0.08), value: voice)
         }
     }
 }

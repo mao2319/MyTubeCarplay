@@ -66,7 +66,8 @@ final class StopwatchModel: ObservableObject {
         listening ? stopVoice() : startVoice()
     }
 
-    func startVoice() {
+    /// `initial`: la orden con la que se abrió por voz («inicia el cronómetro»).
+    func startVoice(initial: String? = nil) {
         guard voiceTask == nil else { return }
         listening = true
         voiceTask = Task { [weak self] in
@@ -76,6 +77,12 @@ final class StopwatchModel: ObservableObject {
                 self.message = self.lang.t("Sin permiso de micrófono.", "No microphone permission.")
                 self.listening = false
                 return
+            }
+            if let initial {
+                await self.handle(initial)
+            } else {
+                await self.voice.speak(self.lang.t("Cronómetro listo. Di inicia, vuelta, para o reinicia. También: ¿cuánto llevo?",
+                                                   "Stopwatch ready. Say start, lap, stop or reset. Also: how long?"))
             }
             while !Task.isCancelled {
                 let heard = await self.voice.listen(timeout: 25)
@@ -108,6 +115,7 @@ final class StopwatchModel: ObservableObject {
             await voice.speak(spoken(total))
         } else {
             message = lang.t("Di: inicia, para, vuelta o reinicia.", "Say: start, stop, lap or reset.")
+            await voice.speak(message)
         }
     }
 
@@ -199,7 +207,11 @@ struct StopwatchView: View {
             }
         }
         .padding()
-        .onAppear { HomeAssistant.shared.suspend() }
+        // Escucha al abrirse (también si se abrió por voz con una orden: «inicia el cronómetro»).
+        .onAppear {
+            HomeAssistant.shared.suspend()
+            model.startVoice(initial: UtilityInbox.take(.stopwatch))
+        }
         .onDisappear { model.stopVoice(); HomeAssistant.shared.resume() }
     }
 }

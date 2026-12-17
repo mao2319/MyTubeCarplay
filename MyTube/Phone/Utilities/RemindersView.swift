@@ -76,7 +76,8 @@ final class RemindersStore: ObservableObject {
 
     func toggleVoice() { listening ? stopVoice() : startVoice() }
 
-    func startVoice() {
+    /// `initial`: la orden con la que se abrió por voz («recuérdame…», «¿qué tengo pendiente?»).
+    func startVoice(initial: String? = nil) {
         guard voiceTask == nil else { return }
         listening = true
         voiceTask = Task { [weak self] in
@@ -87,7 +88,17 @@ final class RemindersStore: ObservableObject {
                 self.listening = false
                 return
             }
-            await self.voice.speak(self.lang.t("Dime qué quieres recordar.", "Tell me what to remind you."))
+            if let initial {
+                await self.handle(initial)
+            } else {
+                let pending = self.items.filter { !$0.done }.count
+                let intro = pending == 0
+                    ? self.lang.t("¿Qué quieres que te recuerde? Por ejemplo: comprar leche en 20 minutos.",
+                                  "What should I remind you? For example: buy milk in 20 minutes.")
+                    : self.lang.t("Tienes \(pending) pendientes. Dime uno nuevo, o pregúntame qué tienes pendiente.",
+                                  "You have \(pending) pending. Tell me a new one, or ask me what's pending.")
+                await self.voice.speak(intro)
+            }
             while !Task.isCancelled {
                 let heard = await self.voice.listen(timeout: 20)
                 guard !Task.isCancelled else { return }
@@ -106,7 +117,37 @@ final class RemindersStore: ObservableObject {
     private func handle(_ heard: String) async {
         var text = heard
         let lower = GameText.normalize(heard)
-        if ["para", "listo", "cancelar", "stop", "done"].contains(lower) { stopVoice(); return }
+        if ["para", "listo", "cancelar", "stop", "done", "gracias", "nada"].contains(lower) {
+            await voice.speak(lang.t("Listo.", "Okay."))
+            stopVoice()
+            return
+        }
+        // «¿Qué tengo pendiente?», «lee mis recordatorios».
+        if ["que tengo pendiente", "mis recordatorios", "lee los recordatorios", "lee mis", "cuales tengo", "que me falta",
+            "what s pending", "read my reminders", "my reminders"].contains(where: { lower.contains($0) }) {
+            let pending = items.filter { !$0.done }
+            guard !pending.isEmpty else { return await voice.speak(lang.t("No tienes recordatorios pendientes.", "You have no pending reminders.")) }
+            let list = pending.prefix(5).map { item -> String in
+                if let date = item.date { return "\(item.text), \(lang.t("a las", "at")) \(date.formatted(date: .omitted, time: .shortened))" }
+                return item.text
+            }.joined(separator: "; ")
+            return await voice.speak(lang.t("Tienes \(pending.count) pendientes: \(list).", "You have \(pending.count) pending: \(list)."))
+        }
+        // «Borra el último».
+        if ["borra el ultimo", "elimina el ultimo", "quita el ultimo", "delete the last", "remove the last"].contains(where: { lower.contains($0) }) {
+            guard let first = items.first else { return await voice.speak(lang.t("No hay recordatorios.", "There are no reminders.")) }
+            delete(at: IndexSet(integer: 0))
+            return await voice.speak(lang.t("Borré «\(first.text)».", "Deleted “\(first.text)”."))
+        }
+        // «Ya compré la leche», «marca hecho leche».
+        for prefix in ["marca hecho ", "marca como hecho ", "ya hice ", "listo con ", "mark done ", "done with "] where lower.hasPrefix(prefix) {
+            let what = String(lower.dropFirst(prefix.count))
+            if let match = items.first(where: { !$0.done && GameText.normalize($0.text).contains(what) }) {
+                toggle(match)
+                return await voice.speak(lang.t("Marqué «\(match.text)» como hecho.", "Marked “\(match.text)” as done."))
+            }
+            return await voice.speak(lang.t("No encontré ese recordatorio.", "I couldn't find that reminder."))
+        }
 
         // Quita el "recuérdame …".
         for prefix in ["recuerdame que", "recuerdame", "recordar", "remind me to", "remind me"] {
@@ -194,7 +235,11 @@ struct RemindersView: View {
                 .listStyle(.plain)
             }
         }
-        .onAppear { HomeAssistant.shared.suspend() }
+        // Escucha al abrirse (también si se abrió por voz con una orden: «recuérdame…»).
+        .onAppear {
+            HomeAssistant.shared.suspend()
+            store.startVoice(initial: UtilityInbox.take(.reminders))
+        }
         .onDisappear { store.stopVoice(); HomeAssistant.shared.resume() }
     }
 
