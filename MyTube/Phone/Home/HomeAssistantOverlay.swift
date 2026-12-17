@@ -182,7 +182,7 @@ struct NearbyPlacesSheet: View {
             .navigationTitle(places.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Cerrar") { dismiss() }
                 }
             }

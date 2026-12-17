@@ -29,14 +29,16 @@ struct RaceView: View {
         }
         .overlay(alignment: .topLeading) {
             HStack {
+                Color.clear.frame(width: 44, height: 44)
+                Spacer()
+                Text("Carreras").font(.headline).foregroundStyle(.white)
+                Spacer()
+                // Cerrar siempre arriba a la derecha, como en el resto de la app.
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.headline.weight(.bold)).foregroundStyle(.white)
                         .padding(12).background(.white.opacity(0.12), in: Circle())
                 }
-                Spacer()
-                Text("Carreras").font(.headline).foregroundStyle(.white)
-                Spacer()
-                Color.clear.frame(width: 44, height: 44)
+                .accessibilityLabel(Text("Cerrar"))
             }
             .padding(.horizontal, 16).padding(.top, 6)
         }

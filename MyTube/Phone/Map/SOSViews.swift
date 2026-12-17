@@ -65,7 +65,7 @@ struct SOSSheet: View {
             }
             .navigationTitle("Ayuda SOS")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
         }
     }
 
@@ -255,7 +255,7 @@ struct SOSDriverSheet: View {
             }
             .navigationTitle("Ayuda SOS")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
         }
     }
 }

@@ -27,7 +27,7 @@ struct PaywallView: View {
             }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Ahora no") { dismiss() }
                 }
             }

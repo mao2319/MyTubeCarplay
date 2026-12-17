@@ -15,7 +15,7 @@ struct MapSheetContent: View {
     /// Hojas sin botón propio de cerrar.
     private var needsClose: Bool {
         switch sheet {
-        case .helpChat, .tolls, .shareConsent: false
+        case .helpChat, .tolls, .shareConsent, .sos, .sosDriver: false
         default: true
         }
     }

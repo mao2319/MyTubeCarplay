@@ -368,7 +368,6 @@ struct CityHeader: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                roundButton("xmark", label: "Cerrar", action: close)
                 Image("radio-walkie").resizable().scaledToFit()
                     .padding(4)
                     .frame(width: 44, height: 44)
@@ -388,6 +387,8 @@ struct CityHeader: View {
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel(Text("Abrir Lets Go Maps"))
                 }
+                // Cerrar siempre arriba a la derecha, como en el resto de la app.
+                roundButton("xmark", label: "Cerrar", action: close)
             }
             HStack(spacing: 8) {
                 // Abre «Salas de radio»: salas privadas, crear o unirse, y salas por ciudad.

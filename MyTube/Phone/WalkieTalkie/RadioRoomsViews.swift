@@ -41,7 +41,7 @@ struct RadioRoomsHome: View {
             .background(RadioPalette.slate)
             .navigationTitle("Salas de radio")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
             .confirmationDialog(confirmLeave?.isOwner == true ? "¿Cerrar la sala?" : "¿Salir de la sala?",
                                 isPresented: Binding(get: { confirmLeave != nil }, set: { if !$0 { confirmLeave = nil } }),
                                 titleVisibility: .visible, presenting: confirmLeave) { room in
@@ -328,7 +328,7 @@ struct RoomMembersList: View {
             .navigationTitle(room.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     ShareLink(item: room.inviteURL, message: Text(room.inviteText)) { Image(systemName: "person.badge.plus") }
                         .accessibilityLabel(Text("Invitar a la sala"))
@@ -436,7 +436,7 @@ struct RoomMemberSheet: View {
             .background(RadioPalette.slate)
             .navigationTitle(member.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
             .confirmationDialog("¿Quitar a \(member.name) de la sala?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Quitar", role: .destructive) {
                     Task {

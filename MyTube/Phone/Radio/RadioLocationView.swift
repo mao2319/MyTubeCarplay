@@ -96,7 +96,7 @@ struct RadioLocationView: View {
         if asSheet {
             NavigationStack {
                 content.toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } }
                 }
             }
         } else {

@@ -7,7 +7,7 @@ Tipografía: Geist (SIL Open Font License), engrosada con contorno.
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_logo as base  # noqa: E402
@@ -145,3 +145,98 @@ if __name__ == "__main__":
         ImageDraw.Draw(sheet).text((x + 280, y + 548), labels[v], font=font, fill=(28, 28, 30), anchor="mm")
     sheet.convert("RGB").save(os.path.join(OUT, "comparar-borradores.png"))
     print(os.path.join(OUT, "comparar-borradores.png"))
+
+
+# ---------- Ronda 2: borrador B con volante moderno negro ----------
+
+def wheel(s, style):
+    """Volante deportivo negro: aro con base plana, tres radios y centro; con brillo de cuero."""
+    W = int(s * 0.66)
+    k = 4  # supersampling interno para bordes suaves
+    S = W * k
+    m = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(m)
+    c, R, ring = S / 2, S * 0.47, S * 0.095
+    flat = style in ("sport", "stitch")
+    # Aro.
+    d.ellipse([c - R, c - R, c + R, c + R], fill=255)
+    d.ellipse([c - R + ring, c - R + ring, c + R - ring, c + R - ring], fill=0)
+    if flat:  # base plana (D-shape), como los volantes deportivos
+        cut = c + R * 0.74
+        d.rectangle([0, cut, S, S], fill=0)
+        d.rounded_rectangle([c - R * 0.62, cut - ring * 0.98, c + R * 0.62, cut + ring * 0.02], radius=ring * 0.5, fill=255)
+    # Radios: dos horizontales y uno inferior, anchos y modernos.
+    spoke = S * 0.11
+    d.rounded_rectangle([c - R + ring * 0.5, c - spoke * 0.55, c + R - ring * 0.5, c + spoke * 0.55], radius=spoke * 0.5, fill=255)
+    d.polygon([(c - spoke * 0.75, c), (c + spoke * 0.75, c), (c + spoke * 0.45, c + R * (0.72 if flat else 0.9)),
+               (c - spoke * 0.45, c + R * (0.72 if flat else 0.9))], fill=255)
+    # Centro (airbag).
+    hub = S * 0.17
+    d.rounded_rectangle([c - hub, c - hub * 0.78, c + hub, c + hub * 0.92], radius=hub * 0.55, fill=255)
+    m = m.resize((W, W), Image.LANCZOS)
+
+    # Color: negro con degradado (brillo arriba).
+    grad = Image.linear_gradient("L").resize((W, W)).point(lambda v: 255 - v)
+    top = Image.new("RGBA", (W, W), hexrgb("#4A4A50") + (255,))
+    bottom = Image.new("RGBA", (W, W), hexrgb("#08080A") + (255,))
+    body = Image.composite(top, bottom, grad)
+    body.putalpha(m)
+    layer = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    layer.alpha_composite(body)
+    dr = ImageDraw.Draw(layer)
+    cw, rw = W / 2, W * 0.47
+    if style == "stitch":  # costura roja en la parte superior del aro
+        sr = rw - W * 0.0475
+        dr.arc([cw - sr, cw - sr, cw + sr, cw + sr], start=200, end=340, fill=hexrgb("#FF2D55"), width=max(2, int(W * 0.012)))
+    if style == "outline":  # contorno blanco fino para que resalte sobre el morado
+        edge = m.filter(ImageFilter.MaxFilter(5))
+        ring_layer = Image.new("RGBA", (W, W), (255, 255, 255, 0))
+        ring_layer.putalpha(ImageChops.subtract(edge, m).point(lambda v: min(255, v * 2)))
+        layer = Image.alpha_composite(ring_layer, layer)
+        dr = ImageDraw.Draw(layer)
+    # Emblema del centro: círculo plateado.
+    er = W * 0.045
+    dr.ellipse([cw - er, cw - er * 0.4 - er, cw + er, cw - er * 0.4 + er], fill=hexrgb("#C7C7CC"))
+    # Brillo suave sobre el aro superior.
+    shine = Image.new("L", (W, W), 0)
+    ImageDraw.Draw(shine).arc([cw - rw * 0.93, cw - rw * 0.93, cw + rw * 0.93, cw + rw * 0.93], start=215, end=325,
+                              fill=70, width=max(2, int(W * 0.02)))
+    shine = shine.filter(ImageFilter.GaussianBlur(W * 0.006))
+    white = Image.new("RGBA", (W, W), (255, 255, 255, 0))
+    white.putalpha(ImageChops.multiply(shine, m))
+    layer.alpha_composite(white)
+    return layer
+
+
+def wheel_quadrant(s, style, background="#AF52DE"):
+    img = Image.new("RGBA", (s, s), hexrgb(background) + (255,))
+    w = wheel(s, style)
+    base.shadow_paste(img, w, ((s - w.width) // 2, (s - w.height) // 2), blur=s * 0.02, offset=int(s * 0.012), opacity=0.35)
+    return img
+
+
+def grid_b(style):
+    canvas = Image.new("RGBA", (SS, SS))
+    canvas.paste(base.map_quadrant(Q), (0, 0))
+    canvas.paste(base.radio_quadrant(Q), (Q, 0))
+    canvas.paste(game_quadrant(Q, "#FF2D55"), (0, Q))
+    canvas.paste(wheel_quadrant(Q, style), (Q, Q))
+    return badge(canvas, "B")
+
+
+def round2():
+    from PIL import ImageChops as _  # noqa: F401
+    styles = [("sport", "B1 · Deportivo, base plana"), ("classic", "B2 · Clásico redondo"),
+              ("stitch", "B3 · Deportivo con costura"), ("outline", "B4 · Redondo con contorno")]
+    sheet = Image.new("RGBA", (2 * 560 + 60, 2 * 600 + 40), (242, 242, 247, 255))
+    font = ImageFont.truetype(FONT, 30)
+    for i, (style, label) in enumerate(styles):
+        icon = grid_b(style).resize((1024, 1024), Image.LANCZOS)
+        icon.convert("RGB").save(os.path.join(OUT, f"borrador-{label.split(' ')[0]}.png"))
+        small = rounded(icon.resize((520, 520), Image.LANCZOS))
+        x, y = 20 + (i % 2) * 580, 20 + (i // 2) * 600
+        sheet.alpha_composite(small, (x + 20, y))
+        ImageDraw.Draw(sheet).text((x + 280, y + 548), label, font=font, fill=(28, 28, 30), anchor="mm")
+    path = os.path.join(OUT, "comparar-volantes.png")
+    sheet.convert("RGB").save(path)
+    print(path)

@@ -4,9 +4,11 @@ Uso:  python branding/logo/make_logo.py
 Salida: branding/logo/ (maestro, iOS, Android Play Store, adaptativo y mipmaps).
 """
 import os
+import sys
 from PIL import Image, ImageDraw, ImageChops, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 WALKIE = os.path.join(ROOT, "MyTube", "Resources", "Assets.xcassets", "RadioIcons",
                       "radio-walkie.imageset", "radio-walkie.png")
@@ -162,12 +164,10 @@ def symbol_quadrant(kind, color, s):
 
 
 def master(size=1024):
-    """Cuadrícula 2×2 a sangre: mapa | radio / juegos | timón."""
-    canvas = Image.new("RGBA", (SS, SS))
-    canvas.paste(map_quadrant(Q), (0, 0))
-    canvas.paste(radio_quadrant(Q), (Q, 0))
-    canvas.paste(symbol_quadrant("game", "#FF2D55", Q), (0, Q))
-    canvas.paste(symbol_quadrant("wheel", "#AF52DE", Q), (Q, Q))
+    """Cuadrícula 2×2 a sangre: mapa | radio / control negro sobre rosa | volante negro sobre morado,
+    con la cápsula «My Car» al centro (diseño elegido: borrador B2, ver drafts_mycar.py)."""
+    import drafts_mycar  # el control, el volante y la cápsula viven en los borradores
+    canvas = drafts_mycar.grid_b("classic")
     return canvas.convert("RGB").resize((size, size), Image.LANCZOS)
 
 

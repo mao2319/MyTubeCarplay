@@ -1228,3 +1228,25 @@
 "Tus lugares" = "Your places";
 "Sugerencias" = "Suggestions";
 "Buscar «%@» en el mapa" = "Search “%@” on the map";
+
+/* Apps ocultas y textos pendientes de Carreras y Radio */
+"No hay apps ocultas." = "There are no hidden apps.";
+"Mostrar" = "Show";
+"Las apps ocultas no aparecen en el inicio ni en CarPlay. Para verlas se pide Face ID." = "Hidden apps don't appear on Home or in CarPlay. Face ID is required to see them.";
+"Apps ocultas" = "Hidden apps";
+"Ver las apps ocultas" = "See hidden apps";
+"Elige distancia y arranca cuando estés en la línea." = "Choose a distance and start when you're at the line.";
+"Armado. Acelera para iniciar…" = "Armed. Accelerate to start…";
+"Actívalo para ver y retar a los conductores cerca de ti." = "Turn it on to see and challenge drivers near you.";
+"Buscando conductores cerca…" = "Looking for drivers nearby…";
+"La largada es sincronizada; cada carro mide su propio tiempo por GPS." = "The start is synchronized; each car measures its own time by GPS.";
+"eventos" = "events";
+"Sin ubicación: este reporte no aparece en el mapa." = "No location: this report doesn't appear on the map.";
+"El reporte ya no está disponible." = "This report is no longer available.";
+"El equipo revisa los reportes en menos de 24 horas." = "The team reviews reports within 24 hours.";
+"La sala cambia sola cuando entras a otra ciudad (después de varias lecturas del GPS, para no saltar por un error)." = "The room switches automatically when you enter another city (after several GPS readings, to avoid jumping by mistake).";
+"Apagado por defecto. Si lo activas, los conductores de la sala ven tu avatar y apodo en el mapa mientras estés conectado. La radio funciona igual sin compartirla." = "Off by default. If you turn it on, drivers in the room see your avatar and nickname on the map while you're connected. The radio works the same without sharing it.";
+"El audio no se guarda por defecto. Los reportes de voz vencen y no guardamos tu recorrido." = "Audio isn't saved by default. Voice reports expire and we don't store your route.";
+"Permisos del iPhone" = "iPhone permissions";
+"sin ubicación" = "no location";
+"activo" = "on";

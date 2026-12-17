@@ -524,10 +524,6 @@ struct LetsGoMapView: View {
     /// Cabecera en un solo control de vidrio líquido.
     private var topBar: some View {
         HStack(spacing: 4) {
-            if !isCar {
-                MapRoundButton(symbol: "xmark") { dismiss() }
-                    .accessibilityLabel(Text("Cerrar"))
-            }
             ViewThatFits(in: .horizontal) {
                 // Sin hora: ya está en la barra del iPhone.
                 headerInfo(time: false, weather: true)
@@ -540,6 +536,9 @@ struct LetsGoMapView: View {
             if !isCar {
                 // Mensajes y estrellas recibidas (con contador).
                 InboxButton { sheet = .inbox }
+                // Cerrar siempre arriba a la derecha, como en el resto de la app.
+                MapRoundButton(symbol: "xmark") { dismiss() }
+                    .accessibilityLabel(Text("Cerrar"))
             }
         }
         .animation(.spring(duration: 0.3), value: following)
@@ -838,7 +837,7 @@ struct PlaceResultsSheet: View {
             .navigationTitle(results.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Cerrar") { assistant.results = nil }
                 }
             }

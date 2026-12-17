@@ -93,6 +93,14 @@ struct ReportBottomSheet: View {
             }
             .foregroundStyle(.white)
             .background(RadioPalette.slate)
+            // Cerrar siempre arriba a la derecha, como en el resto de la app.
+            .overlay(alignment: .topTrailing) {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.white)
+                }
+                .padding(14)
+                .accessibilityLabel(Text("Cerrar"))
+            }
             .presentationDetents([.medium, .large])
             .presentationBackground(RadioPalette.slate)
             .preferredColorScheme(.dark)
@@ -163,7 +171,10 @@ struct ReportBottomSheet: View {
                     .buttonStyle(.bordered)
                 }
                 .sheet(isPresented: $chatOpen) {
-                    NavigationStack { ChatThreadView(otherId: report.driverId, otherName: report.alias, otherAvatar: report.avatar) }
+                    NavigationStack {
+                        ChatThreadView(otherId: report.driverId, otherName: report.alias, otherAvatar: report.avatar)
+                            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { chatOpen = false } } }
+                    }
                 }
                 .font(.subheadline.weight(.semibold))
                 if let starMessage { Text(starMessage).font(.caption).foregroundStyle(RadioPalette.muted) }

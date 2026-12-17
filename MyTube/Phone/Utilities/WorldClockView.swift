@@ -159,7 +159,7 @@ struct TimeZonePicker: View {
             .searchable(text: $query, prompt: Text("Buscar ciudad"))
             .navigationTitle("Agregar ciudad")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
         }
     }
 }

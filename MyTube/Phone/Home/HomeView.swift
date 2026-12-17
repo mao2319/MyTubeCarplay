@@ -45,6 +45,8 @@ struct HomeView: View {
     @State private var creatingApp = false
     @State private var showAdmin = false
     @State private var confirmDelete: LinkedApp?
+    /// Lista de apps ocultas: solo tras Face ID (los nombres no se ven sin desbloquear).
+    @State private var showHiddenApps = false
     /// Orden temporal mientras el usuario arrastra un icono (nil = orden guardado).
     @State private var dragOrder: [LinkedApp]?
     @State private var draggingID: UUID?
@@ -165,6 +167,7 @@ struct HomeView: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showHiddenApps) { HiddenAppsSheet() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
         .sheet(isPresented: $creatingApp) { AppEditorView(app: nil) }
         .confirmationDialog("¿Eliminar app?", isPresented: Binding(
@@ -419,14 +422,10 @@ struct HomeView: View {
                 }
             }
             if !catalog.hiddenApps.isEmpty {
-                Menu {
-                    ForEach(catalog.hiddenApps) { app in
-                        Button(app.displayName) {
-                            auth.perform { withAnimation { catalog.setEnabled(true, for: app.id) } }
-                        }
-                    }
+                Button {
+                    auth.perform(always: true, reason: String(localized: "Ver las apps ocultas")) { showHiddenApps = true }
                 } label: {
-                    Label("Mostrar app oculta", systemImage: "eye")
+                    Label("Apps ocultas", systemImage: "eye.slash")
                 }
             }
             Divider()

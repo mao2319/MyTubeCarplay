@@ -44,9 +44,10 @@ final class AdminAuth {
 
     var isUnlocked: Bool { Date() < unlockedUntil }
 
+    /// `always`: pide Face ID aunque la administración siga desbloqueada (p. ej. para ver las apps ocultas).
     @discardableResult
-    func authenticate() async throws -> Bool {
-        if isUnlocked { return true }
+    func authenticate(always: Bool = false, reason: String? = nil) async throws -> Bool {
+        if isUnlocked && !always { return true }
         let context = LAContext()
         var policyError: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &policyError) else {
@@ -54,15 +55,15 @@ final class AdminAuth {
             return true
         }
         let ok = try await context.evaluatePolicy(.deviceOwnerAuthentication,
-                                                  localizedReason: String(localized: "Administrar apps de Lets Go MyCar"))
+                                                  localizedReason: reason ?? String(localized: "Administrar apps de Lets Go MyCar"))
         if ok { unlockedUntil = Date().addingTimeInterval(window) }
         return ok
     }
 
     /// Ejecuta la acción solo si el usuario se autentica.
-    func perform(_ action: @escaping @MainActor () -> Void) {
+    func perform(always: Bool = false, reason: String? = nil, _ action: @escaping @MainActor () -> Void) {
         Task {
-            if (try? await authenticate()) == true { action() }
+            if (try? await authenticate(always: always, reason: reason)) == true { action() }
         }
     }
 }

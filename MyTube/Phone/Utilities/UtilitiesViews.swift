@@ -345,7 +345,7 @@ struct UtilityScreen: View {
                 .navigationTitle(kind.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Cerrar") { dismiss() }
                     }
                 }

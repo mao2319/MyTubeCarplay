@@ -86,6 +86,12 @@ struct WebPlayerView: View {
                 actionButtons
                 ScrollView(.horizontal, showsIndicators: false) { actionButtons }
             }
+            Divider().frame(height: 24).padding(.horizontal, 4)
+            // Cerrar (detiene la reproducción) a la derecha; «Minimizar» la deja sonando.
+            GlassButton(systemImage: "xmark", label: "Cerrar") {
+                WebPlayback.shared.close()
+                dismiss()
+            }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)

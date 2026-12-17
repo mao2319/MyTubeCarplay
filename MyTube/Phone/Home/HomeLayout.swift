@@ -115,3 +115,36 @@ struct Jiggle: ViewModifier {
 extension View {
     func jiggle(_ active: Bool) -> some View { modifier(Jiggle(active: active)) }
 }
+
+/// Apps ocultas del inicio (se abre solo después de Face ID): mostrar de nuevo las que se quieran.
+struct HiddenAppsSheet: View {
+    @EnvironmentObject private var catalog: AppCatalogStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    if catalog.hiddenApps.isEmpty {
+                        Text("No hay apps ocultas.").foregroundStyle(.secondary)
+                    }
+                    ForEach(catalog.hiddenApps) { app in
+                        HStack(spacing: 12) {
+                            AppIconView(app: app, size: 40)
+                            Text(app.displayName).font(.headline)
+                            Spacer()
+                            Button("Mostrar") { withAnimation { catalog.setEnabled(true, for: app.id) } }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                } footer: {
+                    Text("Las apps ocultas no aparecen en el inicio ni en CarPlay. Para verlas se pide Face ID.")
+                }
+            }
+            .navigationTitle("Apps ocultas")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

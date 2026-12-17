@@ -313,7 +313,7 @@ struct HelpChatSheet: View {
         .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+            ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } }
             if !isMine {
                 ToolbarItem(placement: .primaryAction) { moreMenu }
             }
@@ -847,6 +847,6 @@ struct TollsSheet: View {
         }
         .navigationTitle("Peajes de la ruta")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
     }
 }
