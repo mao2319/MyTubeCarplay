@@ -6,6 +6,7 @@ final class VoiceUtilitiesTests: XCTestCase {
         names.map { RadioStation(stationUUID: $0, name: $0, url: nil) }
     }
 
+    @MainActor
     func testStationFuzzyRanking() {
         let list = stations(["Olímpica Stéreo", "Caracol Radio", "Tropicana", "La Mega", "Radio Uno"])
         // Nombre incompleto: «olímpica» encuentra «Olímpica Stéreo» con confianza.
