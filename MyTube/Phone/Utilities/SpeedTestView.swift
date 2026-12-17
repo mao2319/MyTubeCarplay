@@ -116,6 +116,21 @@ struct SpeedTestView: View {
             Spacer()
         }
         .padding()
+        // Abierta por voz o a mano: mide de una vez y dice el resultado (manejando no hay que mirar la pantalla).
+        .onAppear { if model.phase == .idle { model.start() } }
+        .onChange(of: model.phase) { _, phase in
+            let lang = GameLanguage.current
+            switch phase {
+            case .done:
+                let down = model.downloadMbps.map { String(format: "%.0f", $0) } ?? "—"
+                let up = model.uploadMbps.map { String(format: "%.0f", $0) } ?? "—"
+                NavigationEngine.shared.say(lang.t("Tu internet: \(down) megas de bajada y \(up) de subida.",
+                                                   "Your internet: \(down) megabits down and \(up) up."))
+            case .failed:
+                NavigationEngine.shared.say(model.statusText)
+            default: break
+            }
+        }
     }
 
     private func metric(_ title: LocalizedStringKey, _ value: String?, _ unit: String, _ symbol: String, _ color: Color) -> some View {

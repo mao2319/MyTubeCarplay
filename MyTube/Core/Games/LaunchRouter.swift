@@ -22,6 +22,8 @@ enum LaunchTarget: Equatable, Hashable {
     case service(ServiceKind)
     /// Calculadora, calendario, tiempo o brújula.
     case utility(UtilityKind)
+    /// Ayuda SOS (pedir ayuda y, si quiere, un servicio) sin abrir el mapa.
+    case sos
 
     @MainActor
     var title: String {
@@ -38,6 +40,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .race: String(localized: "Carreras")
         case .service(let service): service.title
         case .utility(let kind): kind.title
+        case .sos: String(localized: "Ayuda SOS")
         }
     }
 
@@ -56,6 +59,7 @@ enum LaunchTarget: Equatable, Hashable {
         case .race: "race"
         case .service(let service): "service:\(service.rawValue)"
         case .utility(let kind): "utility:\(kind.rawValue)"
+        case .sos: "sos"
         }
     }
 
@@ -70,6 +74,7 @@ enum LaunchTarget: Equatable, Hashable {
         if identifier.hasPrefix("celebrations:") { self = .celebrations(id: String(identifier.dropFirst(13))); return }
         if identifier == "onthisday" { self = .onThisDay; return }
         if identifier == "race" { self = .race; return }
+        if identifier == "sos" { self = .sos; return }
         if identifier.hasPrefix("service:"), let service = ServiceKind(rawValue: String(identifier.dropFirst(8))) { self = .service(service); return }
         if identifier.hasPrefix("utility:"), let kind = UtilityKind(rawValue: String(identifier.dropFirst(8))) { self = .utility(kind); return }
         if identifier.hasPrefix("app:"), let id = UUID(uuidString: String(identifier.dropFirst(4))) { self = .app(id); return }
@@ -80,7 +85,7 @@ enum LaunchTarget: Equatable, Hashable {
     /// Todos los destinos disponibles (apps activas, radio, karaoke y juegos).
     @MainActor
     static var all: [LaunchTarget] {
-        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .prayers(id: nil), .celebrations(id: nil), .onThisDay, .race, .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
+        AppCatalogStore.shared.visibleApps.map { .app($0.id) } + [.map, .radioPhone, .sos, .prayers(id: nil), .celebrations(id: nil), .onThisDay, .race, .radio, .karaoke] + UtilityKind.allCases.map { .utility($0) } + GameKind.games.map { .game($0) }
     }
 }
 
@@ -177,6 +182,8 @@ enum LaunchCommand {
         candidates.append((.map, ["mapa", "mapas", "lets go map", "lets go maps", "navegacion", "navegar", "navegador", "gps", "map", "maps", "navigation"]))
         candidates.append((.radioPhone, ["radiotelefono", "radio telefono", "walkie talkie", "walkie", "walki", "radio de conductores", "radio conductores", "drivers radio", "driver radio", "drivers walkie talkie",
                                          "hablar con conductores", "radio de la ciudad", "push to talk"]))
+        candidates.append((.sos, ["sos", "ayuda sos", "el sos", "activa el sos", "auxilio", "emergencia", "necesito ayuda", "pide ayuda",
+                                  "pedir ayuda", "help me", "emergency", "i need help"]))
         for kind in UtilityKind.allCases {
             candidates.append((.utility(kind), kind.aliases))
         }

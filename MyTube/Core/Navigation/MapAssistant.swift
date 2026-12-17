@@ -38,8 +38,16 @@ final class MapAssistant: ObservableObject {
     @Published var results: PlaceResults?
     /// El conductor pidió ayuda con la voz: el mapa abre la solicitud.
     @Published var wantsHelp = false
+    /// «SOS», «auxilio»: abre la ayuda SOS (con la opción de pedir un servicio).
+    @Published var wantsSOS = false
     /// Servicio pedido con la voz ("pide una grúa"): la solicitud se abre con él elegido.
     var requestedService: HelpService?
+
+    /// «SOS», «activa el SOS», «auxilio», «emergencia», «help me».
+    static func isSOSRequest(_ text: String) -> Bool {
+        let padded = " \(text) "
+        return [" sos ", " auxilio ", " emergencia ", " es una emergencia ", " help me ", " emergency ", " mayday "].contains { padded.contains($0) }
+    }
     /// Pidió abrir otra app ("abre YouTube"): el mapa se cierra y el inicio la abre.
     @Published var wantsToLeave = false
     private var greetedAt: Date?
@@ -333,6 +341,10 @@ final class MapAssistant: ObservableObject {
             engine.say(reply)
             return
         }
+        if let reply = await UtilityVoice.respond(to: answer, lang) {
+            engine.say(reply)
+            return
+        }
         if let reply = ExpenseAssistant.respond(to: answer, lang) {
             engine.say(reply)
             return
@@ -344,6 +356,12 @@ final class MapAssistant: ObservableObject {
         }
         if let reply = Self.replyText(in: answer) {
             await sendReply(reply)
+            return
+        }
+        if Self.isSOSRequest(text) {
+            engine.say(lang.t("Te abro la ayuda SOS. Elige qué pasó y, si lo necesitas, un servicio.",
+                              "Opening SOS help. Choose what happened and, if you need it, a service."), .requested)
+            wantsSOS = true
             return
         }
         if let service = Self.serviceRequest(in: text) {

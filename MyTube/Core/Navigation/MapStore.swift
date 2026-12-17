@@ -119,6 +119,12 @@ final class MapStore: ObservableObject {
         save(trips, "trips")
     }
 
+    /// Borra todo el historial de viajes (pedido por el conductor).
+    func clearTrips() {
+        trips = []
+        save(trips, "trips")
+    }
+
     func deleteTrip(_ id: UUID) {
         trips.removeAll { $0.id == id }
         save(trips, "trips")

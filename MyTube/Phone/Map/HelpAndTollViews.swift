@@ -74,31 +74,10 @@ struct HelpRequestSheet: View {
     @State private var sending = false
     @State private var errorText: String?
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 10)]
-
     var body: some View {
         Form {
-            Section {
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(IncidentKind.help.subtypes, id: \.id) { option in optionButton(option.id, option.title) }
-                }
-                .padding(.vertical, 6)
-            } header: {
-                Text("¿Qué te pasó?")
-            }
-            Section {
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(HelpService.allCases) { option in serviceButton(option) }
-                    serviceButton(nil)
-                }
-                .padding(.vertical, 6)
-            } header: {
-                Text("¿Necesitas un servicio?")
-            } footer: {
-                Text("Los proveedores de ese servicio cerca de ti ven tu solicitud. Cuando uno la toma, ves quién es, su placa, su teléfono y cómo se acerca.")
-            }
-            if service?.isEmergency == true {
-                EmergencyFirstSection(service: service ?? .ambulance)
+            HelpNeedsSections(subtype: $subtype, service: $service, serviceChosen: $serviceChosen) { id in
+                if id == "medical" || id == "accident" { urgent = true }
             }
             Section {
                 Toggle("Es urgente", isOn: $urgent)
@@ -137,6 +116,66 @@ struct HelpRequestSheet: View {
         }
     }
 
+    private func send() {
+        guard let subtype else { return }
+        guard let location = NavigationEngine.shared.location else {
+            errorText = String(localized: "Aún no tengo tu ubicación. Inténtalo en unos segundos.")
+            return
+        }
+        sending = true
+        errorText = nil
+        let service = service
+        Task {
+            do {
+                try await LetsGoCloud.shared.publishHelp(subtype: subtype, urgent: urgent, note: note, service: service, at: location.coordinate)
+                if service != nil { LetsGoCloud.shared.requestServiceNotifications() }
+                show(service.map { String(localized: "Pediste \($0.title.lowercased()). Te avisamos cuando alguien la tome.") }
+                     ?? String(localized: "Tu solicitud de ayuda está en el mapa"))
+                dismiss()
+            } catch {
+                errorText = error.localizedDescription
+            }
+            sending = false
+        }
+    }
+}
+
+/// «¿Qué te pasó?» y «¿Necesitas un servicio?»: la misma elección en Ayuda en la vía y en el SOS, para que
+/// los proveedores (grúa, ambulancia, policía, talleres) reciban igual cualquier pedido de ayuda.
+struct HelpNeedsSections: View {
+    @Binding var subtype: String?
+    @Binding var service: HelpService?
+    @Binding var serviceChosen: Bool
+    /// Se llama al elegir qué pasó (p. ej. para marcar urgente).
+    var onPickSubtype: (String) -> Void = { _ in }
+
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 10)]
+
+    var body: some View {
+        Section {
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(IncidentKind.help.subtypes, id: \.id) { option in optionButton(option.id, option.title) }
+            }
+            .padding(.vertical, 6)
+        } header: {
+            Text("¿Qué te pasó?")
+        }
+        Section {
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(HelpService.allCases) { option in serviceButton(option) }
+                serviceButton(nil)
+            }
+            .padding(.vertical, 6)
+        } header: {
+            Text("¿Necesitas un servicio?")
+        } footer: {
+            Text("Los proveedores de ese servicio cerca de ti ven tu solicitud. Cuando uno la toma, ves quién es, su placa, su teléfono y cómo se acerca.")
+        }
+        if service?.isEmergency == true {
+            EmergencyFirstSection(service: service ?? .ambulance)
+        }
+    }
+
     /// Un servicio, o «Ninguno» (nil).
     private func serviceButton(_ option: HelpService?) -> some View {
         let selected = service == option
@@ -167,7 +206,7 @@ struct HelpRequestSheet: View {
         let selected = subtype == id
         return Button {
             subtype = id
-            if id == "medical" || id == "accident" { urgent = true }
+            onPickSubtype(id)
             // Sugerencia de servicio según lo que pasó (si no lo eligió a mano).
             if !serviceChosen { service = HelpService.suggested(for: id, vehicle: MapStore.shared.profile.vehicle) }
         } label: {
@@ -183,29 +222,7 @@ struct HelpRequestSheet: View {
                 .background(selected ? Color(hex: "#FF3B30") : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.borderless)
-    }
-
-    private func send() {
-        guard let subtype else { return }
-        guard let location = NavigationEngine.shared.location else {
-            errorText = String(localized: "Aún no tengo tu ubicación. Inténtalo en unos segundos.")
-            return
-        }
-        sending = true
-        errorText = nil
-        let service = service
-        Task {
-            do {
-                try await LetsGoCloud.shared.publishHelp(subtype: subtype, urgent: urgent, note: note, service: service, at: location.coordinate)
-                if service != nil { LetsGoCloud.shared.requestServiceNotifications() }
-                show(service.map { String(localized: "Pediste \($0.title.lowercased()). Te avisamos cuando alguien la tome.") }
-                     ?? String(localized: "Tu solicitud de ayuda está en el mapa"))
-                dismiss()
-            } catch {
-                errorText = error.localizedDescription
-            }
-            sending = false
-        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

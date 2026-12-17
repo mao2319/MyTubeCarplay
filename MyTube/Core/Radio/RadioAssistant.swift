@@ -177,6 +177,8 @@ final class RadioAssistant: ObservableObject {
         var reply: String
         var station: RadioStation?
         var options: [RadioStation] = []
+        /// No encontró el nombre exacto: `options` son emisoras parecidas para que el conductor elija.
+        var suggestions = false
     }
 
     func perform(_ command: RadioCommand) async -> Result {
@@ -263,10 +265,87 @@ final class RadioAssistant: ObservableObject {
         let name = spoken == "blue radio" ? "blu radio" : spoken // así la transcribe el iPhone
         if let station = listed(name) { return Result(reply: station.name, station: station) }
         let client = RadioBrowserClient.shared
-        var found = (try? await client.search(name: name, countryCode: directory.place?.countryCode)) ?? []
+        let country = directory.place?.countryCode
+        var found = (try? await client.search(name: name, countryCode: country)) ?? []
         if found.isEmpty { found = (try? await client.search(name: name)) ?? [] }
-        if let station = Self.match(name, in: found) ?? found.first { return Result(reply: station.name, station: station) }
+        if let station = Self.match(name, in: found) { return Result(reply: station.name, station: station) }
+        if found.count == 1, let only = found.first { return Result(reply: only.name, station: only) }
+
+        // Nombre incompleto o mal transcrito: se busca por cada palabra importante y se ordena por parecido.
+        var pool = directory.stations.map(\.station) + found
+        for word in Self.keywords(name).sorted(by: { $0.count > $1.count }).prefix(2) {
+            pool += (try? await client.search(name: word, countryCode: country, limit: 30)) ?? []
+        }
+        let ranked = Self.ranked(name, in: pool)
+        if let top = ranked.first, top.score >= 0.85, ranked.count == 1 || top.score - ranked[1].score >= 0.1 {
+            return Result(reply: top.station.name, station: top.station)
+        }
+        let similar = ranked.filter { $0.score >= 0.45 }.prefix(4).map(\.station)
+        if !similar.isEmpty {
+            let names = similar.enumerated().map { "\($0.offset + 1), \($0.element.name)" }.joined(separator: "; ")
+            return Result(reply: lang.t("No encontré «\(spoken)» exacta. Parecidas: \(names). ¿Cuál pongo?",
+                                        "I couldn't find “\(spoken)” exactly. Similar ones: \(names). Which one?"),
+                          options: Array(similar), suggestions: true)
+        }
         // "México" o "Medellín" a secas.
         return await change(to: name)
+    }
+
+    // MARK: - Búsqueda aproximada
+
+    private static let ignoredWords: Set<String> = ["radio", "la", "el", "los", "las", "fm", "am", "de", "del", "estereo", "stereo", "emisora", "the"]
+
+    static func keywords(_ name: String) -> [String] {
+        GameText.normalize(name).split(separator: " ").map(String.init).filter { $0.count > 2 && !ignoredWords.contains($0) }
+    }
+
+    /// Qué tanto se parece cada emisora a lo dicho (0…1), de la más parecida a la menos. Sin repetidas por nombre.
+    static func ranked(_ name: String, in stations: [RadioStation]) -> [(station: RadioStation, score: Double)] {
+        let wanted = GameText.normalize(name)
+        let words = keywords(name)
+        guard !wanted.isEmpty else { return [] }
+        var seen = Set<String>()
+        var result: [(station: RadioStation, score: Double)] = []
+        for station in stations {
+            let candidate = GameText.normalize(station.name)
+            guard !candidate.isEmpty, seen.insert(candidate).inserted else { continue }
+            result.append((station, similarity(wanted: wanted, words: words, candidate: candidate)))
+        }
+        return result.sorted { $0.score > $1.score }
+    }
+
+    static func similarity(wanted: String, words: [String], candidate: String) -> Double {
+        if candidate == wanted { return 1 }
+        if " \(candidate) ".contains(" \(wanted) ") { return 0.9 }
+        let tokens = candidate.split(separator: " ").map(String.init)
+        guard !words.isEmpty, !tokens.isEmpty else { return 0 }
+        // Cada palabra dicha contra la más parecida de la emisora: igual, comienzo de palabra o casi igual (errores al dictar).
+        let total = words.reduce(0.0) { sum, word in
+            let best = tokens.map { token -> Double in
+                if token == word { return 1 }
+                if min(token.count, word.count) >= 3, token.hasPrefix(word) || word.hasPrefix(token) { return 0.85 }
+                let longest = max(token.count, word.count)
+                guard longest >= 4 else { return 0 }
+                let closeness = 1 - Double(levenshtein(token, word)) / Double(longest)
+                return closeness >= 0.7 ? closeness * 0.9 : 0
+            }.max() ?? 0
+            return sum + best
+        }
+        return total / Double(words.count) * 0.88
+    }
+
+    static func levenshtein(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        guard !a.isEmpty else { return b.count }
+        guard !b.isEmpty else { return a.count }
+        var previous = Array(0...b.count)
+        for i in 1...a.count {
+            var current = [i] + Array(repeating: 0, count: b.count)
+            for j in 1...b.count {
+                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+            }
+            previous = current
+        }
+        return previous[b.count]
     }
 }

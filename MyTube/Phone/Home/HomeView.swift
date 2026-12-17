@@ -48,6 +48,14 @@ struct HomeView: View {
     /// Orden temporal mientras el usuario arrastra un icono (nil = orden guardado).
     @State private var dragOrder: [LinkedApp]?
     @State private var draggingID: UUID?
+    // Organizar el inicio (secciones, utilidades y navegación), como la pantalla de inicio del iPhone.
+    @ObservedObject private var layout = HomeLayout.shared
+    @State private var sectionOrder: [HomeSectionID]?
+    @State private var draggingSection: HomeSectionID?
+    @State private var utilityOrder: [UtilityKind]?
+    @State private var draggingUtility: UtilityKind?
+    @State private var navOrder: [NavItemID]?
+    @State private var draggingNav: NavItemID?
 
     private let auth = AdminAuth.shared
 
@@ -57,16 +65,12 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    // Primero lo que se usa manejando; karaoke, «un día como hoy» y carreras al final.
-                    // Los juegos van en el botón flotante.
-                    if remote.config.sections.map { mapSection }
-                    if remote.config.sections.radio { radioSection }
-                    if remote.config.sections.prayers || remote.config.sections.celebrations { faithAndCelebrationsSection }
-                    if remote.config.sections.apps { appsSection }
-                    if remote.config.sections.utilities { utilitiesSection }
-                    if remote.config.sections.karaoke { karaokeSection }
-                    if remote.config.sections.onThisDay { onThisDaySection }
-                    if remote.config.sections.race { raceSection }
+                    if layout.editing { organizeBanner }
+                    // Orden elegido por el conductor (por defecto: lo que se usa manejando primero; Fe y celebraciones
+                    // al final). Los juegos van en el botón flotante.
+                    ForEach(sectionOrder ?? layout.sections) { id in
+                        if isVisible(id) { sectionContainer(id) }
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -80,7 +84,10 @@ struct HomeView: View {
                 }
             }
             // Soltar fuera de la cuadrícula también termina el arrastre.
-            .onDrop(of: [.text], isTargeted: nil) { _ in commitDrag(); return true }
+            .onDrop(of: [.text], isTargeted: nil) { _ in
+                commitDrag(); commitSections(); commitUtilities(); commitNavigation()
+                return true
+            }
             .navigationTitle("Lets Go MyCar")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -91,7 +98,13 @@ struct HomeView: View {
                     }
                     .accessibilityLabel(Text("Asistente Lets Go"))
                 }
-                ToolbarItem(placement: .topBarTrailing) { manageMenu }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if layout.editing {
+                        Button("Listo") { finishOrganizing() }.bold()
+                    } else {
+                        manageMenu
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape")
@@ -144,6 +157,13 @@ struct HomeView: View {
             }
         }
         .fullScreenCover(item: $utility) { kind in UtilityScreen(kind: kind) }
+        // Radio de conductores y SOS: también por voz, aunque la sección Navegación esté oculta.
+        .fullScreenCover(isPresented: $showRadioPhone, onDismiss: openPendingSoon) { WalkieTalkieView() }
+        .sheet(isPresented: $showSOS, onDismiss: openPendingSoon) {
+            SOSSheet { _ in }
+                .presentationDetents([.large, .medium])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
         .sheet(isPresented: $creatingApp) { AppEditorView(app: nil) }
@@ -222,6 +242,114 @@ struct HomeView: View {
         showMap || showSettings || utility != nil || showPaywall || playingGame != nil || openedApp != nil || resumed != nil || karaoke != nil || showPrayers || showCelebrations || showOnThisDay || showRace
     }
 
+    // MARK: - Organizar el inicio
+
+    private func isVisible(_ id: HomeSectionID) -> Bool {
+        let sections = remote.config.sections
+        switch id {
+        case .navigation: return sections.map
+        case .radio: return sections.radio
+        case .apps: return sections.apps
+        case .utilities: return sections.utilities
+        case .karaoke: return sections.karaoke
+        case .onThisDay: return sections.onThisDay
+        case .race: return sections.race
+        case .faith: return sections.prayers || sections.celebrations
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ id: HomeSectionID) -> some View {
+        switch id {
+        case .navigation: mapSection
+        case .radio: radioSection
+        case .apps: appsSection
+        case .utilities: utilitiesSection
+        case .karaoke: karaokeSection
+        case .onThisDay: onThisDaySection
+        case .race: raceSection
+        case .faith: faithAndCelebrationsSection
+        }
+    }
+
+    /// Una sección: en modo organizar tiembla y se arrastra entera a otro lugar.
+    private func sectionContainer(_ id: HomeSectionID) -> some View {
+        section(id)
+            .padding(layout.editing ? 10 : 0)
+            .background {
+                if layout.editing {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Color.accentColor.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                }
+            }
+            .opacity(draggingSection == id ? 0.4 : 1)
+            .reorderable(layout.editing, id: id.rawValue) {
+                draggingSection = id
+                sectionOrder = layout.sections
+            } preview: {
+                SectionDragPreview(id: id)
+            } delegate: {
+                ReorderDropDelegate(target: id, order: $sectionOrder, dragging: $draggingSection) { commitSections() }
+            }
+            .animation(.spring(duration: 0.3), value: layout.editing)
+    }
+
+    private var organizeBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "hand.draw.fill").font(.title3).foregroundStyle(Color.accentColor)
+            Text("Arrastra secciones, utilidades y accesos de navegación para ordenarlos.")
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Listo") { finishOrganizing() }
+                .buttonStyle(.borderedProminent)
+        }
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    private func startOrganizing() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        withAnimation(.spring(duration: 0.35)) { layout.editing = true }
+    }
+
+    private func finishOrganizing() {
+        commitSections(); commitUtilities(); commitNavigation()
+        withAnimation(.spring(duration: 0.35)) { layout.editing = false }
+    }
+
+    private func commitSections() {
+        if let order = sectionOrder { layout.setSections(order) }
+        withAnimation(.spring(duration: 0.3)) { sectionOrder = nil; draggingSection = nil }
+    }
+
+    private func commitUtilities() {
+        if let order = utilityOrder { layout.setUtilities(order) }
+        withAnimation(.spring(duration: 0.3)) { utilityOrder = nil; draggingUtility = nil }
+    }
+
+    private func commitNavigation() {
+        if let order = navOrder { layout.setNavigation(order) }
+        withAnimation(.spring(duration: 0.3)) { navOrder = nil; draggingNav = nil }
+    }
+
+    private func openNav(_ item: NavItemID) {
+        switch item {
+        case .map: showMap = true
+        case .radioPhone: showRadioPhone = true
+        case .sos: showSOS = true
+        }
+    }
+
+    @ViewBuilder
+    private func navCard(_ item: NavItemID) -> some View {
+        switch item {
+        case .map: MapCard()
+        case .radioPhone: WalkieTalkieCard()
+        case .sos: SOSCard()
+        }
+    }
+
     private var appsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Apps", systemImage: "square.grid.2x2.fill")
@@ -242,6 +370,7 @@ struct HomeView: View {
                     ForEach(dragOrder ?? catalog.visibleApps) { app in
                         Button { if store.canUse(app: app) { openedApp = app } else { showPaywall = true } } label: { AppTile(app: app) }
                             .buttonStyle(PressableStyle())
+                            .jiggle(layout.editing)
                             .opacity(draggingID == app.id ? 0.35 : 1)
                             .contextMenu { tileMenu(for: app) } preview: {
                                 AppTile(app: app).padding(20).frame(width: 140)
@@ -280,6 +409,14 @@ struct HomeView: View {
         Menu {
             Button { auth.perform { creatingApp = true } } label: {
                 Label("Agregar app", systemImage: "plus.app")
+            }
+            Button { startOrganizing() } label: {
+                Label("Organizar inicio", systemImage: "square.grid.3x3.topleft.filled")
+            }
+            if layout.isCustomized {
+                Button { withAnimation(.spring(duration: 0.35)) { layout.reset() } } label: {
+                    Label("Restaurar orden", systemImage: "arrow.counterclockwise")
+                }
             }
             if !catalog.hiddenApps.isEmpty {
                 Menu {
@@ -416,6 +553,8 @@ struct HomeView: View {
             showMap = true
         case .utility(let kind):
             utility = kind
+        case .sos:
+            showSOS = true
         case .karaoke:
             start(.karaoke)
         case .game(let kind):
@@ -463,11 +602,22 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Utilidades", systemImage: "wrench.and.screwdriver.fill")
             LazyVGrid(columns: columns, spacing: 18) {
-                ForEach(UtilityKind.allCases) { kind in
-                    Button { utility = kind } label: { UtilityTile(kind: kind) }
+                ForEach(utilityOrder ?? layout.utilities) { kind in
+                    Button { if !layout.editing { utility = kind } } label: { UtilityTile(kind: kind) }
                         .buttonStyle(PressableStyle())
+                        .jiggle(layout.editing)
+                        .opacity(draggingUtility == kind ? 0.35 : 1)
+                        .reorderable(layout.editing, id: kind.rawValue) {
+                            draggingUtility = kind
+                            utilityOrder = layout.utilities
+                        } preview: {
+                            UtilityIcon(kind: kind)
+                        } delegate: {
+                            ReorderDropDelegate(target: kind, order: $utilityOrder, dragging: $draggingUtility) { commitUtilities() }
+                        }
                 }
             }
+            .animation(.spring(duration: 0.3), value: utilityOrder ?? layout.utilities)
             .padding(14)
             .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
@@ -477,18 +627,21 @@ struct HomeView: View {
     private var mapSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Navegación", systemImage: "map.fill")
-            Button { showMap = true } label: { MapCard() }
-                .buttonStyle(PressableStyle())
-            Button { showRadioPhone = true } label: { WalkieTalkieCard() }
-                .buttonStyle(PressableStyle())
-            Button { showSOS = true } label: { SOSCard() }
-                .buttonStyle(PressableStyle())
-        }
-        .fullScreenCover(isPresented: $showRadioPhone, onDismiss: openPendingSoon) { WalkieTalkieView() }
-        .sheet(isPresented: $showSOS) {
-            SOSSheet { _ in }
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
+            ForEach(navOrder ?? layout.navigation) { item in
+                Button { if !layout.editing { openNav(item) } } label: { navCard(item) }
+                    .buttonStyle(PressableStyle())
+                    .jiggle(layout.editing)
+                    .opacity(draggingNav == item ? 0.35 : 1)
+                    .reorderable(layout.editing, id: item.rawValue) {
+                        draggingNav = item
+                        navOrder = layout.navigation
+                    } preview: {
+                        navCard(item).frame(width: 300)
+                    } delegate: {
+                        ReorderDropDelegate(target: item, order: $navOrder, dragging: $draggingNav) { commitNavigation() }
+                    }
+            }
+            .animation(.spring(duration: 0.3), value: navOrder ?? layout.navigation)
         }
     }
 
@@ -629,12 +782,75 @@ struct GameCard: View {
 struct SectionHeader: View {
     let title: LocalizedStringKey
     let systemImage: String
+    @ObservedObject private var layout = HomeLayout.shared
 
     var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.title3.weight(.semibold))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(.primary)
+        HStack {
+            Label(title, systemImage: systemImage)
+                .font(.title3.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            if layout.editing {
+                Image(systemName: "line.3.horizontal")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+        // Como en el iPhone: mantener presionado entra a organizar el inicio.
+        .onLongPressGesture(minimumDuration: 0.5) {
+            guard !layout.editing else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            withAnimation(.spring(duration: 0.35)) { layout.editing = true }
+        }
+        .accessibilityAction(named: Text("Organizar inicio")) { layout.editing = true }
+    }
+}
+
+/// Lo que se ve bajo el dedo al arrastrar una sección.
+struct SectionDragPreview: View {
+    let id: HomeSectionID
+
+    private var info: (LocalizedStringKey, String) {
+        switch id {
+        case .navigation: ("Navegación", "map.fill")
+        case .radio: ("Emisoras", "dot.radiowaves.left.and.right")
+        case .apps: ("Apps", "square.grid.2x2.fill")
+        case .utilities: ("Utilidades", "wrench.and.screwdriver.fill")
+        case .karaoke: ("Karaoke", "music.mic")
+        case .onThisDay: ("Un día como hoy", "calendar")
+        case .race: ("Carreras", "flag.checkered")
+        case .faith: ("Fe y celebraciones", "sparkles")
+        }
+    }
+
+    var body: some View {
+        Label(info.0, systemImage: info.1)
+            .font(.headline)
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .background(.regularMaterial, in: Capsule())
+    }
+}
+
+extension View {
+    /// Arrastrar y soltar solo en modo organizar (fuera de él, los toques abren como siempre).
+    @ViewBuilder
+    func reorderable<Preview: View, Delegate: DropDelegate>(_ enabled: Bool, id: String,
+                                                            began: @escaping () -> Void,
+                                                            @ViewBuilder preview: @escaping () -> Preview,
+                                                            delegate: () -> Delegate) -> some View {
+        if enabled {
+            self
+                .onDrag {
+                    began()
+                    return NSItemProvider(object: id as NSString)
+                } preview: { preview() }
+                .onDrop(of: [.text], delegate: delegate())
+        } else {
+            self
+        }
     }
 }
 

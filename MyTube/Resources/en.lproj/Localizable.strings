@@ -1203,3 +1203,28 @@
 "Cancelé el SOS: ya estoy bien. Gracias." = "I canceled the SOS: I'm okay now. Thanks.";
 "Alerta SOS en %@. %@: %@" = "SOS alert in %1$@. %2$@: %3$@";
 "Espejo" = "Mirror";
+
+/* SOS con servicio, organizar el inicio */
+"Arrastra secciones, utilidades y accesos de navegación para ordenarlos." = "Drag sections, utilities and navigation shortcuts to arrange them.";
+"Organizar inicio" = "Arrange Home";
+"Restaurar orden" = "Restore order";
+"Te comparto Lets Go MyCar, la app para el carro con mapas, radio y más." = "Check out Lets Go MyCar, the car app with maps, radio and more.";
+"Compartir app" = "Share app";
+"Abrir ajustes" = "Open Settings";
+"Ver tu solicitud de ayuda" = "See your help request";
+"Ver tu pedido de %@" = "See your %@ request";
+"%@ va en camino." = "%@ is on the way.";
+"SOS activado. Pediste %@; te avisamos cuando alguien la tome." = "SOS on. You requested %@; we'll let you know when someone takes it.";
+
+/* Búsqueda de destino */
+"Búsquedas recientes" = "Recent searches";
+"Borrar" = "Clear";
+"Borrar todo" = "Clear all";
+"Desliza a la derecha para volver a ir; a la izquierda para borrar." = "Swipe right to go again; swipe left to delete.";
+"Dirección, lugar o negocio" = "Address, place or business";
+"¿Borrar todo el historial?" = "Clear all history?";
+"Borrar viajes y búsquedas" = "Delete trips and searches";
+"Se borran todos tus viajes guardados y las búsquedas recientes de este iPhone. No se puede deshacer." = "All your saved trips and recent searches on this iPhone will be deleted. This can't be undone.";
+"Tus lugares" = "Your places";
+"Sugerencias" = "Suggestions";
+"Buscar «%@» en el mapa" = "Search “%@” on the map";

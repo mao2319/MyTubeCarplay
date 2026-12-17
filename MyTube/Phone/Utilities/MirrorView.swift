@@ -103,6 +103,8 @@ struct MirrorView: View {
     @State private var light: MirrorLight = .neutral
     @State private var intensity: Double = 0.6
     @State private var previousBrightness: CGFloat = UIScreen.main.brightness
+    /// Escucha mientras el espejo está abierto: «luz cálida», «luz fría», «apaga la luz», «más brillo»…
+    @StateObject private var voice = VoiceEngine()
 
     var body: some View {
         ZStack {
@@ -125,8 +127,10 @@ struct MirrorView: View {
             }
         }
         .onAppear { camera.start() }
+        .task { await listenForCommands() }
         .onDisappear {
             camera.stop()
+            voice.stop()
             UIScreen.main.brightness = previousBrightness
         }
         .onChange(of: light) { _, _ in applyBrightness() }
@@ -223,6 +227,60 @@ struct MirrorView: View {
             }
         }
         .padding(40)
+    }
+
+    private func listenForCommands() async {
+        let lang = GameLanguage.current
+        await voice.prepare(language: lang)
+        guard voice.speechAvailable else { return }
+        while !Task.isCancelled {
+            guard let heard = await voice.listen(timeout: 30), !Task.isCancelled else { continue }
+            if let reply = apply(MirrorView.command(in: GameText.normalize(heard)), lang) {
+                await voice.speak(reply)
+            }
+        }
+    }
+
+    enum Command: Equatable { case tone(MirrorLight), brighter, dimmer }
+
+    /// «Luz cálida», «luz fría», «luz neutra», «glam», «apaga la luz», «enciende la luz», «más/menos brillo».
+    static func command(in text: String) -> Command? {
+        let padded = " \(text) "
+        func has(_ words: [String]) -> Bool { words.contains { padded.contains(" \($0) ") } }
+        if has(["apaga", "apagar", "sin luz", "turn off", "lights off"]) { return .tone(.off) }
+        if has(["calida", "calido", "amarilla", "warm"]) { return .tone(.warm) }
+        if has(["fria", "frio", "azul", "cool", "cold"]) { return .tone(.cool) }
+        if has(["neutra", "neutral", "natural", "blanca"]) { return .tone(.neutral) }
+        if has(["glam", "rosa", "pink"]) { return .tone(.glam) }
+        if has(["enciende", "prende", "encender", "turn on", "lights on"]) { return .tone(.neutral) }
+        if has(["mas brillo", "mas luz", "sube", "brighter", "more light"]) { return .brighter }
+        if has(["menos brillo", "menos luz", "baja", "dimmer", "less light"]) { return .dimmer }
+        return nil
+    }
+
+    private func apply(_ command: Command?, _ lang: GameLanguage) -> String? {
+        switch command {
+        case .tone(let tone):
+            withAnimation(.spring(duration: 0.3)) { light = tone }
+            switch tone {
+            case .off: return lang.t("Luz apagada.", "Light off.")
+            case .warm: return lang.t("Luz cálida.", "Warm light.")
+            case .neutral: return lang.t("Luz neutra.", "Neutral light.")
+            case .cool: return lang.t("Luz fría.", "Cool light.")
+            case .glam: return lang.t("Luz glam.", "Glam light.")
+            }
+        case .brighter:
+            if !light.isOn { withAnimation { light = .neutral } }
+            intensity = min(1, intensity + 0.2)
+            applyBrightness()
+            return lang.t("Más brillo.", "Brighter.")
+        case .dimmer:
+            intensity = max(0.2, intensity - 0.2)
+            applyBrightness()
+            return lang.t("Menos brillo.", "Dimmer.")
+        case nil:
+            return nil
+        }
     }
 
     /// Con la luz encendida, sube el brillo de la pantalla para iluminar mejor el rostro.

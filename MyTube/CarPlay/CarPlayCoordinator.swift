@@ -274,6 +274,9 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         case .service(let service):
             openMap()
             Task { await self.goToNearest(service) }
+        case .sos:
+            // El SOS se confirma en el iPhone (evita activarlo por error desde la pantalla del auto).
+            LaunchRouter.shared.pendingPhone = target
         case .utility(let kind):
             // En el auto el tiempo se responde con la voz; las demás se abren en el iPhone.
             if kind == .weather {

@@ -364,20 +364,34 @@ struct PlaceRow: View {
 struct PlacesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = MapStore.shared
-    @State private var query = ""
-    @State private var results: [MKMapItem] = []
+    /// Sugerencias mientras se escribe (tipo Waze): lugares cercanos, direcciones, Hogar, favoritos y recientes.
+    @StateObject private var search = DestinationSearch()
+    @State private var confirmClear = false
+
+    /// Atajos con el campo vacío.
+    private let quickServices: [ServiceKind] = [.gasStation, .restaurant, .parking, .atm, .pharmacy, .supermarket, .hospital, .carWash]
 
     var body: some View {
         List {
-            if !results.isEmpty {
-                Section("Resultados") {
-                    ForEach(results, id: \.self) { item in
-                        PlaceRow(item: item) { go(SavedPlace(item: item)) }
-                            .swipeActions {
-                                Button("Hogar") { store.setHome(SavedPlace(item: item)) }.tint(.green)
+            if search.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                quickSection
+                if !search.recentSearches.isEmpty {
+                    Section {
+                        ForEach(search.recentSearches, id: \.self) { text in
+                            Button { search.query = text } label: {
+                                Label(text, systemImage: "clock.arrow.circlepath").foregroundStyle(Color.primary)
                             }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Búsquedas recientes")
+                            Spacer()
+                            Button("Borrar") { withAnimation { search.clearRecentSearches() } }.font(.caption)
+                        }
                     }
                 }
+            } else {
+                suggestionSections
             }
             Section {
                 if let home = store.home {
@@ -423,19 +437,49 @@ struct PlacesSheet: View {
                 }
                 .onDelete { offsets in offsets.map { store.favorites[$0].id }.forEach(store.removeFavorite) }
             }
-            Section("Historial de viajes") {
+            Section {
                 if store.trips.isEmpty {
                     Text("Tus viajes aparecerán aquí con su duración y distancia.").foregroundStyle(Color.secondary)
                 }
                 ForEach(store.trips) { trip in
                     NavigationLink { TripDetailView(trip: trip) { place in go(place) } } label: { TripRow(trip: trip) }
+                        // Deslizar a la derecha: volver a ir a ese destino.
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            if let place = Self.destination(of: trip) {
+                                Button { go(place) } label: { Label("Ir", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
+                                    .tint(Color(hex: "#1A5CFF"))
+                            }
+                        }
                 }
                     .onDelete { offsets in offsets.map { store.trips[$0].id }.forEach(store.deleteTrip) }
+            } header: {
+                HStack {
+                    Text("Historial de viajes")
+                    Spacer()
+                    if !store.trips.isEmpty {
+                        Button("Borrar todo", role: .destructive) { confirmClear = true }.font(.caption)
+                    }
+                }
+            } footer: {
+                if !store.trips.isEmpty {
+                    Text("Desliza a la derecha para volver a ir; a la izquierda para borrar.")
+                }
             }
         }
-        .searchable(text: $query, prompt: Text("Dirección o lugar"))
+        .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Dirección, lugar o negocio"))
+        .confirmationDialog("¿Borrar todo el historial?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Borrar viajes y búsquedas", role: .destructive) {
+                withAnimation {
+                    store.clearTrips()
+                    search.clearRecentSearches()
+                }
+            }
+        } message: {
+            Text("Se borran todos tus viajes guardados y las búsquedas recientes de este iPhone. No se puede deshacer.")
+        }
         .onSubmit(of: .search) {
-            let text = query
+            let text = search.query
+            search.remember(text)
             dismiss()
             Task {
                 try? await Task.sleep(for: .milliseconds(600))
@@ -449,6 +493,94 @@ struct PlacesSheet: View {
     private func go(_ place: SavedPlace) {
         Task { await NavigationEngine.shared.navigate(to: place) }
         dismiss()
+    }
+
+    /// A dónde fue ese viaje: el destino planeado o, si no hubo, donde terminó.
+    static func destination(of trip: TripRecord) -> SavedPlace? {
+        if let planned = trip.plannedPlace { return planned }
+        guard let lat = trip.endLatitude, let lng = trip.endLongitude else { return nil }
+        let name = trip.endName ?? String(localized: "Destino")
+        return SavedPlace(name: name, address: name, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng))
+    }
+
+    private var quickSection: some View {
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(quickServices) { service in
+                        Button { searchService(service) } label: {
+                            VStack(spacing: 4) {
+                                ServiceIcon(service: service, size: 40)
+                                Text(service.title).font(.caption2.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1)
+                            }
+                            .frame(width: 74)
+                        }
+                        .buttonStyle(PressableStyle())
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+        }
+    }
+
+    @ViewBuilder
+    private var suggestionSections: some View {
+        let mine = search.localMatches(store: store)
+        if !mine.isEmpty {
+            Section("Tus lugares") {
+                ForEach(mine) { place in
+                    Button { go(place) } label: {
+                        Label { VStack(alignment: .leading) { Text(place.name).font(.headline).foregroundStyle(Color.primary); Text(place.address).font(.caption).foregroundStyle(Color.secondary).lineLimit(1) } }
+                        icon: { Image(systemName: place.isHome ? "house.fill" : (store.isFavorite(place.coordinate) ? "star.fill" : "clock")).foregroundStyle(place.isHome ? .green : .orange) }
+                    }
+                }
+            }
+        }
+        Section {
+            ForEach(search.suggestions) { suggestion in
+                Button { pick(suggestion) } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(suggestion.title).font(.headline).foregroundStyle(Color.primary).lineLimit(1)
+                            if !suggestion.subtitle.isEmpty {
+                                Text(suggestion.subtitle).font(.caption).foregroundStyle(Color.secondary).lineLimit(1)
+                            }
+                        }
+                    } icon: { Image(systemName: "mappin.circle.fill").foregroundStyle(Color(hex: "#FF3B30")) }
+                }
+                .disabled(search.resolving)
+            }
+            // Buscar todo lo que coincide (lista en el mapa).
+            Button {
+                let text = search.query
+                search.remember(text)
+                dismiss()
+                Task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    await MapAssistant.shared.showResults(text: text, addAsStop: false)
+                }
+            } label: {
+                Label("Buscar «\(search.query)» en el mapa", systemImage: "magnifyingglass").foregroundStyle(Color.accentColor)
+            }
+        } header: {
+            Text("Sugerencias")
+        }
+    }
+
+    private func pick(_ suggestion: DestinationSearch.Suggestion) {
+        Task {
+            guard let item = await search.resolve(suggestion) else { return }
+            go(SavedPlace(item: item))
+        }
+    }
+
+    private func searchService(_ service: ServiceKind) {
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            await MapAssistant.shared.showResults(service: service, addAsStop: NavigationEngine.shared.routeTarget != nil)
+        }
     }
 }
 

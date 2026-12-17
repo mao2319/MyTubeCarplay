@@ -115,6 +115,11 @@ struct LetsGoMapView: View {
             assistant.wantsHelp = false
             if !isCar { openHelp() }
         }
+        .onChange(of: assistant.wantsSOS) { _, wants in
+            guard wants else { return }
+            assistant.wantsSOS = false
+            if !isCar { sheet = .sos }
+        }
         .onChange(of: sheet?.id) { _, id in
             // Gastos y las conversaciones usan el micrófono.
             let usesMicrophone = id.map { $0 == "expenses" || $0.hasPrefix("help-") } ?? false

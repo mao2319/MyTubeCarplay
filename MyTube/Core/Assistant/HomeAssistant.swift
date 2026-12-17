@@ -214,7 +214,8 @@ final class HomeAssistant: ObservableObject {
         await voice.prepare(language: lang)
         await voice.speak(text)
         guard !Task.isCancelled else { return } // cancel() ya limpió el estado
-        let answer = await voice.listen(timeout: 8)
+        // Tiempo para pensar la respuesta después de la pregunta.
+        let answer = await voice.listen(timeout: 12)
         guard !Task.isCancelled else { return }
         voice.stop()
         isActive = false
@@ -232,8 +233,13 @@ final class HomeAssistant: ObservableObject {
         }
     }
 
-    /// Responde en voz alta (sin volver a escuchar).
+    /// Responde en voz alta. Si termina en pregunta («¿Qué necesitas?»), espera la respuesta del conductor.
     private func say(_ text: String) async {
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") {
+            followUp = nil
+            await speakAndListen(text)
+            return
+        }
         showCard()
         prompt = text
         isThinking = false
@@ -338,6 +344,11 @@ final class HomeAssistant: ObservableObject {
             await say(reply)
             return
         }
+        // Reloj mundial, recordatorios, agenda y brújula, respondidos sin abrir la pantalla.
+        if let reply = await UtilityVoice.respond(to: answer, lang) {
+            await say(reply)
+            return
+        }
         if let reply = ExpenseAssistant.respond(to: answer, lang) {
             await say(reply)
             return
@@ -351,6 +362,22 @@ final class HomeAssistant: ObservableObject {
         if let command = RadioCommand.parse(answer, strict: true) {
             isThinking = true
             let result = await RadioAssistant.shared.perform(command)
+            // No encontró el nombre exacto: sugiere parecidas y espera a que el conductor elija.
+            if result.suggestions, !result.options.isEmpty {
+                let options = result.options
+                await ask(result.reply) { [weak self] reply in
+                    guard let self else { return }
+                    if let index = VoiceChoice.index(in: reply, names: options.map(\.name)) {
+                        RadioPlayer.shared.play(options[index])
+                        await self.say(options[index].name)
+                    } else if case .cancel = Self.intent(for: reply) {
+                        await self.say(self.lang.t("Listo.", "Okay."))
+                    } else {
+                        await self.handle(reply)
+                    }
+                }
+                return
+            }
             await say(result.reply.replacingOccurrences(of: lang.t(" ¿Cuál pongo?", " Which one?"), with: ""))
             if let station = result.station ?? result.options.first { RadioPlayer.shared.play(station) }
             return
