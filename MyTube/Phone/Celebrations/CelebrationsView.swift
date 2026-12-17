@@ -28,6 +28,7 @@ struct CelebrationsView: View {
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var remote = RemoteConfigStore.shared
+    @ObservedObject private var router = LaunchRouter.shared
     @State private var tab: CelebrationKind
     /// País seleccionado en cumpleaños (nil = Todos).
     @State private var country: String?
@@ -97,6 +98,19 @@ struct CelebrationsView: View {
             if let startID, let item = CelebrationLibrary.items(from: remote.config).first(where: { $0.id == startID }) {
                 tab = item.kind
                 start(item)
+            }
+        }
+        // El asistente sigue guiando con la pantalla abierta: «villancicos», «Noche de paz»…
+        .onChange(of: router.celebrationRequest) { _, request in
+            guard let request else { return }
+            router.celebrationRequest = nil
+            withAnimation {
+                if request == "villancicos" { tab = .villancico }
+                else if request == "cumpleanos" { tab = .cumpleanos }
+                else if let item = CelebrationLibrary.items(from: remote.config).first(where: { $0.id == request }) {
+                    tab = item.kind
+                    start(item)
+                }
             }
         }
         .onDisappear { HomeAssistant.shared.resume() }

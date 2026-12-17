@@ -597,6 +597,13 @@ final class HomeAssistant: ObservableObject {
                 if case .cancel = Self.intent(for: reply) { return await self.say(self.lang.t("Listo.", "Okay.")) }
                 await self.handle(RadioCommand.parse(reply, strict: true) != nil ? reply : self.lang.t("pon la emisora ", "play the station ") + reply)
             }
+        case .map:
+            // El mapa tiene su propio asistente: al abrir pregunta «¿A dónde vamos?».
+            try? await Task.sleep(for: .milliseconds(1200))
+            MapAssistant.shared.listen()
+        case .celebrations(id: nil):
+            await celebrationsConversation(lang.t("¿Villancicos o canciones de cumpleaños? También puedes decirme el nombre, por ejemplo Noche de paz.",
+                                                  "Christmas carols or birthday songs? You can also tell me the name, for example Silent Night."))
         case .onThisDay:
             await ask(lang.t("¿Te leo lo que pasó un día como hoy?", "Shall I read what happened on this day?")) { [weak self] reply in
                 guard let self else { return }
@@ -665,6 +672,30 @@ final class HomeAssistant: ObservableObject {
                     await self.say(self.lang.t("Listo.", "Okay."))
                 }
             }
+        }
+    }
+
+    // MARK: Celebraciones
+
+    /// Elige pestaña o pone la canción en Celebraciones (ya abierta), hasta que diga una canción o «no».
+    private func celebrationsConversation(_ question: String) async {
+        await ask(question) { [weak self] reply in
+            guard let self else { return }
+            if Self.isNo(reply) || Self.isCancel(reply) { return await self.say(self.lang.t("Listo.", "Okay.")) }
+            let text = GameText.normalize(reply)
+            if let song = CelebrationLibrary.match(text) {
+                LaunchRouter.shared.celebrationRequest = song.id
+                return
+            }
+            if CelebrationLibrary.villancicoAliases.contains(where: { text.contains($0) }) {
+                LaunchRouter.shared.celebrationRequest = "villancicos"
+                return await self.celebrationsConversation(self.lang.t("Estos son los villancicos. ¿Cuál pongo?", "Here are the carols. Which one should I play?"))
+            }
+            if CelebrationLibrary.birthdayAliases.contains(where: { text.contains($0) }) || text.contains("cumple") {
+                LaunchRouter.shared.celebrationRequest = "cumpleanos"
+                return await self.celebrationsConversation(self.lang.t("Estas son las de cumpleaños. ¿De qué país la pongo?", "Here are the birthday songs. Which country's should I play?"))
+            }
+            await self.say(self.lang.t("No encontré esa canción. Elígela en la pantalla.", "I couldn't find that song. Pick it on screen."))
         }
     }
 

@@ -96,6 +96,8 @@ final class LaunchRouter: ObservableObject {
 
     /// Destino pendiente para el iPhone (lo abre el Home).
     @Published var pendingPhone: LaunchTarget?
+    /// Pedido del asistente a Celebraciones ya abierta: "villancicos", "cumpleanos" o el id de una canción.
+    @Published var celebrationRequest: String?
 
     func route(_ target: LaunchTarget, origin: KaraokePick.Origin? = nil) {
         let car = CarPlayCoordinator.shared
