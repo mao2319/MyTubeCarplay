@@ -7,6 +7,11 @@ final class SinkBox: @unchecked Sendable {
     private let lock = NSLock()
     private var requests: [SFSpeechAudioBufferRecognitionRequest] = []
     private var currentLevel: Float = 0
+    private var paused = false
+
+    func setPaused(_ value: Bool) {
+        lock.lock(); paused = value; lock.unlock()
+    }
 
     func set(_ requests: [SFSpeechAudioBufferRecognitionRequest]) {
         lock.lock(); self.requests = requests; lock.unlock()
@@ -21,8 +26,9 @@ final class SinkBox: @unchecked Sendable {
             rms = (sum / Float(max(1, count / 4))).squareRoot()
         }
         lock.lock()
-        let current = requests
-        currentLevel = currentLevel * 0.6 + rms * 0.4
+        let isPaused = paused
+        let current = isPaused ? [] : requests
+        currentLevel = isPaused ? 0 : currentLevel * 0.6 + rms * 0.4
         lock.unlock()
         current.forEach { $0.append(buffer) }
     }
@@ -48,6 +54,11 @@ final class LiveSubtitleEngine: ObservableObject {
     @Published var message = ""
     /// Leer la traducción en voz alta al terminar cada turno.
     @Published var voiceEnabled = true
+    /// La app está leyendo la traducción: no escucha (si no, se traduciría a sí misma en bucle).
+    @Published private(set) var speaking = false
+    /// Última traducción leída: si el micrófono la capta como eco, se ignora.
+    private var lastSpoken = ""
+    private var speakingWatch: Task<Void, Never>?
 
     private let synth = AVSpeechSynthesizer()
 
@@ -137,8 +148,13 @@ final class LiveSubtitleEngine: ObservableObject {
     }
 
     private func handle(_ lang: GameLanguage, _ text: String, isFinal: Bool) {
-        guard running else { return }
+        guard running, !speaking else { return }
         texts[lang] = text
+        // Alguien empezó a hablar: la traducción anterior ya se leyó, se limpia la pantalla.
+        if !translated.isEmpty, !text.trimmingCharacters(in: .whitespaces).isEmpty {
+            translated = ""
+            translatedLang = nil
+        }
         guard let active = pickSpoken() else { return }
         sourceLang = active
         source = texts[active] ?? ""
@@ -173,13 +189,23 @@ final class LiveSubtitleEngine: ObservableObject {
     private func finishTurn() {
         guard running, let lang = sourceLang else { return }
         let text = (texts[lang] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 2 else { startTurn(); return }
+        guard text.count >= 2, !isEcho(text) else { startTurn(); return }
         if lang == .es { esEmit?.yield(text) } else { enEmit?.yield(text) }
         startTurn()
     }
 
+    /// ¿Es lo mismo que la app acaba de leer (captado por el micrófono)?
+    private func isEcho(_ text: String) -> Bool {
+        let heard = GameText.normalize(text), spoken = GameText.normalize(lastSpoken)
+        guard !heard.isEmpty, !spoken.isEmpty else { return false }
+        return spoken.contains(heard) || heard.contains(spoken)
+    }
+
     func stop() {
         running = false
+        speakingWatch?.cancel(); speakingWatch = nil
+        speaking = false
+        sinks.setPaused(false)
         silence?.cancel(); silence = nil
         if audioEngine.isRunning {
             audioEngine.stop()
@@ -200,11 +226,30 @@ final class LiveSubtitleEngine: ObservableObject {
     func didTranslateSegment(_ text: String, to lang: GameLanguage) {
         translated = text
         translatedLang = lang
+        source = ""   // lo dicho ya se tradujo: se borra
         guard voiceEnabled, !text.isEmpty else { return }
+        lastSpoken = text
+        // Mientras lee, el micrófono no alimenta el reconocimiento; al terminar empieza un turno limpio.
+        speaking = true
+        sinks.setPaused(true)
+        silence?.cancel()
         synth.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = VoiceCatalog.voice(for: lang) ?? AVSpeechSynthesisVoice(language: lang.fallbackLocaleIdentifier)
         synth.speak(utterance)
+        speakingWatch?.cancel()
+        speakingWatch = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            while let self, self.synth.isSpeaking, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            // Un instante para que se apague el eco del parlante.
+            try? await Task.sleep(for: .milliseconds(450))
+            guard let self, !Task.isCancelled, self.running else { return }
+            self.startTurn()
+            self.sinks.setPaused(false)
+            self.speaking = false
+        }
     }
 
     nonisolated private static func authorize() async -> Bool {

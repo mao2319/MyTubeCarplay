@@ -198,14 +198,16 @@ struct TranslatorView: View {
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
 
             // Ondas: está escuchando y reacciona a la voz.
-            VoiceWaves(level: { live.inputLevel }, active: live.running)
+            // Mientras lee la traducción no escucha (evita traducirse a sí misma).
+            VoiceWaves(level: { live.inputLevel }, active: live.running && !live.speaking)
                 .frame(height: 64)
-                .accessibilityLabel(Text(live.running ? "Escuchando y detectando el idioma" : "Micrófono apagado"))
+                .accessibilityLabel(Text(live.speaking ? "Leyendo la traducción" : live.running ? "Escuchando y detectando el idioma" : "Micrófono apagado"))
 
             // Subtítulo del que habla.
             subtitleCard(icon: live.running ? "waveform" : "mic.slash",
                          active: live.running,
-                         text: live.source.isEmpty ? (live.running ? "Escuchando…" : "Toca «Iniciar»") : live.source,
+                         text: live.speaking ? String(localized: "Leyendo la traducción…")
+                             : live.source.isEmpty ? (live.running ? String(localized: "Escuchando…") : String(localized: "Toca «Iniciar»")) : live.source,
                          highlighted: false,
                          flag: live.sourceLang.map(flag))
 
