@@ -328,7 +328,7 @@ enum AlarmCommand: Equatable {
         }
         let padded = " \(text) "
         var period: Period?
-        if [" am ", " a m ", " de la manana ", " de la madrugada ", " in the morning "].contains(where: padded.contains) { period = .am }
+        if [" am ", " a m ", " de la manana ", " de la mañana ", " en la mañana ", " en la manana ", " de la madrugada ", " in the morning "].contains(where: padded.contains) { period = .am }
         if [" pm ", " p m ", " de la tarde ", " de la noche ", " in the evening ", " at night ", " tonight "].contains(where: padded.contains) { period = .pm }
         if hour > 12 { period = nil }
         return (hour, minute, period)
