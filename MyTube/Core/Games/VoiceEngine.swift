@@ -49,8 +49,20 @@ final class VoiceEngine: NSObject, ObservableObject {
         var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
         if mixing { options.insert(.mixWithOthers) }
         if AudioSessionManager.mixesWithWeb { options.insert(.duckOthers) }
-        try? session.setCategory(.playAndRecord, mode: .default, options: options)
+        // Reconfigurar una sesión ya lista produce un corte en la música: solo si algo cambió.
+        if session.category != .playAndRecord || session.categoryOptions != options {
+            try? session.setCategory(.playAndRecord, mode: .default, options: options)
+        }
         try? session.setActive(true)
+        if mixing { Self.preferPhoneMicrophone(session) }
+    }
+
+    /// Escuchar «Go» con el micrófono del carro (Bluetooth o CarPlay) pasa el audio del carro a modo
+    /// llamada: la música de Spotify o la radio se oye mono y apagada. Con el micrófono del iPhone, el
+    /// carro sigue en modo música (alta calidad) y la palabra clave se oye igual.
+    private static func preferPhoneMicrophone(_ session: AVAudioSession) {
+        guard let phoneMic = session.availableInputs?.first(where: { $0.portType == .builtInMic }) else { return }
+        if session.preferredInput?.portType != .builtInMic { try? session.setPreferredInput(phoneMic) }
     }
 
     // MARK: - Hablar
@@ -116,6 +128,13 @@ final class VoiceEngine: NSObject, ObservableObject {
         synthesizer.stopSpeaking(at: .immediate)
         finishSpeaking()
         activity = .idle
+        let session = AVAudioSession.sharedInstance()
+        try? session.setPreferredInput(nil)
+        // Si suena música de otra app (Spotify, radio), se suelta el audio y ella sigue a su volumen normal
+        // (cambiar a «solo reproducción» con la sesión activa la cortaría).
+        if session.isOtherAudioPlaying && !AudioSessionManager.mixesWithWeb && !AudioSessionManager.radioHoldsSession {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
         AudioSessionManager.configure()
     }
 
