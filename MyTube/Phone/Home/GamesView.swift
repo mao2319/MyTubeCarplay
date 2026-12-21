@@ -88,10 +88,11 @@ struct HelpFloatingButton: View {
                     .fill(LinearGradient(colors: [Color(hex: "#34D27B"), Color(hex: "#1FA855")],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                 Image(systemName: "questionmark.bubble.fill")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(.white)
             }
-            .frame(width: 48, height: 48)
+            // Mismo tamaño que el botón de Juegos.
+            .frame(width: 60, height: 60)
             .shadow(color: Color(hex: "#1FA855").opacity(0.4), radius: 10, y: 5)
             .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
         }

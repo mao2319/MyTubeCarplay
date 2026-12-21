@@ -165,7 +165,8 @@ struct SettingsView: View {
                     if let lastSync = knowledge.lastSync {
                         LabeledContent("Última actualización", value: lastSync.formatted(date: .abbreviated, time: .shortened))
                     }
-                    Link(destination: URL(string: "mailto:\(AppInfo.supportEmail)")!) {
+                    // Correo administrable en el portal (Configuración › Soporte).
+                    Link(destination: RemoteConfigStore.shared.config.support.emailURL ?? URL(string: "mailto:\(AppInfo.supportEmail)")!) {
                         SettingsRow(title: "Soporte y sugerencias", systemImage: "envelope.fill", tint: .blue)
                     }
                     Button(action: rate) {
@@ -179,6 +180,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Configuración")
+            // Textos y enlaces en negro o blanco (no en el rojo de acento); interruptores verdes como en iOS.
+            .tint(.primary)
+            .toggleStyle(GreenSwitchStyle())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -317,6 +321,13 @@ struct SettingsView: View {
 }
 
 /// Fila al estilo de la app Configuración de iOS: icono blanco en cuadro de color.
+/// Interruptor verde de iOS aunque el acento de la pantalla sea negro o blanco.
+struct GreenSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).tint(Color(.systemGreen))
+    }
+}
+
 struct SettingsRow: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -324,7 +335,7 @@ struct SettingsRow: View {
 
     var body: some View {
         Label {
-            Text(title)
+            Text(title).foregroundStyle(.primary)
         } icon: {
             Image(systemName: systemImage)
                 .font(.system(size: 14, weight: .semibold))

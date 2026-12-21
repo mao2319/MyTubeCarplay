@@ -84,7 +84,7 @@ struct HomeView: View {
                 VStack(alignment: .trailing, spacing: 12) {
                     // Ayuda por WhatsApp (número administrable en el portal), encima de Juegos.
                     HelpFloatingButton(url: remote.config.support.chatURL)
-                        .padding(.trailing, remote.config.sections.games ? 26 : 20)
+                        .padding(.trailing, 20)
                         .padding(.bottom, remote.config.sections.games ? 0 : 16)
                     if remote.config.sections.games {
                         GamesFloatingButton { showGames = true }

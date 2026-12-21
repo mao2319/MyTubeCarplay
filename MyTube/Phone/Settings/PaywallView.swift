@@ -1,7 +1,7 @@
 import StoreKit
 import SwiftUI
 
-/// Pantalla de planes: prueba de 30 días, anual (recomendado), mensual y de por vida.
+/// Pantalla de planes: prueba de 30 días, anual (recomendado) y mensual.
 /// Incluye lo que exige Apple para suscripciones: precio y periodo claros, renovación automática,
 /// cómo cancelar, Restaurar compras y enlaces a Términos y Privacidad.
 struct PaywallView: View {
@@ -26,6 +26,8 @@ struct PaywallView: View {
                 .padding(20)
             }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            // Textos, enlaces y selección en negro o blanco según el modo (no en el rojo de acento).
+            .tint(.primary)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Ahora no") { dismiss() }
@@ -117,11 +119,6 @@ struct PaywallView: View {
                             isSelected: selected == PurchaseStore.ProductID.monthly)
                 }
                 .buttonStyle(.plain)
-                Button { selected = PurchaseStore.ProductID.lifetime } label: {
-                    PlanRow(title: "De por vida", price: "US$39,99", detail: "Un solo pago", badge: nil,
-                            isSelected: selected == PurchaseStore.ProductID.lifetime)
-                }
-                .buttonStyle(.plain)
                 Text("Los precios finales los muestra el App Store en tu moneda.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
@@ -210,7 +207,7 @@ struct PlanRow: View {
         HStack(spacing: 12) {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
-                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                .foregroundStyle(isSelected ? Color.primary : .secondary)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title).font(.headline)
@@ -219,8 +216,8 @@ struct PlanRow: View {
                             .font(.caption2.weight(.bold))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
-                            .background(Color.accentColor, in: Capsule())
-                            .foregroundStyle(.white)
+                            .background(Color.primary, in: Capsule())
+                            .foregroundStyle(Color(.systemBackground))
                     }
                 }
                 Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -231,6 +228,6 @@ struct PlanRow: View {
         .padding(16)
         .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2))
+            .strokeBorder(isSelected ? Color.primary : .clear, lineWidth: 2))
     }
 }

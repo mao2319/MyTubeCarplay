@@ -16,7 +16,7 @@ enum AppInfo {
     static var writeReviewURL: URL? {
         appStoreID.isEmpty ? nil : URL(string: "https://apps.apple.com/app/id\(appStoreID)?action=write-review")
     }
-    static let supportEmail = "soporte@letsgomycar.app"
+    static let supportEmail = "mauricio.campos.oviedo@gmail.com"
     static let privacyURL = URL(string: "https://capitalgames.vercel.app/letsgo/privacidad")!
     static let termsURL = URL(string: "https://capitalgames.vercel.app/letsgo/terminos")!
     /// Contrato de licencia estándar de Apple (EULA), válido para suscripciones.

@@ -79,6 +79,9 @@ struct CreditsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // Textos en negro o blanco según el modo (no en el rojo de acento).
+        .tint(.primary)
+        .foregroundStyle(.primary)
         .navigationTitle("Créditos")
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -82,7 +82,10 @@ struct LetsGoConfig: Codable, Equatable {
     /// Soporte: número de WhatsApp del botón de ayuda (administrable en el portal).
     struct Support: Codable, Equatable {
         static let defaultWhatsApp = "573016226348"
+        static let defaultEmail = "mauricio.campos.oviedo@gmail.com"
         var whatsapp = Support.defaultWhatsApp
+        /// Correo de «Soporte y sugerencias» (administrable en el portal).
+        var email = Support.defaultEmail
 
         init() {}
 
@@ -90,7 +93,11 @@ struct LetsGoConfig: Codable, Equatable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let digits = ((try? c.decode(String.self, forKey: .whatsapp)) ?? "").filter(\.isNumber)
             whatsapp = digits.count >= 8 ? digits : Support.defaultWhatsApp
+            let mail = ((try? c.decode(String.self, forKey: .email)) ?? "").trimmingCharacters(in: .whitespaces)
+            email = mail.contains("@") && mail.contains(".") ? mail : Support.defaultEmail
         }
+
+        var emailURL: URL? { URL(string: "mailto:\(email)") }
 
         /// Chat de WhatsApp con un mensaje inicial.
         var chatURL: URL? {

@@ -82,8 +82,9 @@ final class PurchaseStore: ObservableObject {
 
     func product(_ id: String) -> Product? { products.first { $0.id == id } }
 
+    /// Planes que se ofrecen. El de por vida ya no se vende (quien lo compró lo conserva: se sigue reconociendo).
     var plans: [Product] {
-        [ProductID.yearly, ProductID.monthly, ProductID.lifetime].compactMap(product)
+        [ProductID.yearly, ProductID.monthly].compactMap(product)
     }
 
     func load() async {
