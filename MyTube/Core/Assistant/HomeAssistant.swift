@@ -118,6 +118,11 @@ final class HomeAssistant: ObservableObject {
     func resume() {
         guard suspended else { return }
         suspended = false
+        // Se cerró lo que estaba guiando: la conversación termina con la pantalla.
+        if guiding {
+            guiding = false
+            cancel()
+        }
         if connected || foreground { startHandsFree() }
     }
 
@@ -574,6 +579,24 @@ final class HomeAssistant: ObservableObject {
 
     /// Conversación en curso sobre lo que se acaba de abrir (no se corta al taparse el inicio).
     private var guiding = false
+
+    /// Abierto con un toque: el asistente se activa igual que si se hubiera pedido por voz
+    /// («¿A qué hora pongo la alarma?», el clima de hoy, tus gastos…). Las apps que escuchan por su cuenta
+    /// (calculadora, cronómetro, recordatorios, traductor, espejo) ya arrancan solas.
+    /// Se apaga con «Manos libres» en Ajustes.
+    func guideOpened(_ target: LaunchTarget) {
+        guard MapStore.shared.handsFree, !guiding else { return }
+        // Antes de que la pantalla tape el inicio (suspend() no corta una guía en curso).
+        guiding = true
+        isActive = false
+        run { [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled, self.guiding else { return }
+            await self.guide(target)
+            self.guiding = false
+        }
+    }
 
     /// Qué pregunta o dice el asistente al abrir cada cosa. Las pantallas que ya escuchan por su cuenta
     /// (recordatorios, cronómetro, calculadora, juegos, mapa, radio de conductores) no se guían aquí.

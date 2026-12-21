@@ -345,7 +345,9 @@ struct HomeView: View {
 
     private func openNav(_ item: NavItemID) {
         switch item {
-        case .map: showMap = true
+        case .map:
+            showMap = true
+            assistant.guideOpened(.map)
         case .radioPhone: showRadioPhone = true
         case .sos: showSOS = true
         }
@@ -602,7 +604,11 @@ struct HomeView: View {
             SectionHeader(title: "Utilidades", systemImage: "wrench.and.screwdriver.fill")
             LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(utilityOrder ?? layout.utilities) { kind in
-                    Button { if !layout.editing { utility = kind } } label: { UtilityTile(kind: kind) }
+                    Button {
+                        guard !layout.editing else { return }
+                        utility = kind
+                        assistant.guideOpened(.utility(kind))
+                    } label: { UtilityTile(kind: kind) }
                         .buttonStyle(PressableStyle())
                         .jiggle(layout.editing)
                         .opacity(draggingUtility == kind ? 0.35 : 1)
@@ -650,12 +656,12 @@ struct HomeView: View {
             SectionHeader(title: "Fe y celebraciones", systemImage: "sparkles")
             TabView {
                 if remote.config.sections.prayers {
-                    Button { pendingPrayerKey = nil; showPrayers = true } label: { PrayersCard() }
+                    Button { pendingPrayerKey = nil; showPrayers = true; assistant.guideOpened(.prayers(id: nil)) } label: { PrayersCard() }
                         .buttonStyle(PressableStyle())
                         .padding(.bottom, 30)
                 }
                 if remote.config.sections.celebrations {
-                    Button { pendingCelebrationID = nil; showCelebrations = true } label: { CelebrationsCard() }
+                    Button { pendingCelebrationID = nil; showCelebrations = true; assistant.guideOpened(.celebrations(id: nil)) } label: { CelebrationsCard() }
                         .buttonStyle(PressableStyle())
                         .padding(.bottom, 30)
                 }
@@ -676,7 +682,7 @@ struct HomeView: View {
     private var onThisDaySection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Un día como hoy", systemImage: "calendar")
-            Button { showOnThisDay = true } label: { OnThisDayCard() }
+            Button { showOnThisDay = true; assistant.guideOpened(.onThisDay) } label: { OnThisDayCard() }
                 .buttonStyle(PressableStyle())
         }
     }
