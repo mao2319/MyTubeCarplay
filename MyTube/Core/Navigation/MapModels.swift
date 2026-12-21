@@ -294,6 +294,7 @@ enum HelpService: String, CaseIterable, Identifiable, Codable, Sendable {
         let mechanic: HelpService = [.motorcycle, .scooter].contains(vehicle) ? .mechanicMoto : .mechanicCar
         switch subtype {
         case "accident", "medical": return .ambulance
+        case "suspicious": return .police
         case "noStart", "stranded", "overheated": return .tow
         case "battery", "flatTire": return mechanic
         default: return nil
@@ -306,6 +307,9 @@ enum HelpService: String, CaseIterable, Identifiable, Codable, Sendable {
         let padded = " \(text) "
         func has(_ words: [String]) -> Bool { words.contains { padded.contains($0) } }
         if has(["herido", "herida", "heridos", "medic", "infarto", "desmay", "sangr", "injured", "medical"]) { return "medical" }
+        if has(["sospechos", "me siguen", "me estan siguiendo", "me quieren robar", "asalto", "atraco", "suspicious", "following me"]) {
+            return "suspicious"
+        }
         if has(["accidente", "choque", "chocamos", "me chocaron", "estrell", "crash", "accident"]) { return "accident" }
         if has(["pinch", "llanta", "neumatico", "flat tire"]) { return "flatTire" }
         if has(["bateria", "battery"]) { return "battery" }
@@ -398,6 +402,7 @@ enum IncidentKind: String, CaseIterable, Identifiable, Codable {
         case .help: [("flatTire", String(localized: "Estoy pinchado")), ("stranded", String(localized: "Estoy varado")), ("battery", String(localized: "Sin batería")),
                      ("noStart", String(localized: "No prende")), ("noFuel", String(localized: "Sin gasolina")), ("overheated", String(localized: "Recalentado")),
                      ("accident", String(localized: "Accidente")), ("medical", String(localized: "Emergencia médica")),
+                     ("suspicious", String(localized: "Actividad sospechosa")),
                      ("other", String(localized: "Otra ayuda"))]
         // Sin describir personas (evita señalamientos): solo el riesgo y el lugar.
         case .suspicious: [("person", String(localized: "Zona insegura")), ("robbery", String(localized: "Robo reciente")),

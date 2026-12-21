@@ -67,6 +67,9 @@ final class VoiceUtilitiesTests: XCTestCase {
         XCTAssertEqual(HelpService.situation(in: GameText.normalize("me quedé varado, mándame una grúa")), "stranded")
         XCTAssertEqual(HelpService.situation(in: GameText.normalize("se pinchó la llanta")), "flatTire")
         XCTAssertEqual(HelpService.situation(in: GameText.normalize("hay un herido")), "medical")
+        // Actividad sospechosa: la policía es el servicio sugerido.
+        XCTAssertEqual(HelpService.situation(in: GameText.normalize("hay alguien sospechoso, me están siguiendo")), "suspicious")
+        XCTAssertEqual(HelpService.suggested(for: "suspicious", vehicle: .car), .police)
     }
 
     @MainActor
