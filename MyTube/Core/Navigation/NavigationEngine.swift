@@ -145,8 +145,9 @@ final class NavigationEngine: NSObject, ObservableObject {
     /// o ser miembro de una sala privada con el seguimiento de flota activado.
     var needsBackgroundLocation: Bool {
         let rooms = RadioRoomsStore.shared
+        // El mapa abierto también: como Waze o Apple Maps, sigue ubicando aunque se cambie de app.
         return isTripActive || liveShareID != nil || LetsGoCloud.shared.sosActive
-            || WalkieTalkieStore.shared.started || (mapInUse && store.shareLocation)
+            || WalkieTalkieStore.shared.started || mapInUse
             || (rooms.isInPrivateRoom && rooms.backgroundTracking)
     }
 
@@ -157,6 +158,9 @@ final class NavigationEngine: NSObject, ObservableObject {
         if needs { start() }
         manager.allowsBackgroundLocationUpdates = needs
         manager.showsBackgroundLocationIndicator = needs
+        // Sin esto iOS pausa la ubicación en segundo plano cuando cree que el carro está quieto (semáforo,
+        // trancón) y no la reanuda hasta volver a la app: el mapa y el SOS dejaban de moverse.
+        manager.pausesLocationUpdatesAutomatically = !needs
     }
 
     // MARK: - Viajes
@@ -166,6 +170,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         start()
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
+        manager.pausesLocationUpdatesAutomatically = false
         let origin = location
         trip = TripRecord(startedAt: Date(), startName: await placeName(origin) ?? String(localized: "Mi ubicación"),
                           startLatitude: origin?.coordinate.latitude ?? 0, startLongitude: origin?.coordinate.longitude ?? 0,
@@ -806,6 +811,7 @@ final class NavigationEngine: NSObject, ObservableObject {
         restored = true
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
+        manager.pausesLocationUpdatesAutomatically = false
     }
 
     static func bearing(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Double {
@@ -826,6 +832,7 @@ final class NavigationEngine: NSObject, ObservableObject {
             start()
             manager.allowsBackgroundLocationUpdates = true
             manager.showsBackgroundLocationIndicator = true
+            manager.pausesLocationUpdatesAutomatically = false
         } else if trip == nil {
             await startTrip(to: nil)
         }

@@ -4,3 +4,4 @@
 "NSMicrophoneUsageDescription" = "Let's Go MyCar uses the microphone to listen to the assistant (“Go” or “Let's Go”), play voice games, record voice notes and talk on the Walkie-Talkie while you hold the button.";
 "NSSpeechRecognitionUsageDescription" = "Let's Go MyCar recognizes your voice to understand your requests, calculations and answers.";
 "NSCalendarsFullAccessUsageDescription" = "Let's Go MyCar shows your events of the day in Calendar. They are never sent to a server.";
+"NSPhotoLibraryAddUsageDescription" = "Let's Go MyCar saves the photos and videos you take with the Mirror to Photos.";

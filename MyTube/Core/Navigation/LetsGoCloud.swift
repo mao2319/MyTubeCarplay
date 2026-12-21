@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import SwiftUI
 import UserNotifications
 
 /// Parte social de Let's Go Maps sobre Supabase (proyecto de Capital Games), con el mismo patrón que
@@ -82,7 +83,9 @@ final class LetsGoCloud: ObservableObject {
             while !Task.isCancelled {
                 await self?.tick()
                 let waitingForGPS = NavigationEngine.shared.location == nil
-                try? await Task.sleep(for: .seconds(waitingForGPS ? 1 : 8))
+                // Con el mapa abierto o un SOS, los conductores se ven casi en vivo (cada 3 s).
+                let live = NavigationEngine.shared.mapInUse || (self?.sosActive ?? false)
+                try? await Task.sleep(for: .seconds(waitingForGPS ? 1 : (live ? 3 : 8)))
             }
         }
     }
@@ -116,11 +119,15 @@ final class LetsGoCloud: ObservableObject {
                 await rooms.refreshAllMembers()
             }
             try await refresh(around: location.coordinate)
-            try await checkGreetings()
-            await refreshHelpChats()
-            if !providerChecked { providerChecked = true; await loadMyProvider() }
-            await refreshMyHelpProvider()
-            if threads.isEmpty && receivedStars.isEmpty { await refreshInbox() }
+            // Lo demás (saludos, chats de ayuda, proveedor, bandeja) a su ritmo: cada ~9 s.
+            tickCount += 1
+            if tickCount % 3 == 1 || !(NavigationEngine.shared.mapInUse || sosActive) {
+                try await checkGreetings()
+                await refreshHelpChats()
+                if !providerChecked { providerChecked = true; await loadMyProvider() }
+                await refreshMyHelpProvider()
+                if threads.isEmpty && receivedStars.isEmpty { await refreshInbox() }
+            }
             connectRealtime(around: location.coordinate)
             lastError = nil
         } catch {
@@ -307,7 +314,9 @@ final class LetsGoCloud: ObservableObject {
     /// actualiza, no un historial): así la base no se satura aunque haya muchos conductores.
     nonisolated static func shouldPublish(from last: (location: CLLocation, at: Date)?, to location: CLLocation, now: Date = Date()) -> Bool {
         guard let last else { return true }
-        return location.distance(from: last.location) >= 40 || now.timeIntervalSince(last.at) >= 45
+        // Casi en vivo para los demás: cada 15 m (sin más de una vez cada 2 s) o cada 10 s quieto.
+        let elapsed = now.timeIntervalSince(last.at)
+        return (location.distance(from: last.location) >= 15 && elapsed >= 2) || elapsed >= 10
     }
 
     /// `publicly`: visible para todos los conductores cercanos; si no, solo para las salas privadas.
@@ -367,7 +376,10 @@ final class LetsGoCloud: ObservableObject {
         let body = try JSONSerialization.data(withJSONObject: ["p_lat": center.latitude, "p_lng": center.longitude, "p_radius_m": 15_000])
         let driversData = try await rest("rest/v1/rpc/letsgo_nearby_drivers", method: "POST", body: body)
         let drivers = (try? Self.decoder.decode([NearbyDriver].self, from: driversData)) ?? []
-        nearbyDrivers = drivers.filter { $0.id != userId && !blocked.contains($0.id) }
+        // Los vehículos de los demás se deslizan hasta su nueva posición (no saltan).
+        withAnimation(.linear(duration: 2.5)) {
+            nearbyDrivers = drivers.filter { $0.id != userId && !blocked.contains($0.id) }
+        }
         await loadStars(for: nearbyDrivers.map(\.id))
 
         let pinsData = try await rest("rest/v1/letsgo_pins", query: [
@@ -393,6 +405,7 @@ final class LetsGoCloud: ObservableObject {
     }
 
     private var providerChecked = false
+    private var tickCount = 0
     private var roomsChecked = false
     private var lastRoomsRefresh = Date.distantPast
 

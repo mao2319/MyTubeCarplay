@@ -113,6 +113,9 @@ final class VoiceUtilitiesTests: XCTestCase {
         XCTAssertNil(MirrorView.command(in: GameText.normalize("hola")))
         XCTAssertEqual(MirrorView.command(in: GameText.normalize("acerca")), .zoomIn)
         XCTAssertEqual(MirrorView.command(in: GameText.normalize("aleja el zoom")), .zoomOut)
+        XCTAssertEqual(MirrorView.command(in: GameText.normalize("toma una foto")), .photo)
+        XCTAssertEqual(MirrorView.command(in: GameText.normalize("graba un video")), .startVideo)
+        XCTAssertEqual(MirrorView.command(in: GameText.normalize("detén el video")), .stopVideo)
     }
 
     @MainActor

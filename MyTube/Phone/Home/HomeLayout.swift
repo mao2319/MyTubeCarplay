@@ -24,8 +24,10 @@ final class HomeLayout: ObservableObject {
     @Published private(set) var sections: [HomeSectionID]
     @Published private(set) var utilities: [UtilityKind]
     @Published private(set) var navigation: [NavItemID]
-    /// Modo organizar: los íconos tiemblan y se pueden arrastrar.
+    /// Modo organizar con arrastre en la pantalla (reemplazado por la hoja «Organizar inicio»).
     @Published var editing = false
+    /// Hoja «Organizar inicio» abierta (listas con agarradera, como Ajustes de iOS).
+    @Published var organizing = false
 
     private init() {
         sections = Self.load("home.sections", defaults: Self.defaultSections)
@@ -146,5 +148,139 @@ struct HiddenAppsSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// «Organizar inicio»: listas con agarradera (≡) para ordenar secciones, navegación, utilidades y apps,
+/// como en Ajustes de iOS (arrastrar dentro de la pantalla de inicio competía con el desplazamiento).
+struct OrganizeHomeSheet: View {
+    @EnvironmentObject private var catalog: AppCatalogStore
+    @ObservedObject private var layout = HomeLayout.shared
+    @Environment(\.dismiss) private var dismiss
+    /// Mover apps pide Face ID (como administrarlas).
+    @State private var appsUnlocked = AdminAuth.shared.isUnlocked
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(layout.sections) { id in
+                        Label(Self.title(id), systemImage: Self.symbol(id))
+                    }
+                    .onMove { from, to in
+                        var order = layout.sections
+                        order.move(fromOffsets: from, toOffset: to)
+                        layout.setSections(order)
+                    }
+                } header: {
+                    Text("Secciones del inicio")
+                } footer: {
+                    Text("Arrastra con ≡ para cambiar el orden.")
+                }
+
+                Section("Navegación") {
+                    ForEach(layout.navigation) { item in
+                        Label(Self.title(item), systemImage: Self.symbol(item))
+                    }
+                    .onMove { from, to in
+                        var order = layout.navigation
+                        order.move(fromOffsets: from, toOffset: to)
+                        layout.setNavigation(order)
+                    }
+                }
+
+                Section("Utilidades") {
+                    ForEach(layout.utilities) { kind in
+                        HStack(spacing: 12) {
+                            UtilityIcon(kind: kind, size: 28)
+                            Text(kind.title)
+                        }
+                    }
+                    .onMove { from, to in
+                        var order = layout.utilities
+                        order.move(fromOffsets: from, toOffset: to)
+                        layout.setUtilities(order)
+                    }
+                }
+
+                Section {
+                    if appsUnlocked {
+                        ForEach(catalog.visibleApps) { app in
+                            HStack(spacing: 12) {
+                                AppIconView(app: app, size: 28)
+                                Text(app.displayName)
+                            }
+                        }
+                        .onMove { from, to in
+                            var order = catalog.visibleApps.map(\.id)
+                            order.move(fromOffsets: from, toOffset: to)
+                            catalog.reorderVisible(order)
+                        }
+                    } else {
+                        Button {
+                            Task { appsUnlocked = (try? await AdminAuth.shared.authenticate()) == true }
+                        } label: {
+                            Label("Desbloquear para mover apps", systemImage: "faceid")
+                        }
+                    }
+                } header: {
+                    Text("Apps")
+                }
+
+                if layout.isCustomized {
+                    Section {
+                        Button("Restaurar orden", role: .destructive) { withAnimation { layout.reset() } }
+                    }
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Organizar inicio")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("Listo") { dismiss() }.bold() }
+            }
+        }
+    }
+
+    static func title(_ id: HomeSectionID) -> LocalizedStringKey {
+        switch id {
+        case .navigation: "Navegación"
+        case .radio: "Emisoras"
+        case .apps: "Apps"
+        case .utilities: "Utilidades"
+        case .karaoke: "Karaoke"
+        case .onThisDay: "Un día como hoy"
+        case .race: "Carreras"
+        case .faith: "Fe y celebraciones"
+        }
+    }
+
+    static func symbol(_ id: HomeSectionID) -> String {
+        switch id {
+        case .navigation: "map.fill"
+        case .radio: "dot.radiowaves.left.and.right"
+        case .apps: "square.grid.2x2.fill"
+        case .utilities: "wrench.and.screwdriver.fill"
+        case .karaoke: "music.mic"
+        case .onThisDay: "calendar"
+        case .race: "flag.checkered"
+        case .faith: "sparkles"
+        }
+    }
+
+    static func title(_ item: NavItemID) -> LocalizedStringKey {
+        switch item {
+        case .map: "Let's Go Maps"
+        case .radioPhone: "Radio de conductores"
+        case .sos: "Ayuda SOS"
+        }
+    }
+
+    static func symbol(_ item: NavItemID) -> String {
+        switch item {
+        case .map: "map.fill"
+        case .radioPhone: "dot.radiowaves.left.and.right"
+        case .sos: "sos"
+        }
     }
 }

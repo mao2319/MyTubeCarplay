@@ -7,16 +7,28 @@ struct SOSMarker: View {
     @State private var pulse = false
 
     var body: some View {
-        ZStack {
-            Circle().fill(Color(hex: "#FF3B30").opacity(0.3))
-                .frame(width: 70, height: 70)
-                .scaleEffect(pulse ? 1.3 : 0.8)
-                .opacity(pulse ? 0 : 0.8)
-            Circle().fill(Color(hex: "#FF3B30"))
-                .frame(width: 42, height: 42)
-                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
-            Image(systemName: "sos").font(.system(size: 13, weight: .black)).foregroundStyle(.white)
+        VStack(spacing: 3) {
+            ZStack {
+                Circle().fill(Color(hex: "#FF3B30").opacity(0.3))
+                    .frame(width: 76, height: 76)
+                    .scaleEffect(pulse ? 1.35 : 0.8)
+                    .opacity(pulse ? 0 : 0.8)
+                // Avatar del conductor con aro rojo y distintivo SOS.
+                DriverAvatarView(avatar: driver.avatar.isEmpty ? "f:person" : driver.avatar, size: 34)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(.white))
+                    .overlay(Circle().strokeBorder(Color(hex: "#FF3B30"), lineWidth: 3))
+                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "sos").font(.system(size: 8, weight: .black)).foregroundStyle(.white)
+                            .padding(4).background(Circle().fill(Color(hex: "#FF3B30")))
+                            .offset(x: 6, y: -6)
+                    }
+            }
+            Text(driver.nickname)
+                .font(.system(size: 11, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Color(hex: "#FF3B30"), in: Capsule())
         }
         .onAppear { withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { pulse = true } }
         .accessibilityLabel(Text("SOS de \(driver.nickname)"))
@@ -60,13 +72,19 @@ struct SOSSheet: View {
     /// Manos libres: «solicita ayuda y asistencia de policía», «tuve un accidente, necesito ambulancia».
     @StateObject private var voice = VoiceEngine()
     @State private var heard = ""
+    /// Escribiendo el mensaje: el asistente de voz de la hoja se apaga (no se mezclan teclado y voz).
+    @State private var voiceOff = false
+    @FocusState private var messageFocused: Bool
 
     var body: some View {
         NavigationStack {
             Group {
                 if cloud.sosActive { activeState } else { form }
             }
-            .task(id: cloud.sosActive) { if !cloud.sosActive { await voiceFlow() } }
+            .task(id: cloud.sosActive && !voiceOff) { if !cloud.sosActive && !voiceOff { await voiceFlow() } }
+            .onChange(of: messageFocused) { _, focused in
+                if focused { voiceOff = true; voice.stop() }
+            }
             .onDisappear { voice.stop() }
             .navigationTitle("Ayuda SOS")
             .navigationBarTitleDisplayMode(.inline)
@@ -79,18 +97,16 @@ struct SOSSheet: View {
             Section {
                 Text("Pide ayuda a los conductores cercanos. Verán tu vehículo moverse en tiempo real en el mapa.")
                     .font(.subheadline).foregroundStyle(.secondary)
-            }
-            if !heard.isEmpty {
-                Section {
-                    Label("«\(heard)»", systemImage: "waveform").font(.subheadline)
-                } header: {
-                    Text("Te escuché")
-                }
+            } footer: {
+                // Sección fija: lo que escuchó va como nota (insertar secciones mientras se escribe cerraba la app).
+                if !heard.isEmpty { Text("Te escuché: «\(heard)»") }
             }
             HelpNeedsSections(subtype: $subtype, service: $service, serviceChosen: $serviceChosen)
             Section("Mensaje (opcional)") {
                 TextField("Ej: Me quedé varado, necesito ayuda", text: $message, axis: .vertical)
                     .lineLimit(1...3)
+                    .focused($messageFocused)
+                    .onChange(of: message) { _, value in if value.count > 140 { message = String(value.prefix(140)) } }
             }
             Section {
                 Toggle(isOn: $sharePlate) {

@@ -62,6 +62,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Let's Go MyCar reconoce tu voz para entender tus órdenes, operaciones y respuestas en los juegos.
         NSCalendarsFullAccessUsageDescription: Let's Go MyCar muestra tus eventos del día en Calendario. No se envían a ningún servidor.
         NSCameraUsageDescription: Let's Go MyCar usa la cámara frontal para el Espejo, con luz tipo camerino para que te arregles antes de salir.
+        NSPhotoLibraryAddUsageDescription: Let's Go MyCar guarda en Fotos las fotos y videos que tomas con el Espejo.
         ITSAppUsesNonExemptEncryption: false
         LSApplicationQueriesSchemes: [music]
         KnowledgeBaseURL: https://capitalgames.vercel.app/api/letsgo/knowledge

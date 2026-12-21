@@ -1,4 +1,5 @@
 import AVFoundation
+import Photos
 import SwiftUI
 import UIKit
 
@@ -59,6 +60,15 @@ final class MirrorCamera: ObservableObject {
     @Published private(set) var zoom: CGFloat = 1
     @Published private(set) var maxZoom: CGFloat = 1
     private var device: AVCaptureDevice?
+    // Foto y video (se guardan en Fotos).
+    @Published private(set) var recording = false
+    @Published private(set) var recordingStarted: Date?
+    @Published private(set) var lastThumbnail: UIImage?
+    @Published var notice: String?
+    private let photoOutput = AVCapturePhotoOutput()
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private var photoDelegate: PhotoCaptureDelegate?
+    private var movieDelegate: MovieCaptureDelegate?
 
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "mirror.session")
@@ -89,6 +99,21 @@ final class MirrorCamera: ObservableObject {
                 return
             }
             session.addInput(input)
+            // Micrófono para el sonido de los videos (solo si ya hay permiso; sin él, video sin sonido).
+            if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+               let mic = AVCaptureDevice.default(for: .audio), let audioInput = try? AVCaptureDeviceInput(device: mic),
+               session.canAddInput(audioInput) {
+                session.addInput(audioInput)
+            }
+            if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
+            if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
+            // Igual que en la pantalla: la foto y el video salen como un espejo.
+            for output in [photoOutput as AVCaptureOutput, movieOutput] {
+                if let connection = output.connection(with: .video), connection.isVideoMirroringSupported {
+                    connection.automaticallyAdjustsVideoMirroring = false
+                    connection.isVideoMirrored = true
+                }
+            }
             session.commitConfiguration()
             configured = true
             self.device = device
@@ -100,6 +125,78 @@ final class MirrorCamera: ObservableObject {
 
     func stop() {
         queue.async { [session] in if session.isRunning { session.stopRunning() } }
+    }
+
+    // MARK: Foto y video
+
+    func takePhoto() {
+        guard state == .ready else { return }
+        let delegate = PhotoCaptureDelegate { [weak self] data in
+            Task { @MainActor in
+                guard let self else { return }
+                self.photoDelegate = nil
+                guard let data else { self.notice = String(localized: "No se pudo tomar la foto."); return }
+                self.lastThumbnail = UIImage(data: data)
+                await self.save { request in request.addResource(with: .photo, data: data, options: nil) }
+            }
+        }
+        photoDelegate = delegate
+        photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: delegate)
+    }
+
+    func toggleRecording() {
+        if recording { stopRecording() } else { startRecording() }
+    }
+
+    func startRecording() {
+        guard state == .ready, !recording else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("espejo-\(UUID().uuidString).mov")
+        let delegate = MovieCaptureDelegate { [weak self] file, ok in
+            Task { @MainActor in
+                guard let self else { return }
+                self.movieDelegate = nil
+                self.recording = false
+                self.recordingStarted = nil
+                guard ok else { self.notice = String(localized: "No se pudo grabar el video."); return }
+                self.lastThumbnail = Self.thumbnail(of: file)
+                await self.save { request in
+                    let options = PHAssetResourceCreationOptions()
+                    options.shouldMoveFile = true
+                    request.addResource(with: .video, fileURL: file, options: options)
+                }
+            }
+        }
+        movieDelegate = delegate
+        movieOutput.startRecording(to: url, recordingDelegate: delegate)
+        recording = true
+        recordingStarted = Date()
+    }
+
+    func stopRecording() {
+        guard recording else { return }
+        movieOutput.stopRecording()
+    }
+
+    /// Guarda en Fotos (solo permiso para agregar).
+    private func save(_ build: @escaping (PHAssetCreationRequest) -> Void) async {
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else {
+            notice = String(localized: "Permite agregar a Fotos en Ajustes para guardar.")
+            return
+        }
+        do {
+            try await PHPhotoLibrary.shared().performChanges { build(PHAssetCreationRequest.forAsset()) }
+            notice = String(localized: "Guardado en Fotos")
+        } catch {
+            notice = String(localized: "No se pudo guardar en Fotos.")
+        }
+    }
+
+    private static func thumbnail(of url: URL) -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        guard let image = try? generator.copyCGImage(at: .zero, actualTime: nil) else { return nil }
+        return UIImage(cgImage: image)
     }
 
     /// `animated`: transición suave (botones 1×/2×); sin animar: sigue el pellizco al instante.
@@ -128,6 +225,10 @@ struct MirrorView: View {
     @State private var previousBrightness: CGFloat = UIScreen.main.brightness
     /// Zoom al empezar el pellizco, y si se está pellizcando (muestra «1.6×» grande).
     @State private var pinchStart: CGFloat?
+    /// Foto o video (como la Cámara).
+    @State private var videoMode = false
+    @State private var flash = false
+    @Environment(\.openURL) private var openURL
     /// Escucha mientras el espejo está abierto: «luz cálida», «luz fría», «apaga la luz», «más brillo»…
     @StateObject private var voice = VoiceEngine()
 
@@ -177,6 +278,11 @@ struct MirrorView: View {
                         .blendMode(.screen)
                         .allowsHitTesting(false)
                         .ignoresSafeArea()
+                }
+
+                // Destello al tomar la foto.
+                if flash {
+                    Color.white.ignoresSafeArea().allowsHitTesting(false).transition(.opacity)
                 }
 
                 // Marco de bombillos de camerino: con la luz apagada desaparece.
@@ -256,6 +362,14 @@ struct MirrorView: View {
 
     private var controls: some View {
         VStack(spacing: 16) {
+            if let notice = camera.notice {
+                Text(notice)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .transition(.opacity)
+                    .task { try? await Task.sleep(for: .seconds(2)); camera.notice = nil }
+            }
             // Intensidad (solo con la luz encendida).
             if light.isOn {
                 HStack(spacing: 12) {
@@ -292,8 +406,87 @@ struct MirrorView: View {
                     .accessibilityLabel(Text(tone.title))
                 }
             }
+            captureRow
         }
         .animation(.spring(duration: 0.3), value: light)
+        .animation(.easeInOut(duration: 0.2), value: camera.notice)
+    }
+
+    /// Foto / Video, obturador y la última captura (abre Fotos).
+    private var captureRow: some View {
+        VStack(spacing: 10) {
+            if !camera.recording {
+                HStack(spacing: 18) {
+                    modeButton(String(localized: "FOTO"), video: false)
+                    modeButton(String(localized: "VIDEO"), video: true)
+                }
+            } else if let started = camera.recordingStarted {
+                TimelineView(.periodic(from: started, by: 1)) { context in
+                    let seconds = Int(context.date.timeIntervalSince(started))
+                    Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .background(Color(hex: "#FF3B30"), in: Capsule())
+                }
+            }
+            HStack {
+                // Última foto o video: abre Fotos.
+                Button { if let url = URL(string: "photos-redirect://") { openURL(url) } } label: {
+                    Group {
+                        if let thumb = camera.lastThumbnail {
+                            Image(uiImage: thumb).resizable().scaledToFill()
+                        } else {
+                            Color.white.opacity(0.12)
+                        }
+                    }
+                    .frame(width: 46, height: 46)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.5), lineWidth: 1))
+                }
+                .disabled(camera.lastThumbnail == nil)
+                .accessibilityLabel(Text("Abrir Fotos"))
+                Spacer()
+                shutter
+                Spacer()
+                Color.clear.frame(width: 46, height: 46)
+            }
+        }
+    }
+
+    private func modeButton(_ title: String, video: Bool) -> some View {
+        Button { withAnimation(.spring(duration: 0.25)) { videoMode = video } } label: {
+            Text(title)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(videoMode == video ? Color(hex: "#FFD60A") : .white)
+        }
+    }
+
+    /// Obturador de la Cámara: anillo blanco; foto = círculo blanco, video = círculo rojo (cuadrado al grabar).
+    private var shutter: some View {
+        Button {
+            if videoMode {
+                camera.toggleRecording()
+            } else {
+                camera.takePhoto()
+                flash = true
+                Task { try? await Task.sleep(for: .milliseconds(120)); flash = false }
+            }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        } label: {
+            ZStack {
+                Circle().strokeBorder(.white, lineWidth: 4).frame(width: 74, height: 74)
+                if videoMode {
+                    RoundedRectangle(cornerRadius: camera.recording ? 7 : 30, style: .continuous)
+                        .fill(Color(hex: "#FF3B30"))
+                        .frame(width: camera.recording ? 30 : 60, height: camera.recording ? 30 : 60)
+                } else {
+                    Circle().fill(.white).frame(width: 60, height: 60)
+                }
+            }
+            .animation(.spring(duration: 0.25), value: camera.recording)
+        }
+        .accessibilityLabel(Text(videoMode ? (camera.recording ? "Detener video" : "Grabar video") : "Tomar foto"))
     }
 
     private func permissionMessage(title: LocalizedStringKey, message: LocalizedStringKey, showsSettings: Bool) -> some View {
@@ -327,12 +520,15 @@ struct MirrorView: View {
         }
     }
 
-    enum Command: Equatable { case tone(MirrorLight), brighter, dimmer, zoomIn, zoomOut }
+    enum Command: Equatable { case tone(MirrorLight), brighter, dimmer, zoomIn, zoomOut, photo, startVideo, stopVideo }
 
     /// «Luz cálida», «luz fría», «luz neutra», «glam», «apaga la luz», «enciende la luz», «más/menos brillo».
     static func command(in text: String) -> Command? {
         let padded = " \(text) "
         func has(_ words: [String]) -> Bool { words.contains { padded.contains(" \($0) ") } }
+        if has(["toma una foto", "tomar foto", "toma foto", "foto", "selfie", "take a photo", "take a picture", "photo"]) { return .photo }
+        if has(["graba", "grabar", "graba video", "record", "start recording"]) { return .startVideo }
+        if has(["deten", "detener", "para el video", "corta", "stop recording", "stop"]) { return .stopVideo }
         if has(["apaga", "apagar", "sin luz", "turn off", "lights off"]) { return .tone(.off) }
         if has(["calida", "calido", "amarilla", "warm"]) { return .tone(.warm) }
         if has(["fria", "frio", "azul", "cool", "cold"]) { return .tone(.cool) }
@@ -366,6 +562,17 @@ struct MirrorView: View {
             intensity = max(0.2, intensity - 0.2)
             applyBrightness()
             return lang.t("Menos brillo.", "Dimmer.")
+        case .photo:
+            camera.takePhoto()
+            return lang.t("Listo, la guardé en Fotos.", "Done, saved to Photos.")
+        case .startVideo:
+            videoMode = true
+            camera.startRecording()
+            return nil  // sin hablar: se grabaría la voz del asistente
+        case .stopVideo:
+            guard camera.recording else { return nil }
+            camera.stopRecording()
+            return lang.t("Video guardado en Fotos.", "Video saved to Photos.")
         case .zoomIn:
             camera.setZoom(min(camera.maxZoom, camera.zoom + 1), animated: true)
             return lang.t("Acerqué.", "Zoomed in.")
@@ -435,5 +642,27 @@ private struct MirrorPreview: UIViewRepresentable {
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var videoPreviewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    }
+}
+
+/// Recibe la foto tomada (datos JPEG/HEIC) fuera del actor principal.
+final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+    private let done: (Data?) -> Void
+    init(done: @escaping (Data?) -> Void) { self.done = done }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        done(error == nil ? photo.fileDataRepresentation() : nil)
+    }
+}
+
+/// Avisa cuando termina de grabarse el video.
+final class MovieCaptureDelegate: NSObject, AVCaptureFileOutputRecordingDelegate, @unchecked Sendable {
+    private let done: (URL, Bool) -> Void
+    init(done: @escaping (URL, Bool) -> Void) { self.done = done }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
+        // Detenerla a mano también llega con «error» pero el archivo sirve.
+        let ok = error == nil || ((error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? false)
+        done(outputFileURL, ok)
     }
 }

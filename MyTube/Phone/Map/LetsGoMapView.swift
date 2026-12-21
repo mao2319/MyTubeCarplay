@@ -33,7 +33,19 @@ struct LetsGoMapView: View {
     @State private var following = true
     /// Posición del vehículo en pantalla: se anima junto con la cámara para que no salte.
     @State private var carCoordinate: CLLocationCoordinate2D?
-    @State private var lastFix = Date.distantPast
+    /// Punto que el conductor tocó en el mapa (para ir hasta ahí).
+    @State private var droppedPin: DroppedPin?
+    /// Rumbo del vehículo: el de la vía cuando va sobre la ruta (no tiembla con la brújula).
+    @State private var carHeading: Double?
+    /// Límite de velocidad de la vía (velocímetro tipo Waze).
+    @ObservedObject private var speedLimit = SpeedLimitStore.shared
+    /// La vía por la que va (etiqueta bajo el vehículo).
+    @ObservedObject private var streets = StreetNameStore.shared
+
+    /// La etiqueta de la vía: navegando o en movimiento (se oculta tras un minuto detenido).
+    private var showsStreet: Bool {
+        engine.routeTarget != nil || Date().timeIntervalSince(streets.lastMoved) < 60
+    }
     @State private var sheet: MapSheet?
     @ObservedObject private var radio = WalkieTalkieStore.shared
     @State private var radioReport: VoiceReport?
@@ -42,7 +54,7 @@ struct LetsGoMapView: View {
     @Namespace private var mapScope
 
     enum MapSheet: Identifiable {
-        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history, more, shareConsent, inbox, sos
+        case report, chat, search, places, garage, settings, rules, help, tolls, expenses, calendar, history, more, shareConsent, inbox, sos, weather
         case pin(MapPin), driver(NearbyDriver), helpChat(MapPin), sosDriver(NearbyDriver)
         var id: String {
             switch self {
@@ -57,7 +69,14 @@ struct LetsGoMapView: View {
 
     var body: some View {
         ZStack {
-            mapLayer
+            // Tocar el mapa: pin y «Ir aquí» (como Apple Maps).
+            MapReader { proxy in
+                mapLayer
+                    .onTapGesture { point in
+                        guard !isCar, let coordinate = proxy.convert(point, from: .local) else { return }
+                        dropPin(at: coordinate)
+                    }
+            }
                 .sheet(item: $radioReport) { report in
                     ReportBottomSheet(radio: radio, reportId: report.id) { target in
                         radioReport = nil
@@ -69,7 +88,19 @@ struct LetsGoMapView: View {
                 RainOverlay(intensity: rain).transition(.opacity)
             }
             overlays
+            if let pin = droppedPin {
+                DroppedPinCard(pin: pin, navigating: engine.routeTarget != nil,
+                               go: { goToDroppedPin(addStop: false) },
+                               addStop: { goToDroppedPin(addStop: true) },
+                               close: { withAnimation(.spring(duration: 0.3)) { droppedPin = nil } })
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 110)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(3)
+            }
         }
+        .animation(.spring(duration: 0.3), value: droppedPin?.id)
         .animation(.easeInOut(duration: 1), value: rainIntensity)
         .environment(\.colorScheme, store.appearance.isNight(at: clock) ? .dark : .light)
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { clock = $0 }
@@ -155,6 +186,9 @@ struct LetsGoMapView: View {
             driversContent
             providerContent
             selfContent
+            if let pin = droppedPin {
+                Marker(pin.name, systemImage: "mappin", coordinate: pin.coordinate).tint(Color(hex: "#FF3B30"))
+            }
         }
         .mapStyle(mapStyle)
         .mapControls { MapScaleView() }
@@ -174,6 +208,12 @@ struct LetsGoMapView: View {
         .onChange(of: store.trafficLightAlerts) { _, _ in updateRoadItems() }
         .onChange(of: engine.location, initial: true) { _, location in
             moveVehicle(to: location)
+            // Límite de la vía y aviso si se pasa (velocímetro tipo Waze).
+            if let location { streets.update(location) }
+            if let location, !isCar {
+                speedLimit.update(location)
+                speedLimit.checkOverspeed(speedKmh: max(0, location.speed) * 3.6, unit: store.unit, language: GameLanguage.current)
+            }
             if let location { Task { await weather.load(at: location) } }
         }
         .onChange(of: engine.showsOptions) { _, show in frameOptions(show) }
@@ -242,30 +282,50 @@ struct LetsGoMapView: View {
 
     /// Nueva lectura del GPS: el vehículo y la cámara avanzan juntos en una sola animación lineal
     /// que dura lo mismo que el intervalo real entre lecturas, así el movimiento es continuo.
+    /// Como Apple Maps o Waze: el vehículo va sobre la línea de la ruta (el GPS tiene metros de error) y avanza
+    /// de forma continua hacia donde estará en un segundo; cada lectura nueva solo corrige el rumbo.
     private func moveVehicle(to location: CLLocation?) {
         guard let location else { carCoordinate = nil; return }
-        let now = Date()
-        let interval = min(1.5, max(0.25, now.timeIntervalSince(lastFix)))
-        lastFix = now
-        // Primera lectura o salto grande (túnel, GPS que vuelve): sin animación.
-        if let current = carCoordinate,
-           CLLocation(latitude: current.latitude, longitude: current.longitude).distance(from: location) > 250 {
-            carCoordinate = location.coordinate
-            follow()
-            return
+        let speed = max(0, location.speed)
+        let lookahead: Double = 1.0
+        let moving = speed > 1
+        var target = location.coordinate
+        var heading: Double? = moving && location.course >= 0 ? location.course : nil
+        if let polyline = engine.legs.first?.route.polyline {
+            let points = RouteSnapper.points(of: polyline)
+            if let snap = RouteSnapper.snap(location.coordinate, to: points), snap.distance <= max(35, location.horizontalAccuracy) {
+                if moving {
+                    let ahead = RouteSnapper.advance(snap, by: speed * lookahead, along: points)
+                    target = ahead.coordinate
+                    heading = ahead.bearing
+                } else {
+                    target = snap.coordinate
+                    heading = snap.bearing
+                }
+            } else if moving, let course = heading {
+                target = RouteSnapper.project(location.coordinate, bearing: course, meters: speed * lookahead)
+            }
+        } else if moving, let course = heading {
+            target = RouteSnapper.project(location.coordinate, bearing: course, meters: speed * lookahead)
         }
-        guard let current = carCoordinate else {
-            carCoordinate = location.coordinate
+        // Primera lectura o salto grande (túnel, GPS que vuelve): sin animación.
+        guard let current = carCoordinate,
+              CLLocation(latitude: current.latitude, longitude: current.longitude)
+                .distance(from: CLLocation(latitude: target.latitude, longitude: target.longitude)) <= 250 else {
+            carCoordinate = target
+            carHeading = heading
             follow()
             return
         }
         // Detenido, el GPS tiembla unos metros: el vehículo se queda quieto.
         let moved = CLLocation(latitude: current.latitude, longitude: current.longitude).distance(from: location)
-        if location.speed < 1, moved < max(4, location.horizontalAccuracy) { return }
-        withAnimation(.linear(duration: interval)) {
-            carCoordinate = location.coordinate
+        if !moving, moved < max(4, location.horizontalAccuracy) { return }
+        // Un poco más que el intervalo entre lecturas: la siguiente redirige sin que el vehículo se detenga.
+        withAnimation(.linear(duration: lookahead + 0.15)) {
+            carCoordinate = target
+            if let heading { carHeading = heading }
             if following {
-                position = .camera(DrivingCamera.camera(at: location.coordinate, heading: engine.heading,
+                position = .camera(DrivingCamera.camera(at: target, heading: heading ?? engine.heading,
                                                         speed: engine.speed, is3D: store.map3D))
             }
         }
@@ -354,7 +414,7 @@ struct LetsGoMapView: View {
                 .foregroundStyle(Color(hex: "#FF3B30").opacity(0.16))
                 .stroke(Color(hex: "#FF3B30").opacity(0.7), lineWidth: 2)
         }
-        ForEach(cloud.pins) { pin in
+        ForEach(visiblePins) { pin in
             Annotation("", coordinate: pin.coordinate, anchor: .bottom) {
                 if pin.incident == .help {
                     HelpMarker(pin: pin).onTapGesture { openPin(pin) }
@@ -371,7 +431,8 @@ struct LetsGoMapView: View {
         ForEach(cloud.nearbyDrivers.filter { $0.id != cloud.myHelpProvider?.providerId }) { driver in
             Annotation("", coordinate: driver.coordinate, anchor: .center) {
                 if driver.sos {
-                    SOSMarker(driver: driver).onTapGesture { sheet = .sosDriver(driver) }
+                    // Sigue su GPS; si pidió un servicio, abre esa solicitud (para que un proveedor la tome).
+                    SOSMarker(driver: driver).onTapGesture { openSOS(driver) }
                 } else {
                     DriverAnnotation(driver: driver, cameraHeading: cameraHeading).onTapGesture { openDriver(driver) }
                 }
@@ -412,9 +473,76 @@ struct LetsGoMapView: View {
                     // Cuando pido ayuda, veo mi propio SOS en el mapa (halo rojo pulsante).
                     if cloud.sosActive { SOSSelfHalo() }
                     VehicleMarker(kind: store.profile.vehicle, colorHex: store.profile.colorHex, avatar: store.profile.avatar,
-                                  heading: engine.heading - cameraHeading, size: isCar ? 70 : 78, tilted: cameraPitch > 25)
+                                  heading: (carHeading ?? engine.heading) - cameraHeading, size: isCar ? 70 : 78, tilted: cameraPitch > 25)
+                }
+                .overlay(alignment: .top) {
+                    // Bajo el vehículo, como Waze: SOS (si está activo) y la vía por la que va.
+                    VStack(spacing: 4) {
+                        if cloud.sosActive {
+                            Text("SOS").font(.system(size: 11, weight: .black)).foregroundStyle(.white)
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Color(hex: "#FF3B30"), in: Capsule())
+                        }
+                        if showsStreet, let name = streets.street {
+                            Text(name)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .padding(.horizontal, 12).padding(.vertical, 5)
+                                .background(Color(hex: "#1E5FAF").opacity(0.92), in: Capsule())
+                                .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+                                .fixedSize()
+                                .transition(.opacity)
+                                .accessibilityLabel(Text("Vas por \(name)"))
+                        }
+                    }
+                    .offset(y: isCar ? 46 : 52)
+                    .animation(.easeInOut(duration: 0.3), value: streets.street)
                 }
             }
+        }
+    }
+
+    /// Pines sin las solicitudes de quien está en SOS: su marcador se mueve con él (el pin quedaría fijo).
+    private var visiblePins: [MapPin] {
+        var sosAuthors = Set(cloud.nearbyDrivers.filter(\.sos).map(\.id))
+        if cloud.sosActive, let me = cloud.userId { sosAuthors.insert(me) }
+        guard !sosAuthors.isEmpty else { return cloud.pins }
+        return cloud.pins.filter { !($0.incident == .help && sosAuthors.contains($0.authorId)) }
+    }
+
+    private func openSOS(_ driver: NearbyDriver) {
+        guard !isCar else { return }
+        if let pin = cloud.pins.first(where: { $0.incident == .help && $0.authorId == driver.id && $0.expiresAt > Date() }) {
+            sheet = .helpChat(pin)
+        } else {
+            sheet = .sosDriver(driver)
+        }
+    }
+
+    // MARK: Tocar el mapa → ir aquí
+
+    private func dropPin(at coordinate: CLLocationCoordinate2D) {
+        let pin = DroppedPin(coordinate: coordinate, name: String(localized: "Punto en el mapa"), address: "")
+        withAnimation(.spring(duration: 0.3)) { droppedPin = pin }
+        UISelectionFeedbackGenerator().selectionChanged()
+        Task {
+            let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            guard let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first, droppedPin?.id == pin.id else { return }
+            let name = placemark.name ?? placemark.thoroughfare ?? pin.name
+            let address = [placemark.thoroughfare, placemark.subThoroughfare, placemark.locality].compactMap { $0 }.joined(separator: " ")
+            droppedPin?.name = name
+            droppedPin?.address = address
+        }
+    }
+
+    private func goToDroppedPin(addStop: Bool) {
+        guard let pin = droppedPin else { return }
+        let place = SavedPlace(name: pin.name, address: pin.address.isEmpty ? pin.name : pin.address, coordinate: pin.coordinate)
+        withAnimation { droppedPin = nil }
+        following = true
+        Task {
+            if addStop { await engine.addStop(place) } else { await engine.navigate(to: place) }
         }
     }
 
@@ -549,7 +677,8 @@ struct LetsGoMapView: View {
     }
 
     private var speedometer: some View {
-        Speedometer(speed: store.unit.speed(engine.speed), unit: store.unit.speedLabel)
+        Speedometer(speed: store.unit.speed(engine.speed), unit: store.unit.speedLabel,
+                    limit: speedLimit.limitKmh.map { store.unit.speed($0 / 3.6) })
     }
 
     /// Brújula y «Centrar» apilados encima del velocímetro (esquina inferior izquierda).
@@ -585,7 +714,8 @@ struct LetsGoMapView: View {
 
     private func headerInfo(time: Bool, weather showsWeather: Bool) -> some View {
         HStack(spacing: 6) {
-            HeaderInfo(weather: weather.report, showsTime: time, showsWeather: showsWeather) { if !isCar { sheet = .calendar } }
+            HeaderInfo(weather: weather.report, showsTime: time, showsWeather: showsWeather,
+                       openWeather: { if !isCar { sheet = .weather } }) { if !isCar { sheet = .calendar } }
             if remote.config.rewards.enabled {
                 WalletChip(coins: store.wallet.coins, diamonds: store.wallet.diamonds)
             }
@@ -635,7 +765,6 @@ struct LetsGoMapView: View {
             }
             // Mismo icono que «Gastos» en el inicio (tarjetas), para que sea idéntico en toda la app.
             MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 34) }
-            MapLabeledButton(title: "Garaje") { sheet = .garage } icon: { railIcon("car.side.fill", Color(hex: "#F23D5C")) }
             // Radio de conductores: desconectada, «Radio» la abre; conectada, botón para hablar y «Ver sala».
             if radio.isLive {
                 RailTalkButton(radio: radio)
@@ -1016,9 +1145,15 @@ struct MapRoundButton: View {
     }
 }
 
+/// Velocímetro tipo Waze: la velocidad en un círculo y, al lado, la señal de límite de la vía.
+/// Si se pasa del límite, el círculo se pone rojo y late.
 struct Speedometer: View {
     let speed: Int
     let unit: String
+    var limit: Int? = nil
+    @State private var pulse = false
+
+    private var over: Bool { (limit.map { speed > $0 + 3 }) ?? false }
 
     var body: some View {
         VStack(spacing: -2) {
@@ -1026,13 +1161,45 @@ struct Speedometer: View {
                 .font(.system(size: 34, weight: .heavy, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
-            Text(unit).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                .foregroundStyle(over ? .white : .primary)
+            Text(unit).font(.caption2.weight(.bold)).foregroundStyle(over ? .white.opacity(0.85) : .secondary)
         }
         .frame(width: 84, height: 84)
-        .background(.regularMaterial, in: Circle())
-        .overlay(Circle().strokeBorder(Color(hex: "#3FD0FF").opacity(0.6), lineWidth: 3))
+        .background {
+            if over {
+                Circle().fill(Color(hex: "#FF3B30"))
+            } else {
+                Circle().fill(.regularMaterial)
+            }
+        }
+        .overlay(Circle().strokeBorder(over ? .white.opacity(0.8) : Color(hex: "#3FD0FF").opacity(0.6), lineWidth: 3))
+        .scaleEffect(over && pulse ? 1.06 : 1)
+        .overlay(alignment: .topTrailing) {
+            if let limit {
+                // Señal de límite: círculo blanco con borde rojo, como en la vía.
+                Text("\(limit)")
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.black)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(.white))
+                    .overlay(Circle().strokeBorder(Color(hex: "#E0242F"), lineWidth: 4))
+                    .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+                    .offset(x: 14, y: -10)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityLabel(Text("Límite \(limit)"))
+            }
+        }
         .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
         .animation(.snappy, value: speed)
+        .animation(.spring(duration: 0.3), value: limit)
+        .onChange(of: over, initial: true) { _, isOver in
+            if isOver {
+                withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { pulse = true }
+            } else {
+                pulse = false
+            }
+        }
     }
 }
 
@@ -1375,4 +1542,69 @@ struct MarqueeText: View {
 private struct MarqueeWidthKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Punto tocado en el mapa.
+struct DroppedPin: Identifiable, Equatable {
+    let id = UUID()
+    let coordinate: CLLocationCoordinate2D
+    var name: String
+    var address: String
+
+    static func == (a: DroppedPin, b: DroppedPin) -> Bool { a.id == b.id && a.name == b.name && a.address == b.address }
+}
+
+/// Tarjeta del punto tocado: nombre, dirección, distancia e «Ir aquí» (o agregar parada si ya hay ruta).
+struct DroppedPinCard: View {
+    let pin: DroppedPin
+    let navigating: Bool
+    let go: () -> Void
+    let addStop: () -> Void
+    let close: () -> Void
+    @ObservedObject private var store = MapStore.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "mappin.circle.fill").font(.system(size: 34)).foregroundStyle(Color(hex: "#FF3B30"))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pin.name).font(.headline).lineLimit(2)
+                    if !pin.address.isEmpty { Text(pin.address).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    if let distance = NavigationEngine.shared.distance(to: pin.coordinate) {
+                        Text(store.unit.short(distance)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(Text("Cerrar"))
+            }
+            HStack(spacing: 10) {
+                Button(action: go) {
+                    Label("Ir aquí", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 46)
+                }
+                .buttonStyle(.borderedProminent)
+                if navigating {
+                    Button(action: addStop) {
+                        Label("Parada", systemImage: "plus.circle.fill").font(.headline).frame(minHeight: 46)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                Button {
+                    store.addFavorite(SavedPlace(name: pin.name, address: pin.address.isEmpty ? pin.name : pin.address, coordinate: pin.coordinate))
+                } label: {
+                    Image(systemName: store.isFavorite(pin.coordinate) ? "star.fill" : "star")
+                        .font(.headline).frame(width: 46, height: 46)
+                }
+                .buttonStyle(.bordered)
+                .tint(.yellow)
+                .accessibilityLabel(Text("Guardar en favoritos"))
+            }
+        }
+        .padding(16)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+    }
 }

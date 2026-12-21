@@ -8,6 +8,8 @@ struct HeaderInfo: View {
     let weather: WeatherReport?
     var showsTime = true
     var showsWeather = true
+    /// Toca el clima: el Tiempo con tus ciudades (hoja deslizable).
+    var openWeather: (() -> Void)? = nil
     let openCalendar: () -> Void
 
     var body: some View {
@@ -15,14 +17,19 @@ struct HeaderInfo: View {
             Button(action: openCalendar) { TodayTile(size: 30) }
                 .buttonStyle(PressableStyle())
             if showsWeather, let weather {
-                HStack(spacing: 3) {
-                    Image(systemName: WeatherReport.symbol(weather.code)).symbolRenderingMode(.multicolor)
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("\(Int(weather.temperature.rounded()))°").monospacedDigit()
+                Button { openWeather?() } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: WeatherReport.symbol(weather.code)).symbolRenderingMode(.multicolor)
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("\(Int(weather.temperature.rounded()))°").monospacedDigit()
+                    }
+                    .headerTile()
                 }
-                .headerTile()
+                .buttonStyle(PressableStyle())
+                .disabled(openWeather == nil)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(Int(weather.temperature.rounded()))°, \(WeatherReport.description(weather.code, GameLanguage.current))"))
+                .accessibilityHint(Text("Abre el tiempo de tus ciudades"))
             }
             if showsTime {
                 TimelineView(.everyMinute) { timeline in

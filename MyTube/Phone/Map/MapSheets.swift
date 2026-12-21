@@ -41,6 +41,7 @@ struct MapSheetContent: View {
         case .search: ServiceSearchSheet()
         case .places: PlacesSheet()
         case .garage: GarageSheet()
+        case .weather: WeatherScreen().navigationTitle("Tiempo").navigationBarTitleDisplayMode(.inline)
         case .settings: MapSettingsSheet()
         case .rules: CommunityRulesSheet()
         case .help: HelpRequestSheet(show: show)
@@ -1083,6 +1084,7 @@ struct MapMoreSheet: View {
                     Toggle("Tráfico en vivo", isOn: $store.showTraffic)
                 }
                 LazyVGrid(columns: columns, spacing: 12) {
+                    Button { switchTo(.garage) } label: { tile("Garaje", "car.side.fill", Color(hex: "#F23D5C")) }
                     Button { switchTo(.history) } label: { tile("Mis reportes", "clock.arrow.circlepath", Color(hex: "#FF9F0A")) }
                     Button { switchTo(.settings) } label: { tile("Ajustes", "gearshape.fill", Color(hex: "#5B6475")) }
                 }

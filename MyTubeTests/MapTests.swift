@@ -1002,15 +1002,18 @@ final class InboxDecodingTests: XCTestCase {
 }
 
 final class PublishThrottleTests: XCTestCase {
-    func testPositionIsWrittenOnlyWhenMovedOrAfter45s() {
+    func testPositionIsWrittenAlmostLive() {
         let t0 = Date()
         let a = CLLocation(latitude: 4.6, longitude: -74.08)
         XCTAssertTrue(LetsGoCloud.shouldPublish(from: nil, to: a, now: t0))
         let near = CLLocation(latitude: 4.60010, longitude: -74.08)   // ~11 m
-        XCTAssertFalse(LetsGoCloud.shouldPublish(from: (a, t0), to: near, now: t0.addingTimeInterval(10)))
+        XCTAssertFalse(LetsGoCloud.shouldPublish(from: (a, t0), to: near, now: t0.addingTimeInterval(5)))
         let far = CLLocation(latitude: 4.6005, longitude: -74.08)     // ~55 m
-        XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: far, now: t0.addingTimeInterval(10)))
-        XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: near, now: t0.addingTimeInterval(46)))
+        XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: far, now: t0.addingTimeInterval(3)))
+        // No más de una vez cada 2 s aunque se mueva rápido.
+        XCTAssertFalse(LetsGoCloud.shouldPublish(from: (a, t0), to: far, now: t0.addingTimeInterval(1)))
+        // Quieto: igual se refresca cada 10 s.
+        XCTAssertTrue(LetsGoCloud.shouldPublish(from: (a, t0), to: near, now: t0.addingTimeInterval(11)))
     }
 }
 

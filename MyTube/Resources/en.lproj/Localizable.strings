@@ -1294,3 +1294,27 @@
 "Leyendo la traducción" = "Reading the translation";
 "Escuchando…" = "Listening…";
 "Toca «Iniciar»" = "Tap “Start”";
+"Te escuché: «%@»" = "I heard: “%@”";
+
+/* Organizar inicio, mapa (ir aquí, límite, vía), espejo con foto y video */
+"Secciones del inicio" = "Home sections";
+"Arrastra con ≡ para cambiar el orden." = "Drag ≡ to change the order.";
+"Desbloquear para mover apps" = "Unlock to move apps";
+"Abre el tiempo de tus ciudades" = "Opens the weather for your cities";
+"✓ Listo, tu cuenta quedó asociada." = "✓ Done, your account is linked.";
+"Punto en el mapa" = "Point on the map";
+"Ir aquí" = "Go here";
+"Parada" = "Stop";
+"No se pudo tomar la foto." = "Couldn't take the photo.";
+"No se pudo grabar el video." = "Couldn't record the video.";
+"Permite agregar a Fotos en Ajustes para guardar." = "Allow adding to Photos in Settings to save.";
+"Guardado en Fotos" = "Saved to Photos";
+"No se pudo guardar en Fotos." = "Couldn't save to Photos.";
+"FOTO" = "PHOTO";
+"VIDEO" = "VIDEO";
+"Abrir Fotos" = "Open Photos";
+"Tomar foto" = "Take photo";
+"Grabar video" = "Record video";
+"Detener video" = "Stop video";
+"Vas por %@" = "On %@";
+"Límite %lld" = "Limit %lld";

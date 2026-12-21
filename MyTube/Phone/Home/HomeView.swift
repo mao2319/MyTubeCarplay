@@ -174,6 +174,7 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showHiddenApps) { HiddenAppsSheet() }
+        .sheet(isPresented: $layout.organizing) { OrganizeHomeSheet() }
         .sheet(item: $editingApp) { app in AppEditorView(app: app) }
         .sheet(isPresented: $creatingApp) { AppEditorView(app: nil) }
         .confirmationDialog("¿Eliminar app?", isPresented: Binding(
@@ -319,7 +320,7 @@ struct HomeView: View {
 
     private func startOrganizing() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        withAnimation(.spring(duration: 0.35)) { layout.editing = true }
+        layout.organizing = true
     }
 
     private func finishOrganizing() {
@@ -381,21 +382,13 @@ struct HomeView: View {
                             .buttonStyle(PressableStyle())
                             .jiggle(layout.editing)
                             .opacity(draggingID == app.id ? 0.35 : 1)
+                            // Mantener presionado: menú (el orden se cambia en «Organizar inicio»; arrastrar y menú
+                            // a la vez competían por el mismo gesto y mover apps fallaba).
                             .contextMenu { tileMenu(for: app) } preview: {
                                 AppTile(app: app).padding(20).frame(width: 140)
                             }
-                            .onDrag {
-                                draggingID = app.id
-                                dragOrder = catalog.visibleApps
-                                return NSItemProvider(object: app.id.uuidString as NSString)
-                            } preview: {
-                                AppIconView(app: app, size: HomeIcon.size)
-                            }
-                            .onDrop(of: [.text], delegate: TileDropDelegate(
-                                target: app, order: $dragOrder, draggingID: $draggingID, commit: commitDrag))
                     }
                 }
-                .onDrop(of: [.text], isTargeted: nil) { _ in commitDrag(); return true }
                 .animation(.spring(duration: 0.3), value: (dragOrder ?? catalog.visibleApps).map(\.id))
             }
         }
@@ -456,6 +449,7 @@ struct HomeView: View {
     private func tileMenu(for app: LinkedApp) -> some View {
         Button { if store.canUse(app: app) { openedApp = app } else { showPaywall = true } } label: { Label("Abrir", systemImage: "play.fill") }
         Button { auth.perform { editingApp = app } } label: { Label("Editar", systemImage: "pencil") }
+        Button { startOrganizing() } label: { Label("Organizar inicio", systemImage: "arrow.up.arrow.down") }
         if catalog.canMove(id: app.id, .earlier) || catalog.canMove(id: app.id, .later) {
             Section {
                 if catalog.canMove(id: app.id, .earlier) {
@@ -808,9 +802,9 @@ struct SectionHeader: View {
         .onLongPressGesture(minimumDuration: 0.5) {
             guard !layout.editing else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            withAnimation(.spring(duration: 0.35)) { layout.editing = true }
+            layout.organizing = true
         }
-        .accessibilityAction(named: Text("Organizar inicio")) { layout.editing = true }
+        .accessibilityAction(named: Text("Organizar inicio")) { layout.organizing = true }
     }
 }
 
