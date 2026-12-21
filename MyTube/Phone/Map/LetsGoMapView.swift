@@ -226,7 +226,11 @@ struct LetsGoMapView: View {
             if value != dismissedInstruction { dismissedInstruction = nil }
         }
         // Detenido, el rumbo viene de la brújula; en movimiento lo maneja moveVehicle.
-        .onChange(of: engine.heading) { _, _ in if engine.speed < 2 { follow() } }
+        // La brújula tiembla unos grados: solo se gira si cambió de verdad.
+        .onChange(of: engine.heading) { _, heading in
+            let turn = abs((heading - cameraHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
+            if engine.speed < 2, turn > 8 { follow() }
+        }
         .onChange(of: store.map3D) { _, _ in follow() }
         .onChange(of: store.shareLocation) { _, _ in engine.refreshBackgroundMode() }
         .onChange(of: position.positionedByUser) { _, byUser in
@@ -311,7 +315,8 @@ struct LetsGoMapView: View {
 
     private func follow() {
         guard following, let location = engine.location else { return }
-        let camera = DrivingCamera.camera(at: location.coordinate, heading: engine.heading, speed: engine.speed, is3D: store.map3D)
+        // Donde se dibuja el vehículo (ya estabilizado), no el GPS crudo: si no, se corría de lado en la pantalla.
+        let camera = DrivingCamera.camera(at: carCoordinate ?? location.coordinate, heading: engine.heading, speed: engine.speed, is3D: store.map3D)
         withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
     }
 
@@ -323,7 +328,8 @@ struct LetsGoMapView: View {
         guard let location else { carCoordinate = nil; return }
         let speed = max(0, location.speed)
         let lookahead: Double = 1.0
-        let moving = speed > 1
+        // Quieto, el GPS inventa pequeñas velocidades: solo cuenta si supera su propio margen de error.
+        let moving = speed > 1 && speed > location.speedAccuracy
         var target = location.coordinate
         var heading: Double? = moving && location.course >= 0 ? location.course : nil
         if let polyline = engine.legs.first?.route.polyline {
@@ -354,7 +360,7 @@ struct LetsGoMapView: View {
         }
         // Detenido, el GPS tiembla unos metros: el vehículo se queda quieto.
         let moved = CLLocation(latitude: current.latitude, longitude: current.longitude).distance(from: location)
-        if !moving, moved < max(4, location.horizontalAccuracy) { return }
+        if !moving, moved < max(10, location.horizontalAccuracy * 1.5) { return }
         // Un poco más que el intervalo entre lecturas: la siguiente redirige sin que el vehículo se detenga.
         withAnimation(.linear(duration: lookahead + 0.15)) {
             carCoordinate = target
@@ -500,15 +506,18 @@ struct LetsGoMapView: View {
         }
     }
 
+    private var vehicleSize: CGFloat { isCar ? 70 : 78 }
+
     @MapContentBuilder
     private var selfContent: some MapContent {
         if let location = engine.location {
             Annotation("", coordinate: carCoordinate ?? location.coordinate, anchor: .center) {
-                ZStack {
-                    // Cuando pido ayuda, veo mi propio SOS en el mapa (halo rojo pulsante).
-                    if cloud.sosActive { SOSSelfHalo() }
-                    VehicleMarker(kind: store.profile.vehicle, colorHex: store.profile.colorHex, avatar: store.profile.avatar,
-                                  heading: (carHeading ?? engine.heading) - cameraHeading, size: isCar ? 70 : 78, tilted: cameraPitch > 25)
+                VehicleMarker(kind: store.profile.vehicle, colorHex: store.profile.colorHex, avatar: store.profile.avatar,
+                              heading: (carHeading ?? engine.heading) - cameraHeading, size: vehicleSize, tilted: cameraPitch > 25)
+                // Cuando pido ayuda, veo mi propio SOS (halo rojo) centrado en el vehículo. Va de fondo: no cambia
+                // el tamaño del marcador, que así no se corre al activarlo.
+                .background(alignment: .bottom) {
+                    if cloud.sosActive { SOSSelfHalo().offset(y: (SOSSelfHalo.size - vehicleSize) / 2) }
                 }
                 .overlay(alignment: .bottom) {
                     // Bajo el vehículo (sin taparlo), como Waze: SOS (si está activo) y la vía por la que va.
@@ -532,7 +541,7 @@ struct LetsGoMapView: View {
                         }
                     }
                     // El borde superior de la etiqueta queda 6 pt por debajo del vehículo, sea cual sea su tamaño.
-                    .alignmentGuide(.bottom) { $0[.top] - 6 }
+                    .alignmentGuide(.bottom) { $0[.top] - (cloud.sosActive ? 12 : 6) }
                     .animation(.easeInOut(duration: 0.3), value: streets.street)
                 }
             }
@@ -1399,18 +1408,22 @@ struct TripBar: View {
 
 struct CollectibleView: View {
     let kind: Collectible.Kind
-    @State private var bounce = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Con el reloj y no con una animación sin fin, que también movería la posición del marcador en el mapa.
     var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+            icon(bounce: reduceMotion ? 0 : (1 - cos(.pi * context.date.timeIntervalSinceReferenceDate / 0.9)) / 2)
+        }
+    }
+
+    private func icon(bounce: Double) -> some View {
         Image(systemName: kind == .diamond ? "diamond.fill" : "circle.circle.fill")
             .font(.system(size: kind == .diamond ? 26 : 22, weight: .bold))
             .foregroundStyle(kind == .diamond ? Color(hex: "#3FD0FF") : Color(hex: "#FFC300"))
             .shadow(color: (kind == .diamond ? Color(hex: "#3FD0FF") : Color(hex: "#FFC300")).opacity(0.8), radius: 8)
-            .offset(y: bounce ? -6 : 0)
-            .rotation3DEffect(.degrees(bounce ? 180 : 0), axis: (x: 0, y: 1, z: 0))
-            .onAppear {
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { bounce = true }
-            }
+            .offset(y: -6 * bounce)
+            .rotation3DEffect(.degrees(180 * bounce), axis: (x: 0, y: 1, z: 0))
     }
 }
 

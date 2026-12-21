@@ -176,6 +176,7 @@ final class HomeAssistant: ObservableObject {
                     try? await Task.sleep(for: .seconds(2))
                     continue
                 }
+                guard !Task.isCancelled, !self.isActive else { continue }
                 self.isWaitingForWakeWord = true
                 let heard = await self.wakeVoice.listen(timeout: 25)
                 guard !Task.isCancelled, !self.isActive, let heard, let command = MapAssistant.wakeCommand(heard) else { continue }
@@ -623,6 +624,7 @@ final class HomeAssistant: ObservableObject {
         case .map:
             // El mapa tiene su propio asistente: al abrir pregunta «¿A dónde vamos?».
             try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled else { return } // cerraron el mapa enseguida
             MapAssistant.shared.listen()
         case .celebrations(id: nil):
             await celebrationsConversation(lang.t("¿Villancicos o canciones de cumpleaños? También puedes decirme el nombre, por ejemplo Noche de paz.",

@@ -65,7 +65,8 @@ final class LiveSubtitleEngine: ObservableObject {
     /// Volumen actual del micrófono (0…~0.3) para animar las ondas; 0 si no está escuchando.
     var inputLevel: Float { running ? sinks.level : 0 }
 
-    private let audioEngine = AVAudioEngine()
+    /// Uno nuevo por sesión: el formato del micrófono puede cambiar entre usos (iPhone, Bluetooth, CarPlay).
+    private var audioEngine = AVAudioEngine()
     private let sinks = SinkBox()
     private var recognizers: [GameLanguage: SFSpeechRecognizer] = [:]
     private var requests: [GameLanguage: SFSpeechAudioBufferRecognitionRequest] = [:]
@@ -110,14 +111,17 @@ final class LiveSubtitleEngine: ObservableObject {
             return
         }
 
-        if !tapInstalled {
-            let input = audioEngine.inputNode
-            let format = input.outputFormat(forBus: 0)
-            input.installTap(onBus: 0, bufferSize: 2048, format: format) { [sinks] buffer, _ in
-                sinks.append(buffer)
-            }
-            tapInstalled = true
+        audioEngine = AVAudioEngine()
+        let input = audioEngine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard AVAudioSession.sharedInstance().isInputAvailable, format.sampleRate > 0, format.channelCount > 0 else {
+            message = String(localized: "No se pudo usar el micrófono.")
+            return
         }
+        input.installTap(onBus: 0, bufferSize: 2048, format: nil) { [sinks] buffer, _ in
+            sinks.append(buffer)
+        }
+        tapInstalled = true
         startTurn()
 
         audioEngine.prepare()

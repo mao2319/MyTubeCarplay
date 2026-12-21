@@ -133,4 +133,27 @@ final class VoiceUtilitiesTests: XCTestCase {
         XCTAssertEqual(merged.first, .apps)
         XCTAssertEqual(Set(merged), Set(defaults))
     }
+
+    /// Cerrar el asistente mientras habla: la conversación cancelada no debe volver a abrir el micrófono.
+    @MainActor
+    func testCancelledConversationDoesNotListen() async {
+        let voice = VoiceEngine()
+        let task = Task { @MainActor () -> String? in
+            while !Task.isCancelled { await Task.yield() }
+            await voice.speak("hola")
+            return await voice.listen(timeout: 5)
+        }
+        task.cancel()
+        let heard = await task.value
+        XCTAssertNil(heard)
+        XCTAssertEqual(voice.activity, .idle)
+    }
+
+    @MainActor
+    func testPulseIsBoundedAndRestarts() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        XCTAssertEqual(PulseHalo.progress(at: start, period: 2), 0, accuracy: 0.001)
+        XCTAssertEqual(PulseHalo.progress(at: start.addingTimeInterval(1), period: 2), 0.75, accuracy: 0.001)
+        XCTAssertEqual(PulseHalo.progress(at: start.addingTimeInterval(2), period: 2), 0, accuracy: 0.001)
+    }
 }

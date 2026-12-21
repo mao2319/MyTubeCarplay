@@ -119,7 +119,7 @@ final class MapAssistant: ObservableObject {
     /// Al terminar el viaje: "¿Quieres saber los gastos registrados del viaje?" (solo si hay).
     func offerExpenses(of trip: UUID) {
         let list = ExpenseStore.shared.ofTrip(trip)
-        guard !list.isEmpty, store.voiceMode == .all else { return }
+        guard !list.isEmpty, store.voiceMode == .all, !isActive else { return }
         task?.cancel()
         task = Task { [weak self] in
             guard let self else { return }
@@ -171,6 +171,8 @@ final class MapAssistant: ObservableObject {
                     try? await Task.sleep(for: .seconds(10))
                     continue
                 }
+                // Tocaron el micrófono mientras se preparaba: es el turno de la conversación.
+                guard !Task.isCancelled, !self.isActive else { continue }
                 self.isWaitingForWakeWord = true
                 let heard = await self.wakeVoice.listen(timeout: 25)
                 guard !Task.isCancelled, !self.isActive, let heard, let command = Self.wakeCommand(heard) else { continue }
@@ -227,10 +229,11 @@ final class MapAssistant: ObservableObject {
             guard let self else { return }
             await self.voice.prepare(language: self.lang)
             await self.voice.speak(text)
+            guard !Task.isCancelled else { return } // cancel() ya limpió el estado
             let answer = await self.voice.listen(timeout: 7)
+            guard !Task.isCancelled else { return }
             self.voice.stop()
             self.isActive = false
-            guard !Task.isCancelled else { return }
             if let answer, !answer.isEmpty {
                 await self.handle(answer)
             } else {

@@ -4,15 +4,11 @@ import SwiftUI
 /// Marcador de un conductor que pidió ayuda SOS: rojo, pulsante, con el ícono del vehículo.
 struct SOSMarker: View {
     let driver: NearbyDriver
-    @State private var pulse = false
 
     var body: some View {
         VStack(spacing: 3) {
             ZStack {
-                Circle().fill(Color(hex: "#FF3B30").opacity(0.3))
-                    .frame(width: 76, height: 76)
-                    .scaleEffect(pulse ? 1.35 : 0.8)
-                    .opacity(pulse ? 0 : 0.8)
+                PulseHalo(color: Color(hex: "#FF3B30").opacity(0.35), size: 76)
                 // Avatar del conductor con aro rojo y distintivo SOS.
                 DriverAvatarView(avatar: driver.avatar.isEmpty ? "f:person" : driver.avatar, size: 34)
                     .frame(width: 46, height: 46)
@@ -30,7 +26,6 @@ struct SOSMarker: View {
                 .padding(.horizontal, 7).padding(.vertical, 2)
                 .background(Color(hex: "#FF3B30"), in: Capsule())
         }
-        .onAppear { withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { pulse = true } }
         .accessibilityLabel(Text("SOS de \(driver.nickname)"))
     }
 }
@@ -38,19 +33,15 @@ struct SOSMarker: View {
 /// Halo rojo pulsante que rodea mi propio vehículo mientras mi SOS está activo,
 /// para que vea en el mapa que mi reporte está publicado.
 struct SOSSelfHalo: View {
-    @State private var pulse = false
+    static let size: CGFloat = 120
 
     var body: some View {
         ZStack {
-            Circle().fill(Color(hex: "#FF3B30").opacity(0.25))
-                .frame(width: 120, height: 120)
-                .scaleEffect(pulse ? 1.25 : 0.7)
-                .opacity(pulse ? 0 : 0.8)
+            PulseHalo(color: Color(hex: "#FF3B30").opacity(0.3), size: Self.size, from: 0.7, to: 1.25)
             Circle().strokeBorder(Color(hex: "#FF3B30"), lineWidth: 3)
                 .frame(width: 92, height: 92)
         }
         .allowsHitTesting(false)
-        .onAppear { withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { pulse = true } }
         .accessibilityHidden(true)
     }
 }

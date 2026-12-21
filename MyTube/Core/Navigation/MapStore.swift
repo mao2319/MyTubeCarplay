@@ -76,7 +76,13 @@ final class MapStore: ObservableObject {
         travelMode = Self.read(TravelMode.self, "travelMode", in: base) ?? .car
         mapType = Self.read(MapType.self, "mapType", in: base) ?? .standard
         rainEffect = Self.read(Bool.self, "rainEffect", in: base) ?? true
-        map3D = Self.read(Bool.self, "map3D", in: base) ?? true
+        // 2D por defecto. A quien ya tenía la app se le pasa a 2D una sola vez; si luego elige 3D, se respeta.
+        let flatDefaultApplied = Self.read(Bool.self, "map2DDefault", in: base) ?? false
+        map3D = flatDefaultApplied ? (Self.read(Bool.self, "map3D", in: base) ?? false) : false
+        if !flatDefaultApplied {
+            Self.write(true, "map2DDefault", in: base)
+            Self.write(false, "map3D", in: base)
+        }
         showTraffic = Self.read(Bool.self, "showTraffic", in: base) ?? true
         home = Self.read(SavedPlace.self, "home", in: base)
         favorites = Self.read([SavedPlace].self, "favorites", in: base) ?? []

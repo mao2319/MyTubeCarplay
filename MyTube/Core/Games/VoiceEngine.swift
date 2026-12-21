@@ -17,9 +17,12 @@ final class VoiceEngine: NSObject, ObservableObject {
     private(set) var language: GameLanguage = .es
     private let synthesizer = AVSpeechSynthesizer()
     private var speakContinuation: CheckedContinuation<Void, Never>?
+    private var currentUtterance: ObjectIdentifier?
     private var listenContinuation: CheckedContinuation<String?, Never>?
 
-    private let audioEngine = AVAudioEngine()
+    /// Uno nuevo en cada escucha: el formato del micrófono cambia (iPhone, Bluetooth, CarPlay) y un motor
+    /// anterior conserva el viejo; instalarle el micrófono así cierra la app.
+    private var audioEngine = AVAudioEngine()
     private var recognizer: SFSpeechRecognizer?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
@@ -43,6 +46,8 @@ final class VoiceEngine: NSObject, ObservableObject {
         let micGranted = await AVAudioApplication.requestRecordPermission()
         speechAvailable = speechStatus == .authorized && micGranted && (recognizer?.isAvailable ?? false)
 
+        // Cancelado mientras se pedían los permisos: no volver a tomar el audio.
+        guard !Task.isCancelled else { return }
         // Con la radio conectada la sesión ya está en «reproducir y grabar»: cambiarla cortaría la radio.
         guard !AudioSessionManager.radioHoldsSession else { return }
         let session = AVAudioSession.sharedInstance()
@@ -69,7 +74,8 @@ final class VoiceEngine: NSObject, ObservableObject {
 
     func speak(_ text: String) async {
         stopListening(result: nil)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, !Task.isCancelled else { return }
+        finishSpeaking()
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = VoiceCatalog.voice(for: language)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(min(1.2, max(0.8, AppSettings.shared.voiceRate)))
@@ -77,14 +83,22 @@ final class VoiceEngine: NSObject, ObservableObject {
         activity = .speaking
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             speakContinuation = continuation
+            currentUtterance = ObjectIdentifier(utterance)
             synthesizer.speak(utterance)
         }
         if activity == .speaking { activity = .idle }
     }
 
     fileprivate func finishSpeaking() {
-        speakContinuation?.resume()
+        let continuation = speakContinuation
         speakContinuation = nil
+        currentUtterance = nil
+        continuation?.resume()
+    }
+
+    /// El aviso de una frase ya cancelada no debe dar por terminada la siguiente.
+    fileprivate func finishSpeaking(_ utterance: ObjectIdentifier) {
+        if utterance == currentUtterance { finishSpeaking() }
     }
 
     // MARK: - Escuchar
@@ -93,6 +107,8 @@ final class VoiceEngine: NSObject, ObservableObject {
     /// o cuando el usuario toca/escribe una respuesta (`submit`).
     func listen(timeout: TimeInterval = 8, useMicrophone: Bool = true) async -> String? {
         stopListening(result: nil)
+        // Conversación cancelada (se cerró el asistente): no abrir el micrófono.
+        guard !Task.isCancelled else { return nil }
         partialTranscript = ""
         activity = useMicrophone ? .listening : .idle
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
@@ -142,6 +158,9 @@ final class VoiceEngine: NSObject, ObservableObject {
     @discardableResult
     private func startRecognition() -> Bool {
         guard let recognizer, recognizer.isAvailable else { return false }
+        // Abrir el micrófono con la sesión en «solo reproducción» cierra la app: antes se comprueba.
+        let session = AVAudioSession.sharedInstance()
+        guard session.category == .playAndRecord || session.category == .record, session.isInputAvailable else { return false }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .search
@@ -149,10 +168,11 @@ final class VoiceEngine: NSObject, ObservableObject {
         if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
         self.request = request
 
+        audioEngine = AVAudioEngine()
         let input = audioEngine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { self.request = nil; return false }
-        Self.installTap(on: input, format: format, request: request) { [weak self] value in
+        Self.installTap(on: input, request: request) { [weak self] value in
             Task { @MainActor in self?.level = value }
         }
         tapInstalled = true
@@ -217,11 +237,11 @@ final class VoiceEngine: NSObject, ObservableObject {
         }
     }
 
-    nonisolated private static func installTap(on input: AVAudioInputNode, format: AVAudioFormat,
+    nonisolated private static func installTap(on input: AVAudioInputNode,
                                                request: SFSpeechAudioBufferRecognitionRequest,
                                                onLevel: @escaping @Sendable (Float) -> Void) {
-        input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
+        // Sin formato fijo: usa siempre el actual del micrófono.
+        input.installTap(onBus: 0, bufferSize: 2048, format: nil) { buffer, _ in
             request.append(buffer)
             guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
             var sum: Float = 0
@@ -242,10 +262,12 @@ final class VoiceEngine: NSObject, ObservableObject {
 
 extension VoiceEngine: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.finishSpeaking() }
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in self.finishSpeaking(id) }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.finishSpeaking() }
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in self.finishSpeaking(id) }
     }
 }

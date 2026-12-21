@@ -6,8 +6,6 @@ import SwiftUI
 /// Marcador SOS con pulso para que se vea de lejos.
 struct HelpMarker: View {
     let pin: MapPin
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var color: Color { Color(hex: pin.urgent == true ? "#FF3B30" : "#FF9F0A") }
 
@@ -20,10 +18,7 @@ struct HelpMarker: View {
     var body: some View {
         VStack(spacing: 2) {
             ZStack {
-                Circle().fill(color.opacity(0.35))
-                    .frame(width: 58, height: 58)
-                    .scaleEffect(pulse ? 1.5 : 0.85)
-                    .opacity(pulse ? 0 : 0.9)
+                PulseHalo(color: color.opacity(0.4), size: 58, from: 0.85, to: 1.5, period: pin.urgent == true ? 0.9 : 1.5)
                 Circle().fill(.white)
                     .frame(width: 50, height: 50)
                     .overlay(Circle().strokeBorder(color, lineWidth: 4))
@@ -50,10 +45,6 @@ struct HelpMarker: View {
                 .background(pin.providerId != nil ? Color(hex: "#1E9E4A") : color, in: Capsule())
         }
         .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeOut(duration: pin.urgent == true ? 0.9 : 1.5).repeatForever(autoreverses: false)) { pulse = true }
-        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(pin.authorName) necesita ayuda"))
     }

@@ -19,11 +19,19 @@ final class DrivingCameraTests: XCTestCase {
         XCTAssertEqual(DrivingCamera.distance(speed: -1, is3D: true), 380)
     }
 
-    func test3DIsDefaultAndPersists() {
+    func test2DIsDefaultAndPersists() {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("map-\(UUID().uuidString)")
         let store = MapStore(directory: dir)
-        XCTAssertTrue(store.map3D)
-        store.map3D = false
+        XCTAssertFalse(store.map3D)
+        // Si el conductor elige 3D, se respeta al volver a abrir.
+        store.map3D = true
+        XCTAssertTrue(MapStore(directory: dir).map3D)
+    }
+
+    func testOld3DSettingMovesTo2DOnce() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("map-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("true".utf8).write(to: dir.appendingPathComponent("map3D.json"))
         XCTAssertFalse(MapStore(directory: dir).map3D)
     }
 }
