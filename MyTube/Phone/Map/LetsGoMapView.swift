@@ -763,6 +763,20 @@ struct LetsGoMapView: View {
                              engine.liveShareID == nil ? Color(hex: "#1A5CFF") : Color(hex: "#FF3B30"))
                 }
             }
+            // Sonido de acceso rápido (como el altavoz de Waze): todo, solo alertas o silencio.
+            Menu {
+                Picker("Sonido", selection: $store.voiceMode) {
+                    ForEach(VoiceMode.allCases) { mode in
+                        Label(mode.title, systemImage: mode.symbol).tag(mode)
+                    }
+                }
+            } label: {
+                MapButtonLabel(title: LocalizedStringKey(store.voiceMode.title)) {
+                    railIcon(store.voiceMode.symbol, soundColor(store.voiceMode))
+                }
+            }
+            .onChange(of: store.voiceMode) { _, _ in UISelectionFeedbackGenerator().selectionChanged() }
+            .accessibilityLabel(Text("Sonido: \(store.voiceMode.title)"))
             // Mismo icono que «Gastos» en el inicio (tarjetas), para que sea idéntico en toda la app.
             MapLabeledButton(title: "Gastos") { sheet = .expenses } icon: { UtilityIcon(kind: .expenses, size: 34) }
             // Radio de conductores: desconectada, «Radio» la abre; conectada, botón para hablar y «Ver sala».
@@ -777,6 +791,14 @@ struct LetsGoMapView: View {
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
+    }
+
+    private func soundColor(_ mode: VoiceMode) -> Color {
+        switch mode {
+        case .all: Color(hex: "#0A84FF")
+        case .alerts: Color(hex: "#FF9F0A")
+        case .off: Color(hex: "#8E8E93")
+        }
     }
 
     /// Icono de la barra lateral: un solo estilo (círculo de color con símbolo blanco).
