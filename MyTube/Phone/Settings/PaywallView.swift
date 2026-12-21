@@ -160,7 +160,7 @@ struct PaywallView: View {
         VStack(spacing: 12) {
             HStack(spacing: 18) {
                 Button("Restaurar compras") { Task { await store.restore() } }
-                Button("Canjear código") { showRedeem = true }
+                    .foregroundStyle(.primary)
             }
             .font(.footnote.weight(.semibold))
             Text("El pago se carga a tu Apple ID. Las suscripciones se renuevan automáticamente al mismo precio, salvo que las canceles al menos 24 horas antes de que termine el periodo. Puedes gestionarlas o cancelarlas en Ajustes › tu nombre › Suscripciones. La prueba gratis no se renueva ni genera cobros.")

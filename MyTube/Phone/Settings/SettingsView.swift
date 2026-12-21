@@ -248,7 +248,7 @@ struct SettingsView: View {
                 Button("Gestionar suscripción") { manageSubscriptions = true }
             }
             Button("Restaurar compras") { Task { await store.restore() } }
-            Button("Canjear código de oferta", action: redeem)
+                .foregroundStyle(.primary)
         }
     }
 

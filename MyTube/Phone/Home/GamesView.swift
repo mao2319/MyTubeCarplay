@@ -75,6 +75,7 @@ struct GamesFloatingButton: View {
 }
 
 /// Botón flotante de ayuda: abre un chat de WhatsApp con soporte (número del portal).
+/// Ícono oficial de WhatsApp (silueta de Simple Icons, CC0; marca de Meta) sobre su verde.
 struct HelpFloatingButton: View {
     let url: URL?
     @Environment(\.openURL) private var openURL
@@ -84,16 +85,17 @@ struct HelpFloatingButton: View {
             if let url { openURL(url) }
         } label: {
             ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [Color(hex: "#34D27B"), Color(hex: "#1FA855")],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "questionmark.bubble.fill")
-                    .font(.system(size: 26, weight: .semibold))
+                Circle().fill(Color(hex: "#25D366"))
+                Image("whatsapp-logo")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 32, height: 32)
                     .foregroundStyle(.white)
             }
             // Mismo tamaño que el botón de Juegos.
             .frame(width: 60, height: 60)
-            .shadow(color: Color(hex: "#1FA855").opacity(0.4), radius: 10, y: 5)
+            .shadow(color: Color(hex: "#25D366").opacity(0.45), radius: 12, y: 6)
             .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
         }
         .buttonStyle(PressableStyle())
