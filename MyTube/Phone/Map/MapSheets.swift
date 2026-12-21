@@ -1098,7 +1098,8 @@ struct MapMoreSheet: View {
     @ObservedObject private var cloud = LetsGoCloud.shared
     @Environment(\.dismiss) private var dismiss
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    /// Garaje, Mis reportes y Ajustes en una sola línea.
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
     var body: some View {
         ScrollView {
@@ -1112,7 +1113,7 @@ struct MapMoreSheet: View {
                     Toggle("Mapa en 3D", isOn: $store.map3D)
                     Toggle("Tráfico en vivo", isOn: $store.showTraffic)
                 }
-                LazyVGrid(columns: columns, spacing: 12) {
+                LazyVGrid(columns: columns, spacing: 10) {
                     Button { switchTo(.garage) } label: { tile("Garaje", "car.side.fill", Color(hex: "#F23D5C")) }
                     Button { switchTo(.history) } label: { tile("Mis reportes", "clock.arrow.circlepath", Color(hex: "#FF9F0A")) }
                     Button { switchTo(.settings) } label: { tile("Ajustes", "gearshape.fill", Color(hex: "#5B6475")) }
@@ -1132,9 +1133,10 @@ struct MapMoreSheet: View {
                 .foregroundStyle(.white)
                 .frame(width: 52, height: 52)
                 .background(color.gradient, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity, minHeight: 96)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: 104)
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
