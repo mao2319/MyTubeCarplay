@@ -24,6 +24,9 @@ struct LetsGoMapView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var position: MapCameraPosition = .automatic
+    /// Última cámara visible (para mover o acercar desde CarPlay sin pantalla táctil).
+    @State private var lastCamera: MapCamera?
+    @ObservedObject private var carControl = CarMapControl.shared
     @State private var cameraHeading: Double = 0
     @State private var cameraPitch: Double = 0
     @State private var roadItems: [CameraClusters.Item] = []
@@ -195,6 +198,7 @@ struct LetsGoMapView: View {
         .onMapCameraChange(frequency: .continuous) { context in
             // Solo cambios visibles: en cada cuadro del zoom se redibujaría todo el mapa.
             if abs(cameraHeading - context.camera.heading) > 2 { cameraHeading = context.camera.heading }
+            lastCamera = context.camera
             if abs(cameraPitch - context.camera.pitch) > 5 { cameraPitch = context.camera.pitch }
         }
         .onMapCameraChange(frequency: .onEnd) { context in
@@ -217,6 +221,7 @@ struct LetsGoMapView: View {
             if let location { Task { await weather.load(at: location) } }
         }
         .onChange(of: engine.showsOptions) { _, show in frameOptions(show) }
+        .onChange(of: carControl.request) { _, request in if let request { handleCarControl(request.command) } }
         .onChange(of: engine.nextInstruction) { _, value in
             if value != dismissedInstruction { dismissedInstruction = nil }
         }
@@ -272,6 +277,36 @@ struct LetsGoMapView: View {
     private var rainIntensity: Double? {
         guard store.rainEffect, let report = weather.report else { return nil }
         return WeatherReport.rain(report.code)
+    }
+
+    /// Perilla, touchpad o botones de CarPlay: mover, acercar, alejar o volver al vehículo.
+    private func handleCarControl(_ command: CarMapControl.Command) {
+        guard isCar else { return }
+        if command == .recenter {
+            following = true
+            follow()
+            return
+        }
+        guard let camera = lastCamera else { return }
+        following = false
+        var center = camera.centerCoordinate
+        var distance = camera.distance
+        switch command {
+        case .pan(let dx, let dy):
+            // Arriba en la pantalla = hacia donde mira la cámara.
+            let angle = atan2(dx, -dy) * 180 / .pi
+            let meters = camera.distance * 0.35 * min(1.5, (dx * dx + dy * dy).squareRoot())
+            center = RouteSnapper.project(center, bearing: camera.heading + angle, meters: meters)
+        case .zoomIn:
+            distance = max(300, distance / 2)
+        case .zoomOut:
+            distance = min(200_000, distance * 2)
+        case .recenter:
+            break
+        }
+        withAnimation(.easeInOut(duration: 0.35)) {
+            position = .camera(MapCamera(centerCoordinate: center, distance: distance, heading: camera.heading, pitch: camera.pitch))
+        }
     }
 
     private func follow() {

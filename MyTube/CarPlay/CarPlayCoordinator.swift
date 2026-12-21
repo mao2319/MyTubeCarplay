@@ -309,22 +309,50 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
         showHome(animated: true)
     }
 
+    /// Botones nativos del mapa: todos se alcanzan con la perilla, el touchpad o los botones del volante
+    /// (autos sin pantalla táctil). Mover y zoom son obligatorios para manejar el mapa sin tocarlo.
     private func configureMapButtons() {
         let exit = CPBarButton(title: String(localized: "Salir")) { [weak self] _ in self?.closeMap() }
+        let voice = CPBarButton(title: String(localized: "Asistente")) { [weak self] _ in self?.startGame(.assistant) }
         let destinations = CPBarButton(title: String(localized: "Destinos")) { [weak self] _ in self?.showDestinations() }
         let end = CPBarButton(title: String(localized: "Terminar")) { _ in Task { await NavigationEngine.shared.endTrip() } }
-        mapTemplate.leadingNavigationBarButtons = [exit]
+        mapTemplate.leadingNavigationBarButtons = [exit, voice]
         mapTemplate.trailingNavigationBarButtons = [destinations, end]
 
-        let police = CPMapButton { _ in Task { await Self.quickReport(.police, "visible") } }
-        police.image = UIImage(systemName: "shield.lefthalf.filled")
-        let hazard = CPMapButton { _ in Task { await Self.quickReport(.hazard, "pothole") } }
-        hazard.image = UIImage(systemName: "exclamationmark.triangle.fill")
-        let traffic = CPMapButton { _ in Task { await Self.quickReport(.traffic, "heavy") } }
-        traffic.image = UIImage(systemName: "car.2.fill")
-        let voice = CPMapButton { [weak self] _ in self?.startGame(.assistant) }
-        voice.image = UIImage(systemName: "waveform")
-        mapTemplate.mapButtons = [police, hazard, traffic, voice]
+        // Mover: el modo de desplazamiento de CarPlay (flechas con la perilla); al salir vuelve a seguir el carro.
+        let pan = CPMapButton { [weak self] _ in self?.mapTemplate.showPanningInterface(animated: true) }
+        pan.image = UIImage(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+        let zoomIn = CPMapButton { _ in CarMapControl.shared.send(.zoomIn) }
+        zoomIn.image = UIImage(systemName: "plus.magnifyingglass")
+        let zoomOut = CPMapButton { _ in CarMapControl.shared.send(.zoomOut) }
+        zoomOut.image = UIImage(systemName: "minus.magnifyingglass")
+        // Reportar: una lista que se recorre con la perilla (en vez de tres botones fijos).
+        let report = CPMapButton { [weak self] _ in self?.showQuickReports() }
+        report.image = UIImage(systemName: "exclamationmark.bubble.fill")
+        mapTemplate.mapButtons = [pan, zoomIn, zoomOut, report]
+    }
+
+    /// Reportes rápidos desde el auto: lista con foco (perilla/touchpad) y un toque para enviar.
+    private func showQuickReports() {
+        guard let interfaceController else { return }
+        let options: [(IncidentKind, String, String, String)] = [
+            (.police, "visible", String(localized: "Policía"), "shield.lefthalf.filled"),
+            (.hazard, "pothole", String(localized: "Peligro en la vía"), "exclamationmark.triangle.fill"),
+            (.traffic, "heavy", String(localized: "Tráfico pesado"), "car.2.fill"),
+            (.accident, "minor", String(localized: "Accidente"), "car.side.rear.and.collision.and.car.side.front"),
+            (.closure, "works", String(localized: "Vía cerrada"), "xmark.octagon.fill"),
+        ]
+        let items: [CPListItem] = options.map { kind, subtype, title, symbol in
+            let item = CPListItem(text: title, detailText: nil, image: UIImage(systemName: symbol))
+            item.handler = { [weak self] _, completion in
+                Task { await Self.quickReport(kind, subtype) }
+                self?.interfaceController?.popTemplate(animated: true, completion: nil)
+                completion()
+            }
+            return item
+        }
+        let list = CPListTemplate(title: String(localized: "Reportar"), sections: [CPListSection(items: items)])
+        interfaceController.pushTemplate(list, animated: true, completion: nil)
     }
 
     /// Reporte rápido desde el auto (un toque, sin escribir).
@@ -411,7 +439,11 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             let delta = CGPoint(x: self.lastPanTranslation.x - translation.x,
                                 y: self.lastPanTranslation.y - translation.y)
             self.lastPanTranslation = translation
-            self.rootViewController.session?.scroll(by: delta)
+            if self.rootViewController.isShowingMap {
+                CarMapControl.shared.send(.pan(dx: delta.x / 600, dy: delta.y / 600))
+            } else {
+                self.rootViewController.session?.scroll(by: delta)
+            }
         }
     }
 
@@ -423,7 +455,19 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             if direction.contains(.down) { delta.y += step }
             if direction.contains(.left) { delta.x -= step }
             if direction.contains(.right) { delta.x += step }
-            self.rootViewController.session?.scroll(by: delta)
+            // Con el mapa en pantalla la perilla mueve el mapa; si no, la página web.
+            if self.rootViewController.isShowingMap {
+                CarMapControl.shared.send(.pan(dx: delta.x / step, dy: delta.y / step))
+            } else {
+                self.rootViewController.session?.scroll(by: delta)
+            }
+        }
+    }
+
+    /// Al salir del modo de desplazamiento, el mapa vuelve a seguir el vehículo.
+    nonisolated func mapTemplateDidDismissPanningInterface(_ mapTemplate: CPMapTemplate) {
+        Task { @MainActor in
+            if self.rootViewController.isShowingMap { CarMapControl.shared.send(.recenter) }
         }
     }
 

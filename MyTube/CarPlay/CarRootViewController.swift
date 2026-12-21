@@ -18,6 +18,8 @@ final class CarRootViewController: UIViewController {
     private var layoutObserver: AnyCancellable?
     private var gameHost: UIHostingController<CarGameView>?
     private var mapHost: UIHostingController<LetsGoMapView>?
+    /// El mapa está en pantalla (la perilla lo mueve a él, no a la web).
+    var isShowingMap: Bool { mapHost != nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
