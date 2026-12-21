@@ -784,8 +784,8 @@ struct LetsGoMapView: View {
         Image(systemName: name).font(.system(size: 19, weight: .semibold)).foregroundStyle(color)
     }
 
-    /// Barra lateral: SOS, reportar, radio, compartir, gastos, garaje, reporte de voz y «Más» (voz, mapa, tráfico,
-    /// mensaje, mis reportes y ajustes). Un solo estilo de icono; si no cabe, se desplaza.
+    /// Barra lateral: SOS, reportar, compartir, sonido, gastos, radio y «Más» (mapa, tráfico, garaje,
+    /// mis reportes y ajustes). Un solo estilo de icono; si no cabe, se desplaza.
     private var sideContent: some View {
         VStack(spacing: 4) {
             MapLabeledButton(title: cloud.sosActive ? "SOS activo" : "SOS") { sheet = .sos } icon: {
@@ -843,18 +843,6 @@ struct LetsGoMapView: View {
             .foregroundStyle(.white)
             .frame(width: 34, height: 34)
             .background(color.gradient, in: Circle())
-    }
-
-    /// Qué dice la voz (como Waze).
-    private var voiceMenu: some View {
-        Menu {
-            Picker("Voz", selection: $store.voiceMode) {
-                ForEach(VoiceMode.allCases) { mode in Label(mode.title, systemImage: mode.symbol).tag(mode) }
-            }
-        } label: {
-            MapButtonLabel(title: "Voz") { sideSymbol(store.voiceMode.symbol, store.voiceMode == .off ? Color(hex: "#FF453A") : Color.primary) }
-        }
-        .accessibilityLabel(Text("Voz: \(store.voiceMode.title)"))
     }
 
     /// Tipo de mapa y vista 2D/3D.

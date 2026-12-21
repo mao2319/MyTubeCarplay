@@ -1087,7 +1087,8 @@ struct DriverSheet: View {
 
 // MARK: - Más (lo que no se usa manejando)
 
-/// Lo secundario del mapa, con botones grandes: voz, tipo de mapa, 3D, tráfico, mensaje, mis reportes y ajustes.
+/// Lo secundario del mapa, con botones grandes: tipo de mapa, 3D, tráfico, garaje, mis reportes y ajustes.
+/// La voz está en el botón de sonido de la barra lateral.
 struct MapMoreSheet: View {
     @ObservedObject var recorder: AudioNoteRecorder
     let show: (String) -> Void
@@ -1102,13 +1103,6 @@ struct MapMoreSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Voz").font(.headline)
-                    Picker("Voz", selection: $store.voiceMode) {
-                        ForEach(VoiceMode.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Mapa").font(.headline)
                     Picker("Tipo de mapa", selection: $store.mapType) {
