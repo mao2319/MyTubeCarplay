@@ -99,7 +99,7 @@ struct PaywallView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.accentProminent)
         .controlSize(.large)
         .disabled(store.isPurchasing)
     }

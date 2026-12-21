@@ -1657,7 +1657,7 @@ struct DroppedPinCard: View {
                     Label("Ir aquí", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                         .font(.headline).frame(maxWidth: .infinity, minHeight: 46)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.accentProminent)
                 if navigating {
                     Button(action: addStop) {
                         Label("Parada", systemImage: "plus.circle.fill").font(.headline).frame(minHeight: 46)

@@ -132,7 +132,7 @@ struct ExternalRouteCard: View {
                     Button { RouteOptions.openInMaps(place, mode: store.travelMode) } label: {
                         Label("Abrir en Mapas", systemImage: "arrow.up.right.square.fill").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.accentProminent)
                     ShareMenu(engine: engine, place: place) {
                         Image(systemName: "square.and.arrow.up").frame(width: 30)
                     }

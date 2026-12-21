@@ -95,7 +95,9 @@ struct DrivingVideoShield: View {
                     Button(action: minimize) {
                         Label("Seguir con audio", systemImage: "chevron.down").frame(minWidth: 150, minHeight: 52)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.accentProminent)
+                    // Fondo siempre negro: el botón va en blanco aunque el teléfono esté en modo claro.
+                    .environment(\.colorScheme, .dark)
                 }
                 .font(.headline)
             }

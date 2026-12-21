@@ -311,7 +311,7 @@ struct HomeView: View {
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Listo") { finishOrganizing() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.accentProminent)
         }
         .padding(14)
         .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -372,7 +372,7 @@ struct HomeView: View {
                     Text("Agrega una app o muestra una oculta.")
                 } actions: {
                     Button("Agregar app") { auth.perform { creatingApp = true } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.accentProminent)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)

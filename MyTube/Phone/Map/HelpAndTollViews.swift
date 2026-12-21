@@ -391,7 +391,7 @@ struct HelpChatSheet: View {
                 Button(action: goHelp) {
                     Label("Ir a ayudar", systemImage: "car.fill").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.accentProminent)
             }
         }
         .padding(14)
@@ -450,7 +450,7 @@ struct HelpChatSheet: View {
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#1E9E4A"))
                 HStack(spacing: 10) {
                     Button(action: goHelp) { Label("Ir al sitio", systemImage: "car.fill").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.accentProminent)
                     Button(role: .destructive) {
                         Task {
                             try? await cloud.releaseService(current)

@@ -354,7 +354,7 @@ struct PlaceRow: View {
             }
             .buttonStyle(.borderless)
             Button("Ir", action: onGo)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.accentProminent)
                 .controlSize(.small)
         }
     }
@@ -916,7 +916,7 @@ struct CommunityRulesSheet: View {
                 } label: {
                     Text("Acepto las normas").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.accentProminent)
                 .padding(.top, 8)
             }
             .padding()
@@ -1167,7 +1167,7 @@ struct ShareConsentSheet: View {
                 } label: {
                     Text("Sí, mostrarme").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.accentProminent)
                 Button {
                     store.shareLocation = false
                     dismiss()

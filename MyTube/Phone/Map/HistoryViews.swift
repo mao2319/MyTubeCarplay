@@ -79,7 +79,7 @@ struct TripDetailView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.accentProminent)
                 } else {
                     Text("Este viaje no guardó su destino.").font(.footnote).foregroundStyle(Color.secondary)
                 }

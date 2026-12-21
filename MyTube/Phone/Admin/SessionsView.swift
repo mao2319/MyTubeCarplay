@@ -29,7 +29,7 @@ struct SessionsView: View {
                                 .buttonStyle(.borderless)
                         } else {
                             Button("Iniciar sesión") { signingIn = SignIn(app: app) }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.accentProminent)
                                 .controlSize(.small)
                         }
                     }

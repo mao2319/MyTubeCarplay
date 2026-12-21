@@ -61,7 +61,7 @@ struct OnboardingView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.accentProminent)
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
             if page < pages.count - 1 {

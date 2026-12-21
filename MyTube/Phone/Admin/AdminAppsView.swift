@@ -18,7 +18,7 @@ struct AdminGate<Content: View>: View {
                     Text(error ?? String(localized: "Desbloquea para administrar las apps vinculadas."))
                 } actions: {
                     Button("Desbloquear") { Task { await authenticate() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.accentProminent)
                 }
             }
         }
