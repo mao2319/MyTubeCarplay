@@ -1319,3 +1319,8 @@
 "Vas por %@" = "On %@";
 "Límite %lld" = "Limit %lld";
 "Actividad sospechosa" = "Suspicious activity";
+"Buscar por voz" = "Search by voice";
+"Di el destino" = "Say the destination";
+"Decir el destino" = "Say the destination";
+"Te escucho… di el destino" = "Listening… say the destination";
+"Buscar destino por voz" = "Search destination by voice";

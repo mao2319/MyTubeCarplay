@@ -156,7 +156,7 @@ struct LetsGoMapView: View {
         }
         .onChange(of: sheet?.id) { _, id in
             // Gastos y las conversaciones usan el micrófono.
-            let usesMicrophone = id.map { $0 == "expenses" || $0.hasPrefix("sos") || $0.hasPrefix("help-") } ?? false
+            let usesMicrophone = id.map { $0 == "expenses" || $0 == "places" || $0.hasPrefix("sos") || $0.hasPrefix("help-") } ?? false
             if usesMicrophone { assistant.stopHandsFree() } else if !isCar { assistant.startHandsFree() }
         }
         .sheet(item: $sheet) { sheet in
@@ -914,16 +914,31 @@ struct LetsGoMapView: View {
                 }
             } else {
                 HStack(spacing: 10) {
-                    Button { sheet = .places } label: {
-                        Label("¿A dónde vamos?", systemImage: "magnifyingglass")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .foregroundStyle(Color.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .padding(.horizontal, 16)
-                            .frame(height: 50)
-                            .liquidGlass(in: Capsule())
+                    // Búsqueda con micrófono, como Waze, Google Maps o Apple Maps: tocar el micrófono pregunta
+                    // «¿A dónde vamos?», escucha, busca, lee las opciones y navega a la elegida.
+                    ZStack(alignment: .trailing) {
+                        Button { sheet = .places } label: {
+                            Label("¿A dónde vamos?", systemImage: "magnifyingglass")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .foregroundStyle(Color.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .padding(.leading, 16)
+                                .padding(.trailing, 56)
+                                .frame(height: 50)
+                                .liquidGlass(in: Capsule())
+                        }
+                        Button { assistant.listen() } label: {
+                            Image(systemName: assistant.isActive ? "waveform" : "mic.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 40)
+                                .background(Color(hex: "#0A84FF").gradient, in: Circle())
+                                .symbolEffect(.variableColor.iterative, isActive: assistant.isActive)
+                        }
+                        .padding(.trailing, 5)
+                        .accessibilityLabel(Text("Buscar destino por voz"))
                     }
                     Button { sheet = .search } label: {
                         Image(systemName: "wrench.and.screwdriver.fill")

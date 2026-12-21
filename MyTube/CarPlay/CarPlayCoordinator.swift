@@ -394,7 +394,18 @@ final class CarPlayCoordinator: NSObject, ObservableObject, CPMapTemplateDelegat
             }
             return item
         }
+        // Primero, buscar por voz (como Waze o Apple Maps): pregunta «¿A dónde vamos?» y navega a lo elegido.
+        let voiceSearch = CPListItem(text: String(localized: "Buscar por voz"), detailText: String(localized: "Di el destino"),
+                                     image: UIImage(systemName: "mic.fill"))
+        voiceSearch.handler = { [weak self] _, completion in
+            Task { @MainActor in
+                self?.interfaceController?.popToRootTemplate(animated: true, completion: nil)
+                MapAssistant.shared.listen()
+                completion()
+            }
+        }
         let list = CPListTemplate(title: String(localized: "Destinos"), sections: [
+            CPListSection(items: [voiceSearch]),
             CPListSection(items: places, header: String(localized: "Lugares"), sectionIndexTitle: nil),
             CPListSection(items: services, header: String(localized: "Servicios cerca"), sectionIndexTitle: nil),
         ])

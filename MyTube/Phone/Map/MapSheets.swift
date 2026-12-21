@@ -368,12 +368,30 @@ struct PlacesSheet: View {
     /// Sugerencias mientras se escribe (tipo Waze): lugares cercanos, direcciones, Hogar, favoritos y recientes.
     @StateObject private var search = DestinationSearch()
     @State private var confirmClear = false
+    /// Dictar el destino (como el micrófono de Waze o Google Maps).
+    @StateObject private var voice = VoiceEngine()
+    @State private var dictating = false
 
     /// Atajos con el campo vacío.
     private let quickServices: [ServiceKind] = [.gasStation, .restaurant, .parking, .atm, .pharmacy, .supermarket, .hospital, .carWash]
 
     var body: some View {
         List {
+            Section {
+                Button { dictate() } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: dictating ? "waveform" : "mic.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Color(hex: "#0A84FF").gradient, in: Circle())
+                            .symbolEffect(.variableColor.iterative, isActive: dictating)
+                        Text(dictating ? "Te escucho… di el destino" : "Decir el destino")
+                            .font(.headline).foregroundStyle(Color.primary)
+                    }
+                }
+                .disabled(dictating)
+            }
             if search.query.trimmingCharacters(in: .whitespaces).isEmpty {
                 quickSection
                 if !search.recentSearches.isEmpty {
@@ -468,6 +486,7 @@ struct PlacesSheet: View {
             }
         }
         .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Dirección, lugar o negocio"))
+        .onDisappear { voice.stop() }
         .confirmationDialog("¿Borrar todo el historial?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Borrar viajes y búsquedas", role: .destructive) {
                 withAnimation {
@@ -566,6 +585,22 @@ struct PlacesSheet: View {
             }
         } header: {
             Text("Sugerencias")
+        }
+    }
+
+    /// Escucha el destino y lo pone en la búsqueda (aparecen las sugerencias).
+    private func dictate() {
+        dictating = true
+        Task {
+            await voice.prepare(language: GameLanguage.current)
+            let heard = await voice.listen(timeout: 8)
+            voice.stop()
+            dictating = false
+            if let heard, !heard.isEmpty {
+                // «Llévame a…», «vamos a…» no son parte del lugar.
+                let place = MapAssistant.destinationQuery(from: heard)
+                search.query = place.isEmpty ? heard : place
+            }
         }
     }
 
