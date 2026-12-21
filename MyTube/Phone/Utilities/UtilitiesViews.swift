@@ -643,7 +643,7 @@ struct CalendarView: View {
                                     .foregroundStyle(calendar.isDateInToday(item.day) ? Color(hex: "#FF3B30") : Color.primary)
                                 Spacer()
                                 if item.count > 0 {
-                                    Text("\(item.count)").font(.caption.weight(.bold)).foregroundStyle(.white)
+                                    Text("\(item.count)").font(.caption.weight(.bold)).foregroundStyle(Color(.systemBackground))
                                         .padding(.horizontal, 8).padding(.vertical, 2)
                                         .background(Color.accentColor, in: Capsule())
                                 } else {

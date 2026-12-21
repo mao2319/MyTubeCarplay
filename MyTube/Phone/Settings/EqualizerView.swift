@@ -97,7 +97,7 @@ private struct PresetChip: View {
                 .font(.subheadline.weight(.medium))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .foregroundStyle(selected ? .white : .primary)
+                .foregroundStyle(selected ? Color(.systemBackground) : Color.primary)
                 .background(selected ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)),
                             in: Capsule())
         }

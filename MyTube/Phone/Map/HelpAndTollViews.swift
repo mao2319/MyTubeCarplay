@@ -100,7 +100,7 @@ struct HelpRequestSheet: View {
                 }
                 .listRowBackground(Color(hex: "#FF3B30").opacity(subtype == nil || sending ? 0.45 : 1))
                 .disabled(subtype == nil || sending)
-                if let errorText { Text(errorText).font(.footnote).foregroundStyle(.red) }
+                if let errorText { Text(errorText).font(.footnote).foregroundStyle(.primary) }
             }
             EmergencyCallSection()
         }
@@ -626,7 +626,7 @@ struct HelpChatSheet: View {
 
     private var composer: some View {
         VStack(spacing: 8) {
-            if let errorText { Text(errorText).font(.footnote).foregroundStyle(.red) }
+            if let errorText { Text(errorText).font(.footnote).foregroundStyle(.primary) }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(quickReplies, id: \.self) { reply in

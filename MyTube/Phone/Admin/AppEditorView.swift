@@ -77,7 +77,7 @@ struct AppEditorView: View {
                     Text("Link")
                 } footer: {
                     if normalizedURL == nil && urlText.count > 8 {
-                        Text("Ingresa un link https válido.").foregroundStyle(.red)
+                        Text("Ingresa un link https válido.").foregroundStyle(.primary)
                     }
                 }
 

@@ -154,7 +154,7 @@ struct ChatThreadView: View {
                 .padding(.bottom, 6)
             }
             if let error {
-                Text(error).font(.footnote).foregroundStyle(.red).padding(.horizontal)
+                Text(error).font(.footnote).foregroundStyle(.primary).padding(.horizontal)
             }
             HStack(spacing: 8) {
                 TextField("Escribe un mensaje", text: $draft, axis: .vertical)

@@ -25,7 +25,7 @@ struct ServiceProviderView: View {
                 Section {
                     Label("El equipo de Let's Go suspendió tu registro de proveedor. Escríbenos desde Soporte si crees que es un error.",
                           systemImage: "exclamationmark.octagon.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.primary)
                 }
             } else if let mine = registered {
                 Section {
@@ -78,7 +78,7 @@ struct ServiceProviderView: View {
                     }
                     .disabled(!canSave)
                     if let message { Text(message).font(.footnote).foregroundStyle(Color(hex: "#1E9E4A")) }
-                    if let errorText { Text(errorText).font(.footnote).foregroundStyle(.red) }
+                    if let errorText { Text(errorText).font(.footnote).foregroundStyle(.primary) }
                 }
             }
 

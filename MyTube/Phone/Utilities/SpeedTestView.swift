@@ -106,7 +106,7 @@ struct SpeedTestView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
                     .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(.systemBackground))
             }
             .disabled(model.running)
             .padding(.horizontal)

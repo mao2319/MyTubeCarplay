@@ -224,7 +224,7 @@ struct TranslatorView: View {
             } label: {
                 Label(live.running ? "Detener" : "Iniciar conversación",
                       systemImage: live.running ? "stop.fill" : "waveform.badge.mic")
-                    .font(.headline).foregroundStyle(.white)
+                    .font(.headline).foregroundStyle(live.running ? Color.white : Color(.systemBackground))
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
                     .background(live.running ? Color(hex: "#FF3B30") : Color.accentColor, in: RoundedRectangle(cornerRadius: 16))
             }
