@@ -125,7 +125,7 @@ struct SplashView: View {
                     .opacity(appear ? 0.9 : 0)
             }
             VStack(spacing: 18) {
-                Image("LaunchLogo")
+                Image("LaunchIcon")
                     .resizable()
                     .frame(width: 180, height: 180)
                     .shadow(color: .black.opacity(0.4), radius: 20, y: 10)

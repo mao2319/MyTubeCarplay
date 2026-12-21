@@ -36,7 +36,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
-          UIImageName: LaunchLogo
+          UIImageName: LaunchIcon
           UIColorName: LaunchBackground
           UIImageRespectsSafeAreaInsets: true
         UIBackgroundModes: [audio, location]

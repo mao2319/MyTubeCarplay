@@ -510,8 +510,8 @@ struct LetsGoMapView: View {
                     VehicleMarker(kind: store.profile.vehicle, colorHex: store.profile.colorHex, avatar: store.profile.avatar,
                                   heading: (carHeading ?? engine.heading) - cameraHeading, size: isCar ? 70 : 78, tilted: cameraPitch > 25)
                 }
-                .overlay(alignment: .top) {
-                    // Bajo el vehículo, como Waze: SOS (si está activo) y la vía por la que va.
+                .overlay(alignment: .bottom) {
+                    // Bajo el vehículo (sin taparlo), como Waze: SOS (si está activo) y la vía por la que va.
                     VStack(spacing: 4) {
                         if cloud.sosActive {
                             Text("SOS").font(.system(size: 11, weight: .black)).foregroundStyle(.white)
@@ -531,7 +531,8 @@ struct LetsGoMapView: View {
                                 .accessibilityLabel(Text("Vas por \(name)"))
                         }
                     }
-                    .offset(y: isCar ? 46 : 52)
+                    // El borde superior de la etiqueta queda 6 pt por debajo del vehículo, sea cual sea su tamaño.
+                    .alignmentGuide(.bottom) { $0[.top] - 6 }
                     .animation(.easeInOut(duration: 0.3), value: streets.street)
                 }
             }
